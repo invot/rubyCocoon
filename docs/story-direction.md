@@ -173,7 +173,7 @@ Validation: final isolated story suite 10/10 passed; final appearance, custom me
 
 ## Dustwell and the water mages
 
-Rosa sells water while the well is dry and holds the Rubywave Five to their contract. Beneath the well, five beavers have sealed Dale behind their dam. Dale recognizes the guardian song and hears the water answer the hero. Breaking the source dam together restores the town well. Rosa releases the band when confronted, and the musicians take their own repertoire to Cogsworth.
+Rosa sells water while the well is dry and holds the Rubywave Five to their contract. Beneath the well, five beavers have sealed Dale behind their dam. Dale recognizes the guardian song and hears the water answer the hero. Breaking the source dam together restores the town well. Refilling the lake ends Rosa’s water monopoly. The hero brings her a diamond from Scaraba Desert to pay the band’s debt, and the musicians help reveal the trail before heading to Cogsworth.
 
 Dale sends the hero back past Kelpwick to the Temple of Tides. Water opens the carved panel in the drained falls chamber. In their sanctuary, Keeper Nerine teaches Torrent. At the lip of Dustwell's north channel, Torrent raises the river and floats Captain Reed's boat. Boarding takes the hero to Sunwall in the full game. The demo offers credits or continued exploration.
 

@@ -37,6 +37,9 @@ const ItemDB = preload("res://scripts/data/item_db.gd")
 const Ring = preload("res://scripts/core/ring.gd")
 const Phone = preload("res://scripts/world/phone.gd")
 const DesertCrossing = preload("res://scripts/world/desert_crossing.gd")
+const DesertSights = preload("res://scripts/world/desert_sights.gd")
+const DesertCoinDraw = preload("res://scripts/world/desert_coin_draw.gd")
+const Rubywave = preload("res://scripts/story/rubywave.gd")
 const ScarabaTown = preload("res://scripts/story/scaraba_town.gd")
 const AirTemple = preload("res://scripts/world/air_temple.gd")
 const AfterValkoog = preload("res://scripts/story/after_valkoog.gd")
@@ -154,7 +157,9 @@ func extra_npcs(map: Dictionary) -> Array:
 	var id: String = map["id"]
 	out.append_array(_water_targets(map))
 	# the Scaraba Desert: a join's star ring (desert_crossing.gd)
-	out.append_array(DesertCrossing.ring_npcs(map))
+	out.append_array(DesertSights.objects(map))
+	out.append_array(DesertCoinDraw.objects(map))
+	out.append_array(Rubywave.people(map))
 	# Scaraba's first visit: the Jackals at the gate, Grubb, the twins, the arena's empty places (scaraba_town.gd)
 	out.append_array(ScarabaTown.npcs(map))
 	# and after Valkoog: the road ambush, the searched cistern, the gate wagon (after_valkoog.gd)
@@ -171,14 +176,14 @@ func extra_npcs(map: Dictionary) -> Array:
 		# The Rubywave Five (there are four of them, and nobody mentions it) are stuck in Dustwell's saloon until they're
 		# freed (band_freed), wandering about their storeroom off the concert hall between shows, then move on to
 		# Cogsworth's music shop (docs/dustwell-water-arc.md).
-		var band_at_shop: bool = GameState.flag("band_freed") and map.get("parent", "") == "cogsworth" and map.get("room_key", "") == "music_shop"
+		var band_at_shop: bool = GameState.flag("band_freed") and DesertCrossing.Desert.open(GameState.flags) and map.get("parent", "") == "cogsworth" and map.get("room_key", "") == "music_shop"
 		var band_backstage: bool = not GameState.flag("band_freed") and map.get("room_key", "") == "saloon_back"
 		if band_at_shop or band_backstage:
 			for i in 4:
-				var member := {"kind": "story", "id": "rubywave_member", "member": i, "name": ["Riff", "Tempo", "Cadence", "Encore"][i],
+				var member := {"kind": "story", "id": "rubywave_member", "member": i, "name": Rubywave.NAMES[i],
 					"pos": _at(map, "band_%d" % i, Vector2i(2 + i * 2, 2)) if band_backstage
 						else [Vector2i(1, 3), Vector2i(3, 3), Vector2i(7, 4), Vector2i(7, 3)][i],
-					"look": {"model": "tf%d" % [13, 29, 62, 74][i], "shirt": ["#b93646", "#3a6ab8", "#3a8a4a", "#7a4aa8"][i]},
+					"look": Rubywave.look(i),
 					"facing": Vector2i.DOWN, "still": true}
 				if band_backstage:
 					# (pacing the storeroom: world.gd _roam)
@@ -219,7 +224,7 @@ func extra_npcs(map: Dictionary) -> Array:
 		# Rosa, sitting at the desk in her office counting her takings
 		if _has_anchor(map, "rosa"):
 			inside.append({"kind": "story", "id": "rosa", "name": "Rosa", "pos": _at(map, "rosa", Vector2i(4, 1)), "look": ROSA_LOOK, "facing": Vector2i(0, 1),
-				"sit": true, "still": true, "story": GameState.flag("well_restored") and not GameState.flag("band_freed")})
+				"sit": true, "still": true, "story": GameState.item_count(Rubywave.DIAMOND) > 0 and not GameState.flag("band_freed")})
 		if map.get("room_key", "") == "ceo_4":
 			if not GameState.flag("tower_cages_opened"):
 				for i in 3:
@@ -533,36 +538,33 @@ func _dance_teacher(n: Dictionary) -> void:
 func _dance_student(n: Dictionary) -> void:
 	await say([["Kick, kick, kick... sorry, can't stop. Lucille is watching in the mirror.", "We open at the Oasis when Rosa says we're ready. She never says we're ready."],
 		["My legs are going to fall off. Then I'll kick with my arms.", "Lucille says the mirror never lies. The mirror is very rude."],
-		["One day I'll dance on a big stage in a city. For now, the Oasis.", "Have you heard the Oasis band? Same song every night. We can-can to it. Every. Night."]][int(n["student"])], n["name"])
+		["One day I'll dance on a big stage in a city. For now, the Oasis.", "Have you heard the Oasis band? Rosa has them playing her songs every night. They've got a setlist of their own nobody's ever heard."]][int(n["student"])], n["name"])
 
 
-## Rosa, the saloon's owner: she bought up Dustwell's water barrels during the drought and keeps the Rubywave Five
-## on a one-song contract. Her brother Dale hides down the well, so before it flows she's all too quick to swear
-## nobody lives there (the user's 2026-11-24 call). Once it flows, her water's worthless: she grumbles about the
-## money the band owes her, writes the debt off and the band goes free.
+## The well exposes what Rosa did. The lake ends her water business, and
+## the diamond is what settles the musicians' debt.
 func _rosa(world, n: Dictionary) -> void:
 	GameState.set_flag("met_rosa")
 	if GameState.flag("band_freed"):
-		await say(["Barrels of water, gathering dust. Do you know what I paid for those?",
-			"Enjoy your little gift while you can. People like you never keep it quiet for long, and then the wrong people come asking."], n["name"])
-		return
-	if not GameState.flag("well_restored"):
+		if not GameState.flag("river_restored"):
+			await say(["The band took their instruments when they left. I expect you'll see them again once the lake fills."], n["name"])
+		elif DesertCrossing.Desert.open(GameState.flags):
+			await say(["The lake's full, the barrels are gathering dust, and the band took their instruments. Try Cogsworth if you're looking for them."], n["name"])
+		else:
+			await say(["The lake's full and my barrels are gathering dust. If you're looking for the band, try the desert."], n["name"])
+	elif not GameState.flag("well_restored"):
 		await say(["Welcome to the Oasis, sugar. Water's two gold a cup.",
-			"The well? What about the well? It's dry. It's empty. Nobody lives down there. Why would anybody live down a well?",
-			"So there's no reason to go climbing down to look. None at all. Buy a nice cup of water instead."], n["name"])
-		return
-	await say(["Water in the well again, and here you are, looking pleased with yourself. Did you... no. Don't tell me.",
-		"Now, the band. Those five owe me money. Backstage rent, and every cup of water they drank. Two gold a cup, three summers.",
-		"That was the deal. They play my song until they've paid it off.",
-		"...But nobody's buying my water now, and nobody's paying to hear that song either. Keeping them is costing me.",
-		"Fine. Tell them the debt's forgiven. Go on. Tell them before I change my mind."], n["name"])
-	GameState.set_flag("band_freed")
-	await say(["A whoop comes through the wall from backstage."])
-	await say(["Free? We're FREE? We're going to Cogsworth! We'll play every song we know, and never that one again!"], "Riff")
-	for m in world.npcs.values().duplicate():
-		if m.get("id", "") == "rubywave_member":
-			world.remove_npc(m)
-	Sfx.music("saloon_free")
+			"The well? It's dry. It's empty. Nobody lives down there. Why would anybody live down a well?",
+			"So there's no reason to go climbing down to look. Buy a nice cup of water instead."], n["name"])
+	elif not GameState.flag("river_restored"):
+		await say(["Yes, there's water in the well again. Until the lake fills, the far shore still needs my barrels.",
+			"As for the band, they owe me three summers of rent and water. I have it all down in the ledger."], n["name"])
+	elif GameState.item_count(Rubywave.DIAMOND) > 0:
+		await say(["The lake's full. I couldn't get two copper for a cup of water now.", "Is that a diamond? That would cover the band's whole debt."], n["name"])
+		await Rubywave.pay_debt(world)
+	else:
+		await say(["Ever since the lake filled, people fetch their own water. My barrels can sit there and rot, I suppose.",
+			"The Rubywave Five still owe me three summers of rent and water. Bring me a diamond and I'll tear up their contract."], n["name"])
 
 
 func _relic_count() -> int:
@@ -667,6 +669,9 @@ func can_use_exit(world, ex: Dictionary) -> bool:
 	# a door kept shut until its flag is set (map_loader.gd "locked_doors"): Dibble's, in the well, takes Nub's key
 	if ex.has("locked_by") and not GameState.flag(String(ex["locked_by"])):
 		return await _well_door()
+	if world.map_id == "dustwell_channel" and ex["to"] == "route4" and not GameState.flag("river_restored"):
+		await say(["The lake is still dry. Restore the spring so Captain Reed can take you to the Mesa Trail."])
+		return false
 	# the Scaraba Desert's seams and its edge (desert_crossing.gd)
 	if not await DesertCrossing.use_exit(world, ex):
 		return false
@@ -1016,8 +1021,9 @@ func talk(world, n: Dictionary) -> void:
 
 func _talk_villager(world, n: Dictionary) -> void:
 	if world.map.get("room_key", "") in ["saloon", "saloon_stage"]:
-		await say(["A whole afternoon and I've heard three different tunes. I might start coming here for the music."]
-			if GameState.flag("band_freed") else ["You hear that? Same tune since breakfast. I shouldn't know the fiddle part, but I do."], n.get("name", "Guest"))
+		await say(["The band packed up and went. Rosa put a record on, but you can still see the marks their fiddling wore into the floor."]
+			if GameState.flag("band_freed") else ["You hear that? That's Rosa's music, and that's the band playing it because she tells them to.",
+				"They've been on that stage since breakfast, and not one song of their own. You can see them watching the door."], n.get("name", "Guest"))
 		return
 	if n.has("lines"):
 		await say(n["lines"], n.get("name", "Guest"))
@@ -1112,7 +1118,18 @@ func next_goal() -> String:
 			return "river"
 		return "sanctuary" if GameState.flag("water_mages_found") else "torrent"
 	if GameState.flag("river_restored") and not GameState.flag("met_sheriff"):
-		return "meet_dalton" if GameState.visited.has("sundown") else "board_riverboat"
+		if GameState.visited.has("sundown"):
+			return "meet_dalton"
+		if not BuildEdition.is_demo():
+			if GameState.item_count(Rubywave.DIAMOND) > 0 and not GameState.flag("band_freed"):
+				return "desert_debt"
+			if GameState.flag("band_freed") and not DesertCrossing.Desert.open(GameState.flags):
+				return "desert_band"
+			if GameState.flag("desert_star_seen") and not GameState.flag("band_freed"):
+				return "desert_diamond"
+			if DesertCrossing.Desert.open(GameState.flags):
+				return "desert_trail"
+		return "board_riverboat"
 	for step in [["island_peace", "warden"], ["guardian_water", "temple"], ["met_sheriff", "desert"], ["met_grubb", "grubb"], ["met_twins", "twins"],
 			["bandits_cleared", "bandits"], ["guardian_air", "winds"], ["north_road_open", "north_gate"], ["mine_pass_ok", "mine"], ["ceo_defeated", "gearhart"],
 			["tower_cages_opened", "rescue"],
@@ -1265,20 +1282,22 @@ func _talk_story(world, n: Dictionary) -> void:
 		"rubywave_member":
 			GameState.set_flag("met_rubywave")
 			if not GameState.flag("band_freed"):
-				# stuck: the contract, the debt, the sand, and the one song
-				await say([["We signed with Rosa for one summer. That was three summers ago. The contract renews itself every time we play.",
-						"We can't leave till we pay off our debt. Rosa adds the water we drink to it. Two gold a cup.",
-						"I tried to walk out once. Dustwell's all sand in every direction. I was back by supper, and that went on the bill too."],
-					["Please request something else. Anything else. She won't let us, but please.",
+				# stuck: Rosa trapped them with the contract, the debt and the sand, and she picks every song they play
+				await say([["Rosa signed us for one summer. That was three summers ago. Every time we play, the paper says we owe her another season.",
+						"Walk out and she's got our instruments on her stage and our names on her bill, and Dustwell's sand in every other direction.",
+						"I tried it once. I was back by supper, and she put supper on the bill."],
+					["She has us play her favourites. Her whole book of them, night after night, in her order. She says our songs aren't ready, and they never will be.",
+						"Please ask her for something else. Anything else. She won't allow it, but please.",
 						"We sleep back here on camp cots. Rosa says rent comes out of our pay. There is no pay."],
 					["I've counted the boards on this ceiling. Two hundred and twelve. I count them again every night, in case one leaves.",
-						"If one of them ever gets out of here, I'm going with it."],
-					["I used to love this song. Now I hum it in my sleep. My bandmates have complained.",
-						"I keep dreaming we play a second song. Then I wake up, and it's showtime, and it's the first song."],
+						"If one of them ever gets out of here, I'm going with it. We all would. We've talked about nothing else for three years."],
+					["She picks the set every night. Her music, top to bottom. Ours is in the case under my cot, and that case hasn't opened since we got here.",
+						"I used to love playing. Now I'm scared I've forgotten how our own songs sound.",
+						"If you ever see a way out of this saloon, tell us. We'll take it. Tonight."],
 					][int(n["member"])], n["name"])
 			else:
 				await say(["I'm the %s member of the Rubywave Five!" % ["first", "second", "fourth", "fifth"][int(n["member"])],
-					"No more Rosa, no more one-song contract. We play whatever we like now!"], n["name"])
+					"No more Rosa, no more playing her book. Tonight we play ours!"], n["name"])
 		"cancan_dancer":
 			await _cancan_dancer(n)
 		"marlyse":
@@ -1328,8 +1347,14 @@ func _talk_story(world, n: Dictionary) -> void:
 			await _tide_keeper()
 		"song_stone":
 			await Places.song_stone(world, n)
-		"star_point", "star_tablet", "star_duck", "desert_sight":
-			await DesertCrossing.talk(world, n)
+		"desert_sight":
+			await DesertSights.talk(world, n)
+		"desert_coin_draw":
+			await DesertCoinDraw.talk(world)
+		"desert_star":
+			await Rubywave.tablet()
+		"desert_musician":
+			await Rubywave.direct(world, n)
 		"air_point", "air_trap", "twin_guest", "wind_piece", "wind_curtain":
 			await AirTemple.talk(world, n)
 		"air_keeper":
@@ -2813,7 +2838,7 @@ const WATER_TARGETS := {
 		"look": ["The lake's old spring, a dry stone mouth carved with blue waves, over the cracked lakebed."],
 		"weak": ["You could coax a trickle over the lip with Water, but never a whole river.", "This needs something far stronger."],
 		"ask": "Hold up the water stone and call the river back with Torrent?",
-		"done": ["The lake fills, and the river runs east again!"]},
+		"done": ["The lake fills, and the river runs east again! Captain Reed can take you across to the road north."]},
 }
 
 

@@ -95,6 +95,8 @@ const ITEMS := {
 		"desc": "It shines in the deep like a little moon. The rarest water beasts rise to it."},
 	"bridge_log": {"name": "Log", "kind": "key", "price": 0, "tier": 99, "desc": "A sturdy log from a tree the storm knocked down. Five of them would bridge the creek on the Coastal Path."},
 	"bridge_planks": {"name": "Bridge Planks", "kind": "key", "price": 0, "tier": 99, "desc": "A bundle of sturdy planks, just right for patching a footbridge."},
+	"desert_diamond": {"name": "Diamond", "kind": "key", "price": 0, "tier": 99, "desc": "A brilliant diamond from a caravan chest. It could pay off the Rubywave Five's debt."},
+	"rubywave_tickets": {"name": "Rubywave Five Tickets", "kind": "key", "price": 0, "tier": 99, "desc": "Two complimentary tickets to see the Rubywave Five in Cogsworth."},
 	"card_ledger": {"name": "Card Ledger", "kind": "key", "price": 0, "tier": 99, "desc": "Barkeep Dusty's record of the Oasis Saloon's card games. Slim's name is on every hand, all night long, the night the trainers vanished: he couldn't have taken them."},
 	"miner_pass": {"name": "Miner's Pass", "kind": "key", "price": 0, "tier": 99, "desc": "Signed by Foreman Gorran. Lets you through the Mine Road checkpoint."},
 	"crayon_eater": {"name": "Crayon Eater", "kind": "key", "price": 0, "tier": 99,

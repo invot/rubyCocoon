@@ -25,6 +25,7 @@ See [provenance](licenses/controllercons.md) and [licence](licenses/Controllerco
 resized and smoothed textures. See [source links and licence](licenses/pirate_cove.md).
 
 Code, procedural buildings, maps and writing were made for this project.
+The Brimwheel Brothers' broken slot cabinet uses [Slot Machine](https://sketchfab.com/3d-models/slot-machine-5b4f6094b2cd469fb2904c256f7515eb) by [davidgersch](https://sketchfab.com/davidgersch), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), as a visual reference. Ruby Cocoon builds its own low-poly cabinet and damage details with the game's painted materials.
 The supplied fences replace the former PSX fence meshes and Bellerive's procedural garden ironwork:
 **Low Poly wood fence on grass** by cattleya (CC BY 4.0), **Iron Fence** by BaseCubeRo
 (CC BY-NC-SA 4.0), and the supplied **Low Poly stone fence on grass** archive (no creator or license included).

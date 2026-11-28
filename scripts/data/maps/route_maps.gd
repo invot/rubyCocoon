@@ -542,7 +542,7 @@ const MAPS := {
 				"blocks": [Vector2i(7, 9)], "reward": {"pos": Vector2i(6, 9), "item": "spirit_drop"}},
 		],
 	},
-	# (the Scaraba Desert, route5, is no single map: desert_layout.gd assembles it from desert_sections.gd)
+	# Scaraba Desert (route5) is built by scaraba_desert.gd and streamed around the player.
 	# Riposo Valley (WorldDB route5b): the long climb from Scaraba's north gate to Copperpick. The south is
 	# desert hardpan and dunes; a scrub band around the crayon narrows gives way to rolling prairie grass in the
 	# north. The road winds west (y44-33), through the two-tile narrows (y25-31) and east round the valley's shoulder

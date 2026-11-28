@@ -586,7 +586,7 @@ func _do_goto(id: String, spawn, face := Vector2i.ZERO, fade := 0.25, swirl := f
 		cost_load_phases = {}
 		_cost_load_clock = Time.get_ticks_usec()
 	Story.riverboat_shore(id, spawn)
-	# (into the Scaraba Desert: the section at the end walked in at, desert_layout.gd)
+	# Remember which end of Scaraba Desert the hero entered.
 	DesertCrossing.arrive(id, spawn)
 	await _load_world(id, spawn, false, face)
 	view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
@@ -643,6 +643,7 @@ func _do_goto(id: String, spawn, face := Vector2i.ZERO, fade := 0.25, swirl := f
 		UI.place_name(title, sub, String(world.map["building"].get("shop", "")) if interior else "")
 	_transitioning = false
 	await Story.on_map_enter(world)
+	DesertCrossing.show_arrival_note()
 
 
 ## Saves into the game's own slot, or the first empty one on its first save, with a snapshot of the world without any

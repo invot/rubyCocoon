@@ -14,6 +14,8 @@ uniform sampler2D leaves : hint_default_white, filter_linear_mipmap_anisotropic,
 uniform float leaf_scale = 0.95;
 // how far plants' colours stray from the palette's (0 = all alike)
 uniform float vary = 1.0;
+// Optional straw palette for the same solid grass blades in dry climates.
+uniform vec4 straw : source_color = vec4(0.0);
 // how far a plant's top leans downwind at the strongest gust, as a share of the plant's height (0 = still)
 uniform float wind_strength = 0.0;
 uniform float wind_base = 0.0;
@@ -67,6 +69,7 @@ void fragment() {
 	vec3 base = texture(atlas, UV).rgb;
 	// green is leaf, the rest wood
 	float leafy = clamp((base.g - max(base.r * 1.02, base.b * 1.1)) * 10.0, 0.0, 1.0);
+	base = mix(base, straw.rgb * mix(0.54, 1.0, base.g), straw.a);
 	vec3 n = abs(wnorm);
 	n = n * n * n * n;
 	n /= max(n.x + n.y + n.z, 0.001);

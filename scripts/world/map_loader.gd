@@ -13,7 +13,7 @@ const TownMaps = preload("res://scripts/data/maps/town_maps.gd")
 const RouteMaps = preload("res://scripts/data/maps/route_maps.gd")
 const InteriorMaps = preload("res://scripts/data/maps/interior_maps.gd")
 const RoomBuilder = preload("res://scripts/gfx/room_builder.gd")
-const DesertLayout = preload("res://scripts/world/desert_layout.gd")
+const ScarabaDesert = preload("res://scripts/world/scaraba_desert.gd")
 
 const TILE_CHARS := {
 	"a": MapGen.SHALLOWS,
@@ -108,11 +108,12 @@ static func parent_of(id: String) -> String:
 static func load_map(id: String, flags: Dictionary) -> Dictionary:
 	if is_interior(id):
 		return _interior(id, flags)
-	# the Scaraba Desert: the section of it the hero is in (desert_layout.gd)
-	if id == DesertLayout.ROUTE:
-		var section := _parse(id, DesertLayout.source(flags), flags)
-		DesertLayout.fit_exits(section, flags)
-		return section
+	if id == "route5":
+		var source := ScarabaDesert.source()
+		var desert := _parse(id, source, flags)
+		desert["desert_dry_grass"] = source["desert_dry_grass"]
+		ScarabaDesert.finish_map(desert, flags)
+		return desert
 	var src = TownMaps.MAPS.get(id, RouteMaps.MAPS.get(id, null))
 	if src == null:
 		return MapGen.generate(id, flags)

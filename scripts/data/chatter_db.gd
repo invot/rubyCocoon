@@ -278,6 +278,10 @@ const MASCOT := [
 ## talk about moves on as soon as you've done it.
 const HINTS := {
 	"dustwell_arrival": ["Follow the Dune Road north from Bellerive to Dustwell Oasis."],
+	"desert_diamond": ["Look west of the five stone platforms for a lone palm. A caravan buried a chest there."],
+	"desert_debt": ["Take the diamond to Rosa's office at the Oasis Saloon. It can pay the Rubywave Five's debt."],
+	"desert_band": ["Meet the Rubywave Five at the platforms. Ask each musician to take a point, then stand on the fifth yourself."],
+	"desert_trail": ["Follow the stone-lined trail at every bend to reach Scaraba."],
 	"visit_rosa": ["Rosa sells water at the Oasis Saloon. Ask her where the well water went."],
 	"well_planks": ["Pebble's planks should mend the broken rope bridge east of the well's great chamber."],
 	"well_nub": ["A beaver called Nub lives past the mended bridge, up on a ledge. Climb the ladder."],
@@ -373,6 +377,14 @@ const HINTS := {
 const MOM_TIPS := {
 	"dustwell_arrival": [["Follow the Dune Road north from Bellerive to Dustwell Oasis."],
 		["Grandma packed a second canteen the last time she took the Dune Road. That was before the drought, too."]],
+	"desert_diamond": [["A caravan left a chest next to a lone palm, west of the five stones."],
+		["If you get turned around, look for the star first. The palm is west of there."]],
+	"desert_debt": [["Take that diamond to Rosa at the Oasis Saloon. She can use it to clear the band's debt."],
+		["Rosa is usually in her office. The door is behind the bar at the Oasis Saloon."]],
+	"desert_band": [["Ask each musician to stand on a different platform. That leaves the fifth for you."],
+		["The star needs five people. Put all four musicians in position, then step onto the empty platform."]],
+	"desert_trail": [["Stay with the sandstone markers all the way to Scaraba. The dunes will lead you in circles if you stray."],
+		["There is a supply shop at one of the bends. Give your dad a call from the phone on the counter."]],
 	"visit_rosa": [["Rosa sells water at the Oasis Saloon. Ask her where the well water went."],
 		["I heard a fiddle the whole time I was on the phone to Dustwell. Rosa had better let those musicians stop for supper."]],
 	"well_planks": [["A beaver gave you planks? Grandma says a beaver's planks are the best planks. Go and mend that bridge."],

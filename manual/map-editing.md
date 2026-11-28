@@ -16,7 +16,7 @@ The maps are plain text in `scripts/data/maps/`. Each string is one row of tiles
 - [Bridges and trees](#bridges-and-trees)
 - [Rooms and levels](#rooms-and-levels)
 - [Towns](#towns)
-- [The Scaraba Desert's sections](#the-scaraba-deserts-sections)
+- [The continuous Scaraba Desert](#the-continuous-scaraba-desert)
 - [Checking maps](#checking-maps)
 
 ## Tiles
@@ -207,21 +207,16 @@ Cocoon Cove uses the supplied, repaired pirate-cove kit (`cove_buildings.gd`).
 - Standard full-size doors come from `HouseModels`; the library's awning covers only its door. Each kit house's ground storey is stretched until its doorway takes that 1.8-unit door (clearly taller than the hero), and the kit's own door slab is cut away so the door lies on the wall. All source exterior openings are sealed.
 - Its `building_order` lists building origins in saved interior order; `building_looks` selects preferred house models and skins (or `cove_model` for the pirate kit), and `scenery_houses` places noninteractive buildings on solid woodland footprints. After changing its plots, run `tools/bake_cove_measurements.gd` before the Python checker.
 
-## The Scaraba Desert's sections
+## The continuous Scaraba Desert
 
-The Scaraba Desert (`route5`) is not a single map. A layout director (`scripts/world/desert_layout.gd`) assembles it from short sections in `scripts/data/maps/desert_sections.gd`, which use the `route_maps.gd` format. One section stands at a time, still under the map id `route5`.
+The Scaraba Desert (`route5`) uses one 112×128 tile grid in `scripts/world/scaraba_desert.gd`. The player, doors and save have stable world coordinates. `terrain_stream.gd` creates 16×16 terrain meshes around the player and releases distant meshes. Wild beasts spawn in nearby sand and despawn when far away. The shore of each small pool and its palm are authored in world coordinates.
 
-- **Seams.** Each section runs from a seam in its rear cliff (north) to its open front (south). Crossing a seam loads the next or the previous section behind a short fade (`desert_crossing.gd`). The world keeps the section just left, so stepping back one seam is quick.
-- **The order.** The opening (from the Mesa Trail), two optional sections, the first join, Valkoog's approach, the second join, one or two more optional sections, and the oasis gate (into Scaraba). The save's seed picks the optional sections (`SKELETON`) and each join's lock face.
-- **Tags.** Each section is tagged `fixed`, `optional`, `required` (a join) or `edge`.
-- **Joins and the edge.** A join's `"ring": {"id", "center"}` puts a star lock round its centre (`star_locks.gd`): five points at `STAR_POINTS` and a tablet at `TABLET`, answered by touching the points in the order 1, 3, 5, 2, 4, 1 (flag `star_ring_<id>`). The face (stones, pillars, a duck pond that turns the centre's 3 × 3 tiles to water, or bells) is the seed's, saved in the layout's `locks`. Until then, walking on past the join in the direction you came leads into the **edge** section. At its far side the camera holds, the hero walks off alone, and after a fade they're back on the map they entered the desert from, with everything kept. A half-touched lock holds the walk-off.
-- **Set pieces.** `"sights": [{"kind", "at"}]` places a section's set pieces (`desert_sights.gd`): the springs, the reed pool, the Singing Cactus (`singing_cactus.gd`), the shrine, the sleeping statues, the band's waystation, the conduit and Valkoog's landing stars. Keep their tiles open, off the road and reachable.
-- **Valkoog's pyramid.** `"pyramid": {"rect": [x, y, w, h], "anchor": [x, y]}` dresses the terraces inside `rect` (`valkoog_pyramid.gd`), worked out from `heights`: sandstone blocks over every riser facing west, south or east, a pale coping along each landing, a stone stair with cheek walls over each north-climbing ramp, paved landings and forecourt, braziers at the stair's foot, banners and scarab carvings. It adds nothing walkable or blocking except its silent story object on `anchor`, a tile inside the temple's footprint that nobody can stand beside. Change the heights and the dressing follows. The summit building (`Q`, temple `air`) is the sanctuary from the same script, its doorway two tiles wide and centred on the stair.
-- **Variants.** `"variants": [{"id", "flag", "tiles": {"x,y": char}, "sights"}]` swap tiles (and add set pieces) once a flag is set. A section takes its variant only when it is walked into, never while it is loaded. A variant must keep both seams and the way between them.
-- **Flags.** Items, trainers and obstacles keep their flags per section (`route5_<section>`, the source's `"flag_id"`).
-- **The save.** The layout (seed, list, variants, current section, direction and entry map) is in `flags.desert_layout`. A reload rebuilds the same section.
+- **Crossing.** Each edge can send a lost traveller back to the map they entered from (`desert_entry`). The proper entrances are Mesa Trail to the south and Scaraba to the north. After the star opens, a shallow track of pale sand follows an ordered list of bends. `desert_path_progress` remembers the last stretch, including while inside the supply shop or Valkoog. Mesa terraces and verge plants leave that track clear.
+- **The star and the diamond.** `scripts/story/rubywave.gd` builds five walkable platforms and saves the band's assignments under `desert_band_platforms`. All five need simultaneous occupants. The caravan chest holding `desert_diamond` is west of the star. Rosa's hand-in sets `band_freed` and promises the tickets.
+- **Buildings.** Keep Valkoog at `route5#0`, the Jackals' Hideout at `route5#1`, and the Dune Supply Stop at `route5#2`. Valkoog reuses its authored terraces. The supply stop uses the standard apothecary and its counter phone.
+- **The Brimwheel Brothers.** Their broken slot cabinet stands in a clearing east of the Mesa Trail entrance, beyond the arrival camera's view. Keep the walk from the south spawn to the cabinet clear before the star is solved.
+- **Testing.** `check_maps.gd` checks the grid and its buildings. `--scene=desert-layout` walks both directions, checks the edge returns, and exercises the hand-in, the star, shop and save migration. With `--desert_shots=res://build/shots/...`, it opens the real office and desert for screenshots.
 
-`check_maps.gd` checks every section in each of its variants. `--scene=desert-layout` (`tools/debug/desert_layout.gd`) checks the critical path over 50 seeds, every section in every variant and lock face, each face solved, the walk-off from each side, a flag set while a section is loaded, a save and reload mid-crossing, Valkoog's doors, and the set pieces. With `--desert_shots=res://build/...` (not headless) it takes a screenshot of each face and set piece instead.
 
 ## Riposo Valley
 

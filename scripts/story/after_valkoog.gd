@@ -34,10 +34,10 @@ static func ambush_ready() -> bool:
 static func npcs(map: Dictionary) -> Array:
 	var out := []
 	var id := String(map.get("id", ""))
-	if id == "route5" and String(map.get("desert_section", "")) == "valkoog" and ambush_ready():
+	if id == "route5" and map.has("valkoog_origin") and ambush_ready():
 		for i in AMBUSH_AT.size():
 			out.append({"kind": "story", "id": "jackal_road", "name": "Bart the Jackal" if i == 0 else "Jackal",
-				"pos": AMBUSH_AT[i], "look": ScarabaTown.BART_LOOK if i == 0 else ScarabaTown.JACKAL_LOOKS[i - 1],
+				"pos": map["valkoog_origin"] + AMBUSH_AT[i], "look": ScarabaTown.BART_LOOK if i == 0 else ScarabaTown.JACKAL_LOOKS[i - 1],
 				"facing": Vector2i(0, 1), "still": true, "story": i == 0})
 	# the gate wagon waits on both ends (its driver won't leave until Grubb has said where they're going)
 	if GameState.flag("guardian_air"):
@@ -66,9 +66,9 @@ static func talk(world, n: Dictionary) -> void:
 
 ## The first step off the temple stair: they were waiting for the hero all along.
 static func on_enter(world) -> void:
-	if world.map_id != "route5" or String(world.map.get("desert_section", "")) != "valkoog":
+	if world.map_id != "route5" or not world.map.has("valkoog_origin"):
 		return
-	if not ambush_ready() or GameState.flag("jackals_ambush_met"):
+	if world.player_pos.distance_to(world.map["valkoog_origin"] + AMBUSH_AT[0]) > 13.0 or not ambush_ready() or GameState.flag("jackals_ambush_met"):
 		return
 	await ambush(world, true)
 

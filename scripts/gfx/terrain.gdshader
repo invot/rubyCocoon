@@ -39,6 +39,11 @@ uniform vec3 turf_soil = vec3(0.16, 0.1, 0.06);
 // the see-through patch (world.gd): xyz the player's feet, w 1 while it's on. Ground higher than their feet that
 // stands between the camera and them dissolves in a dither over their shape, so high ground never hides them.
 uniform vec4 hole = vec4(0.0);
+// Scaraba's sand trail stores the paint blend in R and the shallow depression in G.
+uniform bool scaraba_trail_open = false;
+uniform sampler2D scaraba_trail : filter_linear, repeat_disable;
+uniform vec2 scaraba_size = vec2(1.0);
+uniform float scaraba_depth = 0.0;
 
 varying vec3 wpos;
 varying vec3 wnorm;
@@ -46,6 +51,16 @@ varying vec2 cuv;
 
 void vertex() {
 	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	if (scaraba_trail_open && wpos.z >= 0.0 && wpos.z <= scaraba_size.y) {
+		vec2 q = wpos.xz / scaraba_size;
+		float depth = textureLod(scaraba_trail, q, 0.0).g;
+		vec2 step_uv = vec2(0.25) / scaraba_size;
+		float dx = textureLod(scaraba_trail, q + vec2(step_uv.x, 0.0), 0.0).g - textureLod(scaraba_trail, q - vec2(step_uv.x, 0.0), 0.0).g;
+		float dz = textureLod(scaraba_trail, q + vec2(0.0, step_uv.y), 0.0).g - textureLod(scaraba_trail, q - vec2(0.0, step_uv.y), 0.0).g;
+		VERTEX.y -= scaraba_depth * depth;
+		wpos.y -= scaraba_depth * depth;
+		NORMAL = normalize(NORMAL + vec3(dx, 0.0, dz) * (scaraba_depth * 2.0));
+	}
 	wnorm = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
 	cuv = UV;
 }
@@ -295,6 +310,11 @@ void fragment() {
 			} else {
 				col = texture(layers, vec3(uv * tex_scale, float(layer))).rgb * tints[layer];
 			}
+		}
+		if (scaraba_trail_open && (own == 3 || own == 1) && q.y >= 0.0 && q.y <= scaraba_size.y) {
+			float trail = texture(scaraba_trail, q / scaraba_size).r;
+			vec3 pale_sand = texture(layers, vec3(uv * tex_scale, 3.0)).rgb * tints[3] * vec3(1.33, 1.50, 1.73);
+			col = mix(col, pale_sand, trail);
 		}
 		ALBEDO = col;
 	}

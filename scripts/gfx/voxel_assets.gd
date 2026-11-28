@@ -65,6 +65,20 @@ const WIND_BUSHES := 0.06
 ## Room past a plant's bounds for its lean: the old woods' tallest trees (5.8 high) lean about 0.7 at the top.
 const WIND_CULL_MARGIN := 0.75
 static var _two_sided: Shader = null
+const DRY_GRASS_COLORS := [Color("#c9a267"), Color("#b68a55")]
+
+
+## The two lighter blade meshes use the same painted texture and wind as green grass.
+static func dry_grass(variant: int) -> Mesh:
+	var key := "dry_grass_%d" % variant
+	if not _meshes.has(key):
+		var grass: Mesh = mesh("grass_leaf_%d" % (variant + 1)).duplicate()
+		for i in grass.get_surface_count():
+			var mat: ShaderMaterial = grass.surface_get_material(i).duplicate()
+			mat.set_shader_parameter("straw", DRY_GRASS_COLORS[variant])
+			grass.surface_set_material(i, mat)
+		_meshes[key] = grass
+	return _meshes[key]
 
 
 ## The foliage shader drawn from both sides: one shared Shader object, so the title's Compatibility precompile

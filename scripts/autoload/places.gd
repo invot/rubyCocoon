@@ -1145,6 +1145,11 @@ func _sing_stone(n: Dictionary, song: String, i: int) -> void:
 # ================================================================ music shop
 ## Brass & Reed Music in Cogsworth: one free performance (play it back to learn it), sheet music for sale.
 func music_shop() -> void:
+	if GameState.flag("rubywave_tickets_promised") and not GameState.flag("rubywave_tickets_claimed"):
+		GameState.receive_item("rubywave_tickets")
+		GameState.set_flag("rubywave_tickets_claimed")
+		Sfx.play("item")
+		await Story.say(["The Rubywave Five left two tickets in your name. Here you are!"], KEEPERS["music_shop"])
 	if not GameState.has_flute():
 		await Story.say(["A trainer without a flute? Tragic! Come back when you have one, and I'll fill it with music."], KEEPERS["music_shop"])
 		return

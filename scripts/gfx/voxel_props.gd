@@ -103,38 +103,6 @@ static func lily_pad() -> ArrayMesh:
 		return mesh)
 
 
-static func grass_tuft(base_hex: String, variant: int) -> ArrayMesh:
-	return _cached("tuft:%s:%d" % [base_hex, variant], func():
-		var base := Color(base_hex)
-		const S := 128
-		var img := Image.create(S, S, false, Image.FORMAT_RGBA8)
-		# see-through pixels keep the grass colour, so the smaller mipmaps don't fade the blades to black
-		img.fill(Color(base, 0.0))
-		var rng := RandomNumberGenerator.new()
-		rng.seed = variant * 977 + base_hex.hash()
-		var shades := [base, base.lightened(0.1), base.lightened(0.2), base.darkened(0.12)]
-		# 60 tapering blades, each a smooth curve: wide at the root, a soft point at the tip, lighter towards it
-		for i in 60:
-			var x := rng.randf_range(0.07, 0.93) * S
-			var hgt := rng.randf_range(0.38, 0.98) * S
-			var lean := rng.randf_range(-0.35, 0.35)
-			var bend := rng.randf_range(-0.12, 0.12)
-			var c: Color = shades[rng.randi_range(0, 3)]
-			for k in int(hgt):
-				var t := k / hgt
-				var cx := x + lean * k + bend * k * t
-				var half := lerpf(4.6, 0.6, t)
-				var col: Color = c.darkened(0.08 * (1.0 - t)).lerp(base.lightened(0.3), smoothstep(0.75, 1.0, t))
-				for px in range(floori(cx - half - 1.0), ceili(cx + half + 1.0) + 1):
-					if px < 0 or px >= S:
-						continue
-					var cover := clampf(half + 0.5 - absf(px + 0.5 - cx), 0.0, 1.0)
-					var y := S - 1 - k
-					if cover > img.get_pixel(px, y).a:
-						img.set_pixel(px, y, Color(col, cover))
-		return _cards(img, 3, 0.72, 0.62))
-
-
 ## A patch of flowers: blooms painted on a card lying just above the ground (the camera looks down on them), with
 ## a few short upright cards of stems and blooms among them for depth.
 static func flowers(variant: int) -> ArrayMesh:

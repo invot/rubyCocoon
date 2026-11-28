@@ -6,7 +6,11 @@ const TrainerCell = preload("res://scripts/story/trainer_cell.gd")
 
 const MapGen = preload("res://scripts/world/map_gen.gd")
 const MapLoader = preload("res://scripts/world/map_loader.gd")
+const DesertCrossing = preload("res://scripts/world/desert_crossing.gd")
+const Rubywave = preload("res://scripts/story/rubywave.gd")
 const Terrain = preload("res://scripts/world/terrain_mesh.gd")
+const DesertTerrain = preload("res://scripts/world/terrain_stream.gd")
+const ScarabaDesert = preload("res://scripts/world/scaraba_desert.gd")
 const Elev = preload("res://scripts/world/elevation.gd")
 const HotelSpa = preload("res://scripts/gfx/hotel_spa.gd")
 const WalkerStep = preload("res://scripts/world/walker_step.gd")
@@ -245,7 +249,7 @@ func build(id: String, cooperative := false) -> void:
 		for b in map["buildings"]:
 			b["locked"] = Places.door_locked(b)
 		_scenery_key = map_id + ":" + str(hash(map))
-		if not _restore_scenery():
+		if map.has("streamed_desert") or not _restore_scenery():
 			_build_environment()
 			await _build_terrain()
 			build_progress.emit(0.3)
@@ -267,6 +271,8 @@ func build(id: String, cooperative := false) -> void:
 			_build_statue()
 			_build_payphone()
 			_capture_scenery()
+		if map.has("streamed_desert"):
+			Rubywave.build(self)
 		_build_obstacles()
 		weapon_obstacles = WeaponObstacles.new()
 		add_child(weapon_obstacles)
@@ -303,6 +309,8 @@ func _capture_scenery() -> void:
 	add_child(_scenery_root)
 	for child in children:
 		child.reparent(_scenery_root)
+	if map.has("streamed_desert"):
+		return
 	# The live map is subsequently mutated by NPCs, pickups and puzzles. Save the
 	# static construction result now, without any actor nodes or interaction state.
 	_scenery_state["map"] = map.duplicate(true)
@@ -331,7 +339,7 @@ func _restore_scenery() -> bool:
 
 ## Called before this world is freed. Detached sets cannot process or retain an old World.
 func retain_scenery() -> void:
-	if not is_instance_valid(_scenery_root):
+	if map.has("streamed_desert") or not is_instance_valid(_scenery_root):
 		return
 	var state := {"root": _scenery_root}
 	for field in SCENERY_FIELDS:
@@ -530,6 +538,9 @@ func spawn_at(key, face := Vector2i.ZERO) -> void:
 		p = key
 	elif map["spawns"].has(key):
 		p = map["spawns"][key]
+	# An older desert save might be standing where a mesa, cactus or performer now is.
+	if map.has("streamed_desert") and Rect2i(0, 0, map["w"], map["h"]).has_point(p) and not _walkable(p):
+		p = _free_tile_near(p, false)
 	if p.x < 0 or not _walkable(p):
 		p = map["spawns"].get("start", map["spawns"].values()[0] if map["spawns"].size() > 0 else Vector2i(map["w"] / 2, map["h"] / 2))
 	player_pos = p
@@ -558,6 +569,9 @@ func spawn_at(key, face := Vector2i.ZERO) -> void:
 	player.position = tile_pos(player_pos)
 	VPer.face(player, facing)
 	cam_target = player.position
+	if map.has("streamed_desert"):
+		(_ground_mesh as DesertTerrain).stream_at(self, player_pos, true)
+		_update_desert_haze()
 	_place_camera(true)
 	# come in by a door, it swings shut behind you as the room fades in
 	if room_walls != null and typeof(key) == TYPE_STRING and (key == "entry" or String(key).begins_with("from_")):
@@ -569,11 +583,17 @@ func spawn_at(key, face := Vector2i.ZERO) -> void:
 	# ("from_below": up out of a stairwell in a building whose floors go down, map_loader.gd "descends")
 	if typeof(key) == TYPE_STRING and key in ["entry", "from_above", "from_below"]:
 		_arrive_by_stairs(key, p)
+	# come down the well's entrance ladder: you're seen climbing down it to the cave's floor, not standing at its foot
+	if typeof(key) == TYPE_STRING and key in ["entry", "start"]:
+		var shaft := _shaft_way(player_pos + Vector2i(0, -1))
+		if not shaft.is_empty() and player_pos == shaft["foot"]:
+			_climb_shaft(shaft, false, _shaft_landed)
 
 
 ## The middle of tile p, on the ground: its level or ramp (elevation.gd), and a porch's deck on top.
 func tile_pos(p: Vector2i) -> Vector3:
-	return Vector3(p.x + 0.5, _lift(p) + float(ground_h.get(p, 0.0)) + Shoreline.bottom(map, p.x + 0.5, p.y + 0.5) - (SPA_SINK if _in_spa(p) else 0.0), p.y + 0.5)
+	var trail_floor := ScarabaDesert.trail_floor(p) if map.get("desert_trail_open", false) and _ground_mesh != null else 0.0
+	return Vector3(p.x + 0.5, _lift(p) + float(ground_h.get(p, 0.0)) + Shoreline.bottom(map, p.x + 0.5, p.y + 0.5) + trail_floor - (SPA_SINK if _in_spa(p) else 0.0), p.y + 0.5)
 
 
 ## The healing spring (a room's "hot_tub" fixtures, hotel_spa.gd): you stand in it this far down, the water round your
@@ -688,11 +708,12 @@ func _tex_mat(t: Texture2D, world_triplanar := false) -> StandardMaterial3D:
 const CHUNK := 8
 
 
-func _multimesh(mesh: Mesh, xforms: Array, mat: Material = null, shadows := true, cull_margin := 0.0) -> MultiMeshInstance3D:
+func _multimesh(mesh: Mesh, xforms: Array, mat: Material = null, shadows := true, cull_margin := 0.0,
+		holder: Node3D = null) -> MultiMeshInstance3D:
 	if xforms.is_empty():
 		return null
 	if interior:
-		return _multimesh_one(mesh, xforms, mat, shadows, cull_margin)
+		return _multimesh_one(mesh, xforms, mat, shadows, cull_margin, holder)
 	var groups := {}
 	for xf in xforms:
 		var o: Vector3 = (xf as Transform3D).origin
@@ -702,13 +723,14 @@ func _multimesh(mesh: Mesh, xforms: Array, mat: Material = null, shadows := true
 		groups[key].append(xf)
 	var first: MultiMeshInstance3D = null
 	for key in groups:
-		var mi := _multimesh_one(mesh, groups[key], mat, shadows, cull_margin)
+		var mi := _multimesh_one(mesh, groups[key], mat, shadows, cull_margin, holder)
 		if first == null:
 			first = mi
 	return first
 
 
-func _multimesh_one(mesh: Mesh, xforms: Array, mat: Material, shadows: bool, cull_margin := 0.0) -> MultiMeshInstance3D:
+func _multimesh_one(mesh: Mesh, xforms: Array, mat: Material, shadows: bool, cull_margin: float,
+		holder: Node3D) -> MultiMeshInstance3D:
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.mesh = mesh
@@ -721,7 +743,7 @@ func _multimesh_one(mesh: Mesh, xforms: Array, mat: Material, shadows: bool, cul
 	if mat:
 		mi.material_override = mat
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadows else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(mi)
+	(self if holder == null else holder).add_child(mi)
 	return mi
 
 
@@ -806,7 +828,22 @@ const STORM_SAND := Color("#d2a86a")
 ## The sandstorm's blowing sand, carried along by the camera so it's always round you: fine grit streaming past, and
 ## big soft puffs of dust rolling through. `light` is Valkoog's storm-haze: fewer grains, slower, so the pyramid's
 ## approach stays readable.
-func _build_sandstorm(light := false) -> void:
+var _desert_haze: Node3D
+var _desert_haze_active := false
+
+
+func _update_desert_haze() -> void:
+	if _desert_haze == null:
+		return
+	var active: bool = DesertCrossing.Desert.TEMPLE_AREA.grow(5).has_point(player_pos)
+	if active == _desert_haze_active:
+		return
+	_desert_haze_active = active
+	for emitter: CPUParticles3D in _desert_haze.get_children():
+		emitter.emitting = active
+
+
+func _build_sandstorm(light := false, parent: Node3D = null) -> void:
 	for kind in ["grit", "puff"]:
 		var grit: bool = kind == "grit"
 		var p := CPUParticles3D.new()
@@ -848,8 +885,8 @@ func _build_sandstorm(light := false) -> void:
 		ramp.add_point(0.2, Color(col, a))
 		ramp.add_point(0.8, Color(col, a))
 		p.color_ramp = ramp
-		cam.add_child(p)
-		p.emitting = true
+		(cam if parent == null else parent).add_child(p)
+		p.emitting = parent == null
 
 
 ## A soft round blob for the dust puffs: opaque in the middle, fading to nothing at the edge.
@@ -873,7 +910,7 @@ func _puff_texture() -> Texture2D:
 func _build_terrain() -> void:
 	var w: int = map["w"]
 	var h: int = map["h"]
-	var t := Terrain.new()
+	var t: Terrain = DesertTerrain.new() if map.has("streamed_desert") else Terrain.new()
 	t.setup(w, h, map_id.hash(), map)
 	var planks := []
 	var walls := []
@@ -904,6 +941,8 @@ func _build_terrain() -> void:
 				MapGen.PATH, MapGen.DOOR:
 					# a town of stone (Bellerive) cobbles its streets
 					kind = "paving" if biome.get("stone_streets", false) else "path"
+					if map.has("streamed_desert") and (y == 0 or y == h - 1):
+						kind = "sand"
 				MapGen.GATE when map.get("gate", {}).get("crowd", false):
 					kind = "paving" if biome.get("stone_streets", false) else "path"
 				MapGen.PLAZA, MapGen.STATUE:
@@ -980,6 +1019,8 @@ func _build_terrain() -> void:
 	_lifts = lifts
 	# the crags take on a little of the local soil: grey on the coast, ochre in the desert, near black by the volcano
 	var rock_hex := Color("#8a8478").lerp(Color(biome["side"]).lightened(0.15), 0.55).to_html(false) if biome["id"] != "volcano" else "#4a3e3a"
+	if map.has("streamed_desert"):
+		rock_hex = "#ad764f"
 	var tints := []
 	for layer in VT.GROUND_LAYERS:
 		tints.append(Color({"grass": biome["ground"], "path": biome["path"], "plaza": biome["plaza"], "sand": biome["sand"],
@@ -1893,6 +1934,11 @@ func _build_scatter() -> void:
 					flowers[rng.randi_range(0, 1)].append(_xf(center, _voxel_rot(rng)))
 				MapGen.TREE:
 					var grove := groves.any(func(r: Rect2i) -> bool: return r.has_point(Vector2i(x, y)))
+					if map.has("streamed_desert") and not grove:
+						var cactus := "cactus_%d" % rng.randi_range(1, 3)
+						var cactus_scale := VA.fit_scale(cactus, rng.randf_range(0.75, 1.95), 1.15)
+						_add_plant(by_asset, cactus, _xf(center - Vector3.UP * VA.aabb(cactus).position.y * cactus_scale, rng.randf() * TAU, cactus_scale))
+						continue
 					if biome.has("boulders") and not grove:
 						# the desert's walls are rock: boulders (low ones in the last rows), only now and then a cactus
 						if y >= h - 3:
@@ -1919,7 +1965,8 @@ func _build_scatter() -> void:
 					var low_row := y >= h - 3
 					# never crowded: no tree stands beside another (a tile between them, their crowns clear of one
 					# another); the tiles between hold low bushes under them
-					if not low_row and not shrubs.is_empty() and (_tree_near(stood, x, y) or rng.randf() < 0.12):
+					var oasis_palm := grove and map.has("streamed_desert")
+					if not oasis_palm and not low_row and not shrubs.is_empty() and (_tree_near(stood, x, y) or rng.randf() < 0.12):
 						_under_bush(by_asset, shrubs, x, y, center, rng)
 						continue
 					var old := tall_woods.any(func(r: Rect2i) -> bool: return r.has_point(Vector2i(x, y)))
@@ -1977,6 +2024,8 @@ func _build_scatter() -> void:
 					bs = minf(bs, 0.68 / maxf(0.001, VA.aabb(bn).size.y))
 					_add_plant(by_asset, bn, _xf(center + Vector3(rng.randf_range(-0.06, 0.06), 0, rng.randf_range(-0.06, 0.06)), rng.randf() * TAU, bs))
 				MapGen.ROCK:
+					if map.has("streamed_desert") and center.y > 0.0:
+						continue # The mesa is the rock, with no mesh on each tile.
 					if not (map.has("puzzle_area") and (map["puzzle_area"] as Rect2i).has_point(Vector2i(x, y))):
 						var rn: String = rocks[rng.randi_range(0, rocks.size() - 1)]
 						var top := -0.035
@@ -2007,6 +2056,15 @@ func _build_scatter() -> void:
 	for i in 3:
 		# grass tufts are too small to need shadows
 		_multimesh(VA.mesh("grass_leaf_%d" % i), _plants_off_paving(VA.mesh("grass_leaf_%d" % i), tufts[i]), null, false, VA.WIND_CULL_MARGIN)
+	if map.has("desert_dry_grass"):
+		var dry := [[], []]
+		var heights := [VA.dry_grass(0).get_aabb().size.y, VA.dry_grass(1).get_aabb().size.y]
+		for p: Vector2i in map["desert_dry_grass"]:
+			var center := tile_pos(p) + Vector3(rng.randf_range(-0.17, 0.17), 0, rng.randf_range(-0.17, 0.17))
+			var variant := (p.x + p.y) % 2
+			dry[variant].append(_xf(center, rng.randf() * TAU, rng.randf_range(0.30, 0.56) / float(heights[variant])))
+		for variant in dry.size():
+			_multimesh(VA.dry_grass(variant), dry[variant], null, false, VA.WIND_CULL_MARGIN)
 	for i in 2:
 		_multimesh(VP.flowers(i), _plants_off_paving(VP.flowers(i), flowers[i]), null, false)
 	_shore_rocks(by_asset)
@@ -3208,14 +3266,14 @@ func _build_npcs() -> void:
 			bobbers.append([st, top, 2.6])
 
 
-func _free_tile_near(p: Vector2i) -> Vector2i:
-	for r in range(1, 7):
+func _free_tile_near(p: Vector2i, same_level := true) -> Vector2i:
+	for r in range(1, 7 if same_level else 12):
 		for dy in range(-r, r + 1):
 			for dx in range(-r, r + 1):
 				var q := p + Vector2i(dx, dy)
 				# (on the same level, not a ramp)
 				if MapGen.walkable(MapGen.get_t(map, q.x, q.y)) and not npcs.has(q) and not map["exits"].has(q) and not doors.has(q - Vector2i(0, 1)) \
-						and Elev.ramp_dir(map, q) == Vector2i.ZERO and absf(Elev.surface(map, q) - Elev.surface(map, p)) < 0.01:
+						and Elev.ramp_dir(map, q) == Vector2i.ZERO and (not same_level or absf(Elev.surface(map, q) - Elev.surface(map, p)) < 0.01):
 					return q
 	return p
 
@@ -3590,6 +3648,9 @@ func _process(delta: float) -> void:
 		return
 	if player == null:
 		return
+	if map.has("streamed_desert"):
+		(_ground_mesh as DesertTerrain).stream_at(self, player_pos)
+		_update_desert_haze()
 	_courier_tick(delta)
 	_animate_npcs(delta)
 	if interior and room_walls != null:
@@ -3625,6 +3686,7 @@ func _process(delta: float) -> void:
 	if not moving and _climb.is_empty():
 		# easing back to standing, then breathing and looking about
 		_stride = move_toward(_stride, 0.0, delta * 25.0)
+	_shaft_climb(delta)
 	_climb_ladder()
 	_soak(delta)
 	VPer.animate(player, anim_t, _stride)
@@ -3641,9 +3703,9 @@ func _process(delta: float) -> void:
 ## Standing still in the healing spring: the screen takes a faint pinkish-white haze at once, and after SOAK_WAIT
 ## seconds without moving it thickens for SOAK_THICKEN more, then your beasts' HP and MP are restored and their
 ## ailments cleared (Beast.heal_full), with a notice in the top bar, and the haze lifts. Once per visit to the water:
-## step out and back in to soak again.
-const SOAK_WAIT := 5.0
-const SOAK_THICKEN := 1.2
+## step out and back in to soak again. A whole soak takes SOAK_WAIT + SOAK_THICKEN (2.5 s).
+const SOAK_WAIT := 1.6
+const SOAK_THICKEN := 0.9
 const SOAK_HAZE := 0.14
 const SOAK_THICK := 0.42
 const SOAK_TINT := Color(1.0, 0.9, 0.94)
@@ -3875,6 +3937,11 @@ func _step(d: Vector2i, run: bool) -> bool:
 	VPer.face(player, d, true)
 	_walk_dir = Vector2i.ZERO
 	var target := player_pos + d
+	# (the well's entrance ladder is climbed, not walked through: out of the cave you take hold of it and go up)
+	var shaft := _shaft_way(target)
+	if not shaft.is_empty() and player_pos == shaft["foot"]:
+		_climb_out(shaft)
+		return true
 	if d.x != 0 and d.y != 0:
 		if not _can_step(player_pos, target):
 			if diagonal_movement:
@@ -3884,6 +3951,11 @@ func _step(d: Vector2i, run: bool) -> bool:
 				var y_free := _can_step(player_pos, player_pos + y) and _beast_at(player_pos + y) == null
 				if x_free != y_free:
 					return _step(x if x_free else y, run)
+				if x_free and y_free and map.has("streamed_desert"):
+					if map["exits"].has(player_pos + x):
+						return _step(x, run)
+					if map["exits"].has(player_pos + y):
+						return _step(y, run)
 			return false
 		_begin_step(target, run)
 		_walk_dir = d
@@ -3982,6 +4054,14 @@ const CLIMB_SPEED := 1.6
 ## keep pace with the climb, VPer.climb_phase).
 var _on_ladder := false
 var _ladder_y := 0.0
+## How high the well's entrance ladder is climbed to get out of its caves (a little under well_cave.gd SHAFT_H), how far
+## in front of its rungs you climb it (never in them), and how far it leans back towards the rock over that climb
+## (well_cave.gd _doorways).
+const SHAFT_CLIMB := 3.4
+const SHAFT_STAND := 0.45
+const SHAFT_LEAN := 0.2
+## A climb up or down the well's entrance ladder going on now (see _climb_shaft): {} otherwise.
+var _shaft := {}
 
 
 ## The way up the ladder on tile p, or ZERO if there's none: a rope ladder up a cliff (a ROPE tile on a ramp), or one of
@@ -4018,6 +4098,95 @@ func _climb_ladder() -> void:
 	elif was:
 		VPer.set_climb(player, false)
 		VPer.face(player, facing, true)
+
+
+## The well's entrance ladder, if t is the mat at the back of its great chamber that the rope ladder climbs out of: the
+## way up to the town (every other way out of a cave room leads to another room of the cave). {"tile", "foot", "exit"},
+## or {} where there's no such ladder.
+func _shaft_way(t: Vector2i) -> Dictionary:
+	if not interior or not map.get("room", {}).get("well", false):
+		return {}
+	var ex: Dictionary = map["exits"].get(t, {})
+	if ex.is_empty() or String(ex.get("to", "")).contains("#"):
+		return {}
+	var foot := Vector2i(t.x, t.y + 1)
+	if not _walkable(foot):
+		return {}
+	return {"tile": t, "foot": foot, "exit": ex}
+
+
+## The point `k` of the way up the well's entrance ladder, 0 at its foot on the floor and 1 the height you climb to,
+## just in front of its rungs and leaning in towards the rock as the ladder does.
+func _shaft_point(foot: Vector2i, k: float) -> Vector3:
+	var at := tile_pos(foot)
+	return Vector3(at.x, at.y + k * SHAFT_CLIMB, at.z + SHAFT_STAND - k * SHAFT_LEAN)
+
+
+## Take hold of the well's entrance ladder at its foot and climb it up out of the cave, or come down it into the cave,
+## hand over hand at CLIMB_SPEED, facing it; `then` runs once you're at the other end (see _shaft_climb).
+func _climb_shaft(shaft: Dictionary, up: bool, then: Callable) -> void:
+	_clear_path()
+	busy = true
+	facing = Vector2i(0, -1)
+	VPer.face(player, facing, true)
+	player_pos = shaft["foot"]
+	player.position = _shaft_point(player_pos, 0.0 if up else 1.0)
+	VPer.set_climb(player, true, up, 6.0)
+	_shaft = {"foot": shaft["foot"], "up": up, "k": 0.0 if up else 1.0, "then": then}
+
+
+## Leaving the well's caves by their entrance ladder: you take hold of it where you stand and climb it up out of the
+## cave, and the way back to the town takes you once you're up (see _climb_shaft).
+func _climb_out(shaft: Dictionary) -> void:
+	_clear_path()
+	busy = true
+	var ex: Dictionary = shaft["exit"]
+	if not await Story.can_use_exit(self, ex):
+		busy = false
+		return
+	var go := func() -> void:
+		GameState.main.goto_map(ex["to"], ex["spawn"], ex.get("face", Vector2i.ZERO))
+	_climb_shaft(shaft, true, go)
+
+
+## A frame of a climb up or down the well's entrance ladder (_climb_shaft): you climb it facing the rock, the rungs
+## passing under your hands and feet at the pace you climb, and at either end you let go and do what the climb was for.
+func _shaft_climb(delta: float) -> void:
+	if _shaft.is_empty():
+		return
+	# (nothing else may take the hero over halfway up or down it)
+	busy = true
+	var up := bool(_shaft["up"])
+	var way := 1.0 if up else -1.0
+	var step := CLIMB_SPEED * delta * (1.0 + GameState.gear_fx("speed"))
+	var foot: Vector2i = _shaft["foot"]
+	var k := clampf(float(_shaft["k"]) + way * step / SHAFT_CLIMB, 0.0, 1.0)
+	_shaft["k"] = k
+	player.position = _shaft_point(foot, k)
+	anim_t += VPer.climb_phase(way * step)
+	_stride = 0.0
+	VPer.set_climb(player, true, up, 6.0)
+	VPer.face(player, facing, true)
+	if (up and k < 1.0) or (not up and k > 0.0):
+		return
+	var then: Callable = _shaft["then"]
+	_shaft = {}
+	VPer.set_climb(player, false)
+	if not up:
+		# (down at the foot: you step off the ladder onto the floor before turning from it into the cave)
+		var off := create_tween()
+		off.tween_property(player, "position", tile_pos(foot), 0.22).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		await off.finished
+	busy = false
+	then.call()
+
+
+## Coming down the well's entrance ladder into its caves: at its foot you turn from it into the cave.
+func _shaft_landed() -> void:
+	facing = Vector2i(0, 1)
+	VPer.face(player, facing, true)
+	GameState.pos = player_pos
+	GameState.facing = facing
 
 
 ## How fast you go up and down a house's stairs (tiles a second; a jog on the level is 4.6), and how long the screen
@@ -4132,8 +4301,10 @@ func _on_step_done() -> void:
 		GameState.incense_steps -= 1
 		if GameState.incense_steps == 0:
 			UI.toast("The incense wore off.", "pouch")
+	if map.has("streamed_desert") and await DesertCrossing.on_step(self):
+		return
 	if map["exits"].has(player_pos):
-		var ex: Dictionary = map["exits"][player_pos]
+		var ex: Dictionary = map["exits"][player_pos].duplicate()
 		busy = true
 		var ok: bool = await Story.can_use_exit(self, ex)
 		busy = false
@@ -4704,7 +4875,7 @@ static func floor_seat(node: Node3D, facing: Vector2i, cushion := true) -> void:
 
 func _face_npc(n: Dictionary, f: Vector2i, smooth := false) -> void:
 	var node: Node3D = n.get("node", null)
-	if node == null or not node.has_node("Body"):
+	if node == null or not node.has_node("Body") or n.get("fixed_facing", false):
 		return
 	# someone sitting at a table stays turned to it
 	if VPer.pose_of(node) == "sit":
@@ -5525,6 +5696,12 @@ func _spawn_wilds() -> void:
 	# the Coastal Path has only its teachers until you have a flute
 	if map["encounter"].get("after_flute", false) and not GameState.has_flute():
 		return
+	if map.has("streamed_desert"):
+		_wild_target = maxi(1, roundi(5 * (1.0 + GameState.gear_fx("encounter"))))
+		for i in _effective_wild_target():
+			_spawn_wild(8.0)
+			await _build_checkpoint()
+		return
 	_wild_cands = []
 	for y in map["h"]:
 		for x in map["w"]:
@@ -5554,7 +5731,13 @@ func _roams_floor(c: int) -> bool:
 
 func _spawn_wild(min_dist: float) -> void:
 	for attempt in 40:
-		var p: Vector2i = _wild_cands[randi() % _wild_cands.size()]
+		var p: Vector2i
+		if map.has("streamed_desert"):
+			p = player_pos + Vector2i(randi_range(-20, 20), randi_range(-20, 20))
+			if Vector2(p - player_pos).length() > 22.0:
+				continue
+		else:
+			p = _wild_cands[randi() % _wild_cands.size()]
 		if Vector2(p - player_pos).length() < min_dist or not _wild_free(p, {}):
 			continue
 		# they like the tall grass best
@@ -5829,12 +6012,17 @@ func _update_wilds(delta: float) -> void:
 			_set_mark(w, "")
 	if busy or frozen or UI.busy() or GameState.main == null or GameState.main.in_battle:
 		return
+	var streamed := map.has("streamed_desert")
+	if streamed:
+		for w in wilds.duplicate():
+			if player_pos.distance_squared_to(w["pos"]) > 30 * 30:
+				_remove_wild(w)
 	var target := _effective_wild_target()
 	if target > 0:
 		_wild_respawn -= delta
 		if _wild_respawn <= 0.0:
-			_wild_respawn = randf_range(12.0, 20.0)
-			if wilds.size() < target and not _wild_cands.is_empty():
+			_wild_respawn = 1.5 if streamed else randf_range(12.0, 20.0)
+			if wilds.size() < target and (streamed or not _wild_cands.is_empty()):
 				_spawn_wild(9.0)
 	_wild_think -= delta
 	var think := _wild_think <= 0.0

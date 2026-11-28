@@ -1,26 +1,19 @@
 extends RefCounted
-## The Scaraba Desert's set pieces (docs/scaraba-implementation-plan.md WP3), from each section's "sights" list in
-## desert_sections.gd: [{"kind", "at": [x, y], ...}]. Built as story objects (desert_crossing.gd ring_npcs).
+## Scaraba Desert landmarks from scaraba_desert.gd, built as story objects.
 ##   spring        the cold spring in its stone bowl: a drink heals the party (oasis_cold_spring)
 ##   hot_spring    a steaming pool: a soak heals the party (oasis_hot_spring)
 ##   reeds         the reed pool's marker: a quiet line, the oasis found (oasis_reed_pool)
 ##   cactus        the Singing Cactus: it sings only to someone standing beside it facing away (singing_cactus.gd)
 ##   shrine        the half-buried shrine's carving: the arch-wizard and the desert's test
 ##   statue        one of the Three Sleeping Statues ("beast": its likeness); they don't wake yet
-##   band          the Rubywave Five's waystation ("member" 0-3), while they're on the road to Cogsworth
-##   campfire      the waystation's fire
 ##   star_mark     a star cut on one of Valkoog's landings ("size" 1-6)
-##   conduit       the gear-iron pipe the wind bared once the air guardian was calmed (dunes_b's conduit variant)
-## And a section's "pyramid" (Valkoog's): the sandstone dressing of its terraces (valkoog_pyramid.gd), as one silent
+##   conduit       the gear-iron pipe the wind bared once the air guardian was calmed at Valkoog
+## The "desert_pyramid" spec: the sandstone dressing of its terraces (valkoog_pyramid.gd), as one silent
 ## story object on a tile nobody can stand beside.
-const Layout = preload("res://scripts/world/desert_layout.gd")
 const Pyramid = preload("res://scripts/gfx/valkoog_pyramid.gd")
 const StarLocks = preload("res://scripts/world/star_locks.gd")
 const VA = preload("res://scripts/gfx/voxel_assets.gd")
 const ItemDB = preload("res://scripts/data/item_db.gd")
-const BAND := ["Riff", "Tempo", "Cadence", "Encore"]
-const BAND_MODELS := [13, 29, 62, 74]
-const BAND_SHIRTS := ["#b93646", "#3a6ab8", "#3a8a4a", "#7a4aa8"]
 const STATUES := {"owl": "an owl", "snake": "a coiled serpent", "cat": "a long-eared cat"}
 
 
@@ -31,19 +24,6 @@ static func objects(map: Dictionary) -> Array:
 		var p := Vector2i(int(s["at"][0]), int(s["at"][1]))
 		var o := {"kind": "story", "id": "desert_sight", "sight": kind, "name": "", "pos": p, "facing": Vector2i(0, 1), "still": true}
 		match kind:
-			"band":
-				# on the road from Dustwell to Cogsworth: here until the hero has crossed the desert
-				if not GameState.flag("band_freed") or GameState.flag("desert_crossed"):
-					continue
-				var i := int(s["member"])
-				o.merge({"name": BAND[i], "member": i, "look": {"model": "tf%d" % BAND_MODELS[i], "shirt": BAND_SHIRTS[i]},
-					"facing": Vector2i(int(s.get("face", [0, 1])[0]), int(s.get("face", [0, 1])[1]))}, true)
-				o.erase("still")
-				o["still"] = true
-			"campfire":
-				if not GameState.flag("band_freed") or GameState.flag("desert_crossed"):
-					continue
-				o["scene"] = _campfire()
 			"cactus":
 				var c: Node3D = preload("res://scripts/gfx/singing_cactus.gd").new()
 				c.tile = p
@@ -64,7 +44,7 @@ static func objects(map: Dictionary) -> Array:
 				continue
 		out.append(o)
 	# the pyramid's dressing: blocking, so it stays on its own tile (inside the temple's footprint) and nobody walks there
-	var spec: Dictionary = Layout.Sections.SECTIONS.get(String(map.get("desert_section", "")), {}).get("pyramid", {})
+	var spec: Dictionary = map.get("desert_pyramid", {})
 	if not spec.is_empty() and map.has("elev"):
 		out.append({"kind": "story", "id": "desert_sight", "sight": "pyramid", "name": "", "facing": Vector2i(0, 1), "still": true,
 			"blocking": true, "pos": Vector2i(int(spec["anchor"][0]), int(spec["anchor"][1])), "scene": Pyramid.dressing(map, spec)})
@@ -97,10 +77,7 @@ static func talk(world, n: Dictionary) -> void:
 		"statue":
 			await Story.say(["A stone statue of %s, curled up fast asleep. Its eyes are shut tight." % STATUES.get(String(n.get("beast", "")), "a beast"),
 				"There are two more like it nearby. Something tells you they'd wake for the right touch, but not yet."])
-		"band":
-			await _band(n)
-		"campfire":
-			await Story.say(["A little campfire, with a pot of beans on it. Someone has written a set list in the sand. It has one song on it, crossed out."])
+
 		"conduit":
 			if GameState.flag("conduit_rubbed"):
 				await Story.say(["The pipe runs north under the sand, stamped with its gear. You have the rubbing in your bag."])
@@ -121,22 +98,6 @@ static func talk(world, n: Dictionary) -> void:
 				if int(n.get("size", 1)) > 1 else "A small star is cut into the first landing, its points numbered from the top, going round clockwise."])
 
 
-## The Rubywave Five on the road (there are four of them, and nobody mentions it): why they won't stop in Scaraba.
-static func _band(n: Dictionary) -> void:
-	GameState.set_flag("band_waystation")
-	var i := int(n["member"])
-	await Story.say([["Hey, it's you! I'm the first member of the Rubywave Five. We're walking to Cogsworth. There's a music shop there that'll take us on.",
-			"Scaraba? We'll go round it. A walled town full of soldiers isn't a place for a band that's just got out of a contract."],
-		["I'm the second member. We're resting our feet. Mostly mine.",
-			"We heard Scaraba's sheriff asks every stranger for papers. We don't have papers. We have a tambourine."],
-		["I'm the fourth member. Don't ask about the third.",
-			"There's a star cut into every old stone out here. Riff says it's a chord chart. It isn't."],
-		["I'm the fifth member! We're playing a second song tonight. A whole second song!",
-			"If you see a cactus that sings, don't stare at it. We learned that the hard way."],
-		][i], n["name"])
-
-
-# ---------------------------------------------------------------- nodes
 static func _mat(c: Color, rough := 1.0) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
 	m.albedo_color = c
@@ -307,32 +268,4 @@ static func _conduit() -> Node3D:
 	for side in [-1, 1]:
 		var f := _mesh(root, flange, Vector3(0.42 * side, 0.12, 0), iron)
 		f.rotation.z = PI / 2.0
-	return root
-
-
-static func _campfire() -> Node3D:
-	var root := Node3D.new()
-	var log_mesh := CylinderMesh.new()
-	log_mesh.top_radius = 0.05
-	log_mesh.bottom_radius = 0.05
-	log_mesh.height = 0.5
-	var wood := _mat(Color("#5a3a22"))
-	for i in 3:
-		var mi := _mesh(root, log_mesh, Vector3(0, 0.06, 0), wood)
-		mi.rotation = Vector3(PI / 2.0, i * TAU / 3.0, 0)
-	var flame := _mat(Color("#ffa040"))
-	flame.emission_enabled = true
-	flame.emission = Color("#ff8a20")
-	flame.emission_energy_multiplier = 2.0
-	var fm := CylinderMesh.new()
-	fm.top_radius = 0.0
-	fm.bottom_radius = 0.12
-	fm.height = 0.32
-	_mesh(root, fm, Vector3(0, 0.22, 0), flame)
-	var light := OmniLight3D.new()
-	light.light_color = Color("#ffa050")
-	light.light_energy = 0.8
-	light.omni_range = 3.0
-	light.position.y = 0.4
-	root.add_child(light)
 	return root

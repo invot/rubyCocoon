@@ -309,10 +309,10 @@ They step aside only for a trainer who proves they're no tourist: beat Reef Ward
 
 Dustwell Oasis is an old western main street.
 
-- **Rosa** runs the Oasis Saloon and makes the Rubywave Five play the same tune on repeat. The dance studio next door is open at any trainer level.
+- **Rosa** runs the Oasis Saloon and keeps the Rubywave Five trapped there on a debt contract, playing the songs she likes instead of their own. The dance studio next door is open at any trainer level.
 - The dry well leads to a cave where five beavers each claim to be the third strongest. Defeat them and Dale casts a spell that wakes the spring and refills the town well, then gives you a water stone and teaches **Water**. His chest across the crack holds the Wellspring Pendant (water attacks +25%).
 - Shortcut to the Temple of Tides: the front of Dale's workroom is a cliff over a channel that the crack runs into. Below that chest, a ledge leads onto stone steps that run east along the foot of the cliff, gently, down to a step at the water. Once the spring runs, Dale's rowboat floats at their foot. Push off and the stream carries you out to the temple's isle, where the boat runs aground on the south beach and Beachcomber Tully tells you that you crashed it. A trail leads up from the beach through the undergrowth to the temple path. Dale always has another boat tied up, so the ride works again.
-- Elemental spells never use the flute: each is learned once from a teacher while you carry its element's stone. Once the water returns, talk to Rosa to free the band.
+- Elemental spells never use the flute: each is learned once from a teacher while you carry its element's stone. Filling the lake ends Rosa's water monopoly. The Rubywave Five's debt still stands until you bring Rosa the diamond from the desert.
 - The lake north of town stays dry until you learn **Torrent** at the Temple of Tides and use it at the dry spring at the lakebed's south end.
 - In the full game Captain Reed's riverboat then ferries you across the lake to its far (west) shore, where the Mesa Trail starts north to the Scaraba Desert. In the demo he offers the credits.
 
@@ -328,17 +328,15 @@ Dustwell Oasis is an old western main street.
 
 The Mesa Trail runs north into the **Scaraba Desert** (`route5`), and the desert into **Scaraba** (map id `sundown`), an old walled adobe town whose caravans the Jackals raid. Meet the Jackals, Captain Dalton and Inspector Grubb, find the twins, then beat Bart the Jackal in his hideout out in the desert. **Valkoog**, the air temple, stands in the desert.
 
-The desert is crossed section by section (manual/map-editing.md). Two joins on the way each hold a **star lock**: five stones, five turning pillars, five sand bells, or five pads round a duck pond (the duck only quacks). Every lock is answered the same way: points 1, 3, 5, 2, 4 and the top again (`star_ring_a`, `star_ring_b`). The carved tablet at the first lock shows the order until you've learned it (`star_taught`). Walk on past an unanswered lock and the dunes give out: the hero wanders off and finds themself back where they came into the desert, with nothing lost. Reaching the oasis gate sets `desert_crossed`.
+Scaraba Desert is one continuous map. Sand and wild beasts stretch between sandstone mesas, with cacti, dry grass, palms and pools along the way. Before the trail appears, walking out into the dunes brings you back to the map you came from. The tablet at the five stone platforms hints at a caravan chest by a lone palm west of the star.
 
-On the way, the seed picks sections such as:
+Head east from the Mesa Trail entrance and keep going past the first stretch of sand to find the **Brimwheel Brothers**. Their old slot machine is broken, so the brothers spin in place as the reels. A round costs 5 gold and has a 1-in-16 chance of a match. If all three face the same way when they stop, their boxes show the same symbol. Sun wins a Minor Potion, Moon wins a Spirit Drop, Diamond wins 30 gold, and Star wins a Remedy Herb.
 
-- the reed pool and the cold spring in its stone bowl (two oases; the spring heals your beasts);
-- a hot spring (it heals them too);
-- the Singing Cactus, which sings only with your back to it (`cactus_heard`);
-- a half-buried shrine carved with the arch-wizard's test;
-- the Three Sleeping Statues, which don't wake yet.
+Bring the **Diamond** from that chest to Rosa's office. Handing it over clears the debt (`band_freed`). The four musicians rush in, announce they're headed to **Cogsworth**, and promise two free tickets. They stop at the five platforms first. Speak to **Riff**, **Tempo**, **Cadence**, and **Encore** one by one to assign them to four different platforms. Stand on the fifth yourself. The star lights and a winding trail appears (`desert_star_open`).
 
-Once the band is free, the Rubywave Five rest by a campfire at the desert's Mesa Trail end on their way to Cogsworth (`band_waystation`). **Valkoog** rises in six landings, each with a wider star, to doors that glow through the star's order and then wait for a wind (`valkoog_read`): they open only with air magic (`valkoog_open`, built with the twins). On the Mesa Trail, a **Freight Tag** lies in the scree north of the rockslide.
+Follow the shallow track of pale sand around each bend. The **Dune Supply Stop** sells supplies and has a free save phone. Cut across the dunes and you'll end up at the entrance you used. Reaching the north gate by the marked trail sets `desert_crossed`. The trail can also be followed south from Scaraba.
+
+**Valkoog** rises in six landings, each with a wider star. The doors glow through the star's order and wait for wind (`valkoog_read`). The twins can open them with air magic (`valkoog_open`). Look for the gear conduit after the air guardian lifts the haze. On Mesa Trail, the **Freight Tag** lies in the scree north of the rockslide.
 
 **In Scaraba.** Bart the Jackal and two of his gang stop you just inside the south gate (`met_jackals`). They hand you a **Jackals' Handbill** for the "wind twins" and a **Windward Charm** (both key items), and offer you a share of a raid on Valkoog, once they've caught the twins. Captain Dalton by the plaza tells you about three lost caravans and three missing trainers (`met_sheriff`), and matches the Freight Tag if you picked it up. Windcaller Sable won't open her arena while her three juniors are missing (`met_sable`): their places at the ringside stand empty. Inspector Grubb waits outside the little house by the west wall. The twins are his niece and nephew, and he unlocks the house (`met_grubb`). Down in the old cistern under it, **Tam and Saffi** (8; Tam is ten minutes older) tell their side and ask you to take them to Valkoog (`met_twins`); they follow you from then on. Madam Hadiza and her lost purse, Gatewarden Omari's proverb, a caravan driver's prayer and Tamsin's lead about Dustwell's church fill in the rest. Residents' talk changes after Valkoog, after the church and after Sable.
 
@@ -428,7 +426,7 @@ Let the place and its people tell the story: avoid descriptive arrival popups.
 
 ## Planned story additions
 
-**Planned story addition (not implemented):** [The Rubywave Five](../docs/visual_overhaul/rubywave-five-story.md) links the desert to Cogsworth.
+Pick up the two promised **Rubywave Five Tickets** from Maestro Clef at Brass & Reed Music. The [Cogsworth concert sequence](../docs/visual_overhaul/rubywave-five-story.md) is planned.
 
 - Free a four-member band from a saloon's predatory debt contract with a diamond collected after the Valkoog victory; their music makes a cactus blockage dance clear.
 - In Cogsworth, their two free concert tickets let you invite Gearheart Tower's superfan guard to "Table Banana", then leave them backstage so you can enter the tower.

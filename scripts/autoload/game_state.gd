@@ -1141,12 +1141,22 @@ func _scaraba_route() -> void:
 		pos = Vector2i(pos.x, 3)
 
 
-## The Scaraba Desert became a chain of sections (desert_layout.gd): a game saved out in the old single desert map,
-## or in a building on it, comes back at its Mesa Trail end, by Bart's hideout.
-func _desert_sections() -> void:
-	if map_id.get_slice("#", 0) == "route5" and not flags.has("desert_layout"):
+## Convert local section coordinates and the old shared interior index once.
+func _continuous_desert() -> void:
+	var desert := preload("res://scripts/world/scaraba_desert.gd")
+	var old := desert.Old
+	if flags.has(old.KEY):
+		var migrated := desert.migrate(flags, map_id, pos)
+		map_id = migrated["map"]
+		pos = migrated["pos"]
+	if flags.has("continuous_desert"):
+		return
+	if map_id.get_slice("#", 0) == "route5" and not flags.has(desert.ENTRY):
 		map_id = "route5"
-		pos = Vector2i(-1, -1)
+		pos = desert.SOUTH + Vector2i(0, -4)
+	if visited.has("sundown") or flag("bandits_cleared") or flag("guardian_air"):
+		set_flag("desert_crossed")
+	set_flag("continuous_desert")
 
 
 ## Loads a slot (default: this game's slot, else the most recent save).
@@ -1290,7 +1300,7 @@ func load_game(slot := -2) -> bool:
 		pos.x += WorldDB.SHELLHAVEN_WEST_PADDING
 	flags["shellhaven_west_marina"] = true
 	_scaraba_route()
-	_desert_sections()
+	_continuous_desert()
 	var fc: Array = d.get("facing", [0, 1])
 	facing = Vector2i(int(fc[0]), int(fc[1]))
 	_kelpwick_hut_rooms()
