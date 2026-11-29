@@ -1,0 +1,796 @@
+{
+  "generated": "2026-11-29T20:16:17",
+  "maps": {
+    "caccoon": {
+      "fingerprint": "a02e73ff66e9604501679ec114369263",
+      "id": "caccoon",
+      "units": {
+        "building_0": {
+          "key": "building_0",
+          "kind": "building",
+          "mesh": "res://assets/polish/caccoon/units/caccoon/building_0.res",
+          "rect": [
+            29.0,
+            15.0,
+            7.0,
+            5.0,
+            0.0
+          ],
+          "texture": "res://assets/polish/caccoon/units/caccoon/building_0.png",
+          "texture_px": 2048.0,
+          "transform": [
+            32.5,
+            1.1,
+            17.5,
+            1.0,
+            0.0,
+            0.0,
+            0.0,
+            1.0,
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        },
+        "building_1": {
+          "key": "building_1",
+          "kind": "building",
+          "mesh": "res://assets/polish/caccoon/units/caccoon/building_1.res",
+          "rect": [
+            5.0,
+            3.0,
+            8.0,
+            6.0,
+            1.0
+          ],
+          "texture": "res://assets/polish/caccoon/units/caccoon/building_1.png",
+          "texture_px": 2048.0,
+          "transform": [
+            9.0,
+            2.1,
+            6.0,
+            1.0,
+            0.0,
+            0.0,
+            0.0,
+            1.0,
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        },
+        "building_2": {
+          "key": "building_2",
+          "kind": "building",
+          "mesh": "res://assets/polish/caccoon/units/caccoon/building_2.res",
+          "rect": [
+            44.0,
+            15.0,
+            7.0,
+            6.0,
+            2.0
+          ],
+          "texture": "res://assets/polish/caccoon/units/caccoon/building_2.png",
+          "texture_px": 2048.0,
+          "transform": [
+            47.5,
+            1.1,
+            18.0,
+            1.0,
+            0.0,
+            0.0,
+            0.0,
+            1.0,
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        },
+        "building_3": {
+          "key": "building_3",
+          "kind": "building",
+          "mesh": "res://assets/polish/caccoon/units/caccoon/building_3.res",
+          "rect": [
+            35.0,
+            32.0,
+            7.0,
+            4.0,
+            3.0
+          ],
+          "texture": "res://assets/polish/caccoon/units/caccoon/building_3.png",
+          "texture_px": 2048.0,
+          "transform": [
+            38.5,
+            0.0,
+            34.0,
+            1.0,
+            0.0,
+            0.0,
+            0.0,
+            1.0,
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        },
+        "building_4": {
+          "key": "building_4",
+          "kind": "building",
+          "mesh": "res://assets/polish/caccoon/units/caccoon/building_4.res",
+          "rect": [
+            7.0,
+            16.0,
+            6.0,
+            3.0,
+            4.0
+          ],
+          "texture": "res://assets/polish/caccoon/units/caccoon/building_4.png",
+          "texture_px": 2048.0,
+          "transform": [
+            10.0,
+            1.1,
+            17.5,
+            1.0,
+            0.0,
+            0.0,
+            0.0,
+            1.0,
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        },
+        "building_5": {
+          "key": "building_5",
+          "kind": "building",
+          "mesh": "res://assets/polish/caccoon/units/caccoon/building_5.res",
+          "rect": [
+            19.0,
+            15.0,
+            7.0,
+            5.0,
+            5.0
+          ],
+          "texture": "res://assets/polish/caccoon/units/caccoon/building_5.png",
+          "texture_px": 2048.0,
+          "transform": [
+            22.5,
+            1.1,
+            17.5,
+            1.0,
+            0.0,
+            0.0,
+            0.0,
+            1.0,
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        },
+        "building_6": {
+          "key": "building_6",
+          "kind": "building",
+          "mesh": "res://assets/polish/caccoon/units/caccoon/building_6.res",
+          "rect": [
+            26.0,
+            35.0,
+            6.0,
+            4.0,
+            6.0
+          ],
+          "texture": "res://assets/polish/caccoon/units/caccoon/building_6.png",
+          "texture_px": 2048.0,
+          "transform": [
+            29.0,
+            0.0,
+            37.0,
+            1.0,
+            0.0,
+            0.0,
+            0.0,
+            1.0,
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ]
+        },
+        "chunk_0_0": {
+          "key": "chunk_0_0",
+          "kind": "chunk",
+          "mesh": "res://assets/polish/caccoon/units/caccoon/chunk_0_0.res",
+          "rect": [
+            0.0,
+            0.0,
+            8.0,
+            8.0
+          ],
+          "texture": "res://assets/polish/caccoon/units/caccoon/chunk_0_0.png",
+          "texture_px": 1024.0,
+          "transform": []
+        },
+        "chunk_0_1": {
+          "key": "chunk_0_1",
+          "kind": "chunk",
+          "mesh": "res://assets/polish/caccoon/units/caccoon/chunk_0_1.res",
+          "rect": [
+            0.0,
+            8.0,
+            8.0,
+            8.0
+          ],
+          "texture": "res://assets/polish/caccoon/units/caccoon/chunk_0_1.png",
+          "texture_px": 1024.0,
+          "transform": []
+        },
+        "chunk_0_2": {
+          "key": "chunk_0_2",
+          "kind": "chunk",
+          "mesh": "res://assets/polish/caccoon/units/caccoon/chunk_0_2.res",
+          "rect": [
+            0.0,
+            16.0,
+            8.0,
+            8.0
+          ],
+          "texture": "res://assets/polish/caccoon/units/caccoon/chunk_0_2.png",
+          "texture_px": 1024.0,
+          "transform": []
+        },
+        "chunk_0_3": {
+          "key": "chunk_0_3",
+          "kind": "chunk",
+          "mesh": "res://assets/polish/caccoon/units/caccoon/chunk_0_3.res",
+          "rect": [
+            0.0,
+            24.0,
+            8.0,
+            8.0
+          ],
+          "texture": "res://assets/polish/caccoon/units/caccoon/chunk_0_3.png",
+          "texture_px": 1024.0,
+          "transform": []
+        },
+        "chunk_0_4": {
+          "key": "chunk_0_4",
+          "kind": "chunk",
+          "mesh": "res://assets/polish/caccoon/units/caccoon/chunk_0_4.res",
+          "rect": [
+            0.0,
+            32.0,
+            8.0,
+            8.0
+          ],
+          "texture": "res://assets/polish/caccoon/units/caccoon/chunk_0_4.png",
+          "texture_px": 1024.0,
+          "transform": []
+        },
+        "chunk_0_5": {
+          "key": "chunk_0_5",
+          "kind": "chunk",
+          "mesh": "res://assets/polish/caccoon/units/caccoon/chunk_0_5.res",
+          "rect": [
+            0.0,
+            40.0,
+            8.0,
+            4.0
+          ],
+          "texture": "res://assets/polish/caccoon/units/caccoon/chunk_0_5.png",
+          "texture_px": 1024.0,
+          "transform": []
+        },
+        "chunk_1_0": {
+          "key": "chunk_1_0",
+          "kind": "chunk",
+          "mesh": "res://assets/polish/caccoon/units/caccoon/chunk_1_0.res",
+          "rect": [
+            8.0,
+            0.0,
+            8.0,
+            8.0
+          ],
+          "texture": "res://assets/polish/caccoon/units/caccoon/chunk_1_0.png",
+          "texture_px": 1024.0,
+          "transform": []
+        },
+        "chunk_1_1": {
+          "key": "chunk_1_1",
+          "kind": "chunk",
+          "mesh": "res://assets/polish/caccoon/units/caccoon/chunk_1_1.res",
+          "rect": [
+            8.0,
+            8.0,
+            8.0,
+            8.0
+          ],
+          "texture": "res://assets/polish/caccoon/units/caccoon/chunk_1_1.png",
+          "texture_px": 1024.0,
+          "transform": []
+        },
+        "chunk_1_2": {
+          "key": "chunk_1_2",
+          "kind": "chunk",
+          "mesh": "res://assets/polish/caccoon/units/caccoon/chunk_1_2.res",
+          "rect": [
+            8.0,
+            16.0,
+            8.0,
+            8.0
+          ],
+          "texture": "res://assets/polish/caccoon/units/caccoon/chunk_1_2.png",
+          "texture_px": 1024.0,
+          "transform": []
+        },
+        "chunk_1_3": {
+          "key": "chunk_1_3",
+          "kind": "chunk",
+          "mesh": "res://assets/polish/caccoon/units/caccoon/chunk_1_3.res",
+          "rect": [
+            8.0,
+            24.0,
+            8.0,
+            8.0
+          ],
+          "texture": "res://assets/polish/caccoon/units/caccoon/chunk_1_3.png",
+          "texture_px": 1024.0,
+          "transform": []
+        },
+        "chunk_1_4": {
+          "key": "chunk_1_4",
+          "kind": "chunk",
+          "mesh": "res://assets/polish/caccoon/units/caccoon/chunk_1_4.res",
+          "rect": [
+            8.0,
+            32.0,
+            8.0,
+            8.0
+          ],
+          "texture": "res://assets/polish/caccoon/units/caccoon/chunk_1_4.png",
+          "texture_px": 1024.0,
+          "transform": []
+        },
+        "chunk_1_5": {
+          "key": "chunk_1_5",
+          "kind": "chunk",
+          "mesh": "res://assets/polish/caccoon/units/caccoon/chunk_1_5.res",
+          "rect": [
+            8.0,
+            40.0,
+            8.0,
+            4.0
+          ],
+          "texture": "res://assets/polish/caccoon/units/caccoon/chunk_1_5.png",
+          "texture_px": 1024.0,
+          "transform": []
+        },
+        "chunk_2_0": {
+          "key": "chunk_2_0",
+          "kind": "chunk",
+          "mesh": "res://assets/polish/caccoon/units/caccoon/chunk_2_0.res",
+          "rect": [
+            16.0,
+            0.0,
+            8.0,
+            8.0
+          ],
+          "texture": "res://assets/polish/caccoon/units/caccoon/chunk_2_0.png",
+          "texture_px": 1024.0,
+          "transform": []
+        },
+        "chunk_2_1": {
+          "key": "chunk_2_1",
+          "kind": "chunk",
+          "mesh": "res://assets/polish/caccoon/units/caccoon/chunk_2_1.res",
+          "rect": [
+            16.0,
+            8.0,
+            8.0,
+            8.0
+          ],
+          "texture": "res://assets/polish/caccoon/units/caccoon/chunk_2_1.png",
+          "texture_px": 1024.0,
+          "transform": []
+        },
+        "chunk_2_2": {
+          "key": "chunk_2_2",
+          "kind": "chunk",
+          "mesh": "res://assets/polish/caccoon/units/caccoon/chunk_2_2.res",
+          "rect": [
+            16.0,
+            16.0,
+            8.0,
+            8.0
+          ],
+          "texture": "res://assets/polish/caccoon/units/caccoon/chunk_2_2.png",
+          "texture_px": 1024.0,
+          "transform": []
+        },
+        "chunk_2_3": {
+          "key": "chunk_2_3",
+          "kind": "chunk",
+          "mesh": "res://assets/polish/caccoon/units/caccoon/chunk_2_3.res",
+          "rect": [
+            16.0,
+            24.0,
+            8.0,
+            8.0
+          ],
+          "texture": "res://assets/polish/caccoon/units/caccoon/chunk_2_3.png",
+          "texture_px": 1024.0,
+          "transform": []
+        },
+        "chunk_2_4": {
+          "key": "chunk_2_4",
+          "kind": "chunk",
+          "mesh": "res://assets/polish/caccoon/units/caccoon/chunk_2_4.res",
+          "rect": [
+            16.0,
+            32.0,
+            8.0,
+            8.0
+          ],
+          "texture": "res://assets/polish/caccoon/units/caccoon/chunk_2_4.png",
+          "texture_px": 1024.0,
+          "transform": []
+        },
+        "chunk_2_5": {
+          "key": "chunk_2_5",
+          "kind": "chunk",
+          "mesh": "res://assets/polish/caccoon/units/caccoon/chunk_2_5.res",
+          "rect": [
+            16.0,
+            40.0,
+            8.0,
+            4.0
+          ],
+          "texture": "res://assets/polish/caccoon/units/caccoon/chunk_2_5.png",
+          "texture_px": 1024.0,
+          "transform": []
+        },
+        "chunk_3_0": {
+          "key": "chunk_3_0",
+          "kind": "chunk",
+          "mesh": "res://assets/polish/caccoon/units/caccoon/chunk_3_0.res",
+          "rect": [
+            24.0,
+            0.0,
+            8.0,
+            8.0
+          ],
+          "texture": "res://assets/polish/caccoon/units/caccoon/chunk_3_0.png",
+          "texture_px": 1024.0,
+          "transform": []
+        },
+        "chunk_3_1": {
+          "key": "chunk_3_1",
+          "kind": "chunk",
+          "mesh": "res://assets/polish/caccoon/units/caccoon/chunk_3_1.res",
+          "rect": [
+            24.0,
+            8.0,
+            8.0,
+            8.0
+          ],
+          "texture": "res://assets/polish/caccoon/units/caccoon/chunk_3_1.png",
+          "texture_px": 1024.0,
+          "transform": []
+        },
+        "chunk_3_2": {
+          "key": "chunk_3_2",
+          "kind": "chunk",
+          "mesh": "res://assets/polish/caccoon/units/caccoon/chunk_3_2.res",
+          "rect": [
+            24.0,
+            16.0,
+            8.0,
+            8.0
+          ],
+          "texture": "res://assets/polish/caccoon/units/caccoon/chunk_3_2.png",
+          "texture_px": 1024.0,
+          "transform": []
+        },
+        "chunk_3_3": {
+          "key": "chunk_3_3",
+          "kind": "chunk",
+          "mesh": "res://assets/polish/caccoon/units/caccoon/chunk_3_3.res",
+          "rect": [
+            24.0,
+            24.0,
+            8.0,
+            8.0
+          ],
+          "texture": "res://assets/polish/caccoon/units/caccoon/chunk_3_3.png",
+          "texture_px": 1024.0,
+          "transform": []
+        },
+        "chunk_3_4": {
+          "key": "chunk_3_4",
+          "kind": "chunk",
+          "mesh": "res://assets/polish/caccoon/units/caccoon/chunk_3_4.res",
+          "rect": [
+            24.0,
+            32.0,
+            8.0,
+            8.0
+          ],
+          "texture": "res://assets/polish/caccoon/units/caccoon/chunk_3_4.png",
+          "texture_px": 1024.0,
+          "transform": []
+        },
+        "chunk_3_5": {
+          "key": "chunk_3_5",
+          "kind": "chunk",
+          "mesh": "res://assets/polish/caccoon/units/caccoon/chunk_3_5.res",
+          "rect": [
+            24.0,
+            40.0,
+            8.0,
+            4.0
+          ],
+          "texture": "res://assets/polish/caccoon/units/caccoon/chunk_3_5.png",
+          "texture_px": 1024.0,
+          "transform": []
+        },
+        "chunk_4_0": {
+          "key": "chunk_4_0",
+          "kind": "chunk",
+          "mesh": "res://assets/polish/caccoon/units/caccoon/chunk_4_0.res",
+          "rect": [
+            32.0,
+            0.0,
+            8.0,
+            8.0
+          ],
+          "texture": "res://assets/polish/caccoon/units/caccoon/chunk_4_0.png",
+          "texture_px": 1024.0,
+          "transform": []
+        },
+        "chunk_4_1": {
+          "key": "chunk_4_1",
+          "kind": "chunk",
+          "mesh": "res://assets/polish/caccoon/units/caccoon/chunk_4_1.res",
+          "rect": [
+            32.0,
+            8.0,
+            8.0,
+            8.0
+          ],
+          "texture": "res://assets/polish/caccoon/units/caccoon/chunk_4_1.png",
+          "texture_px": 1024.0,
+          "transform": []
+        },
+        "chunk_4_2": {
+          "key": "chunk_4_2",
+          "kind": "chunk",
+          "mesh": "res://assets/polish/caccoon/units/caccoon/chunk_4_2.res",
+          "rect": [
+            32.0,
+            16.0,
+            8.0,
+            8.0
+          ],
+          "texture": "res://assets/polish/caccoon/units/caccoon/chunk_4_2.png",
+          "texture_px": 1024.0,
+          "transform": []
+        },
+        "chunk_4_3": {
+          "key": "chunk_4_3",
+          "kind": "chunk",
+          "mesh": "res://assets/polish/caccoon/units/caccoon/chunk_4_3.res",
+          "rect": [
+            32.0,
+            24.0,
+            8.0,
+            8.0
+          ],
+          "texture": "res://assets/polish/caccoon/units/caccoon/chunk_4_3.png",
+          "texture_px": 1024.0,
+          "transform": []
+        },
+        "chunk_4_4": {
+          "key": "chunk_4_4",
+          "kind": "chunk",
+          "mesh": "res://assets/polish/caccoon/units/caccoon/chunk_4_4.res",
+          "rect": [
+            32.0,
+            32.0,
+            8.0,
+            8.0
+          ],
+          "texture": "res://assets/polish/caccoon/units/caccoon/chunk_4_4.png",
+          "texture_px": 1024.0,
+          "transform": []
+        },
+        "chunk_4_5": {
+          "key": "chunk_4_5",
+          "kind": "chunk",
+          "mesh": "res://assets/polish/caccoon/units/caccoon/chunk_4_5.res",
+          "rect": [
+            32.0,
+            40.0,
+            8.0,
+            4.0
+          ],
+          "texture": "res://assets/polish/caccoon/units/caccoon/chunk_4_5.png",
+          "texture_px": 1024.0,
+          "transform": []
+        },
+        "chunk_5_0": {
+          "key": "chunk_5_0",
+          "kind": "chunk",
+          "mesh": "res://assets/polish/caccoon/units/caccoon/chunk_5_0.res",
+          "rect": [
+            40.0,
+            0.0,
+            8.0,
+            8.0
+          ],
+          "texture": "res://assets/polish/caccoon/units/caccoon/chunk_5_0.png",
+          "texture_px": 1024.0,
+          "transform": []
+        },
+        "chunk_5_1": {
+          "key": "chunk_5_1",
+          "kind": "chunk",
+          "mesh": "res://assets/polish/caccoon/units/caccoon/chunk_5_1.res",
+          "rect": [
+            40.0,
+            8.0,
+            8.0,
+            8.0
+          ],
+          "texture": "res://assets/polish/caccoon/units/caccoon/chunk_5_1.png",
+          "texture_px": 1024.0,
+          "transform": []
+        },
+        "chunk_5_2": {
+          "key": "chunk_5_2",
+          "kind": "chunk",
+          "mesh": "res://assets/polish/caccoon/units/caccoon/chunk_5_2.res",
+          "rect": [
+            40.0,
+            16.0,
+            8.0,
+            8.0
+          ],
+          "texture": "res://assets/polish/caccoon/units/caccoon/chunk_5_2.png",
+          "texture_px": 1024.0,
+          "transform": []
+        },
+        "chunk_5_3": {
+          "key": "chunk_5_3",
+          "kind": "chunk",
+          "mesh": "res://assets/polish/caccoon/units/caccoon/chunk_5_3.res",
+          "rect": [
+            40.0,
+            24.0,
+            8.0,
+            8.0
+          ],
+          "texture": "res://assets/polish/caccoon/units/caccoon/chunk_5_3.png",
+          "texture_px": 1024.0,
+          "transform": []
+        },
+        "chunk_5_4": {
+          "key": "chunk_5_4",
+          "kind": "chunk",
+          "mesh": "res://assets/polish/caccoon/units/caccoon/chunk_5_4.res",
+          "rect": [
+            40.0,
+            32.0,
+            8.0,
+            8.0
+          ],
+          "texture": "res://assets/polish/caccoon/units/caccoon/chunk_5_4.png",
+          "texture_px": 1024.0,
+          "transform": []
+        },
+        "chunk_5_5": {
+          "key": "chunk_5_5",
+          "kind": "chunk",
+          "mesh": "res://assets/polish/caccoon/units/caccoon/chunk_5_5.res",
+          "rect": [
+            40.0,
+            40.0,
+            8.0,
+            4.0
+          ],
+          "texture": "res://assets/polish/caccoon/units/caccoon/chunk_5_5.png",
+          "texture_px": 1024.0,
+          "transform": []
+        },
+        "chunk_6_0": {
+          "key": "chunk_6_0",
+          "kind": "chunk",
+          "mesh": "res://assets/polish/caccoon/units/caccoon/chunk_6_0.res",
+          "rect": [
+            48.0,
+            0.0,
+            6.0,
+            8.0
+          ],
+          "texture": "res://assets/polish/caccoon/units/caccoon/chunk_6_0.png",
+          "texture_px": 1024.0,
+          "transform": []
+        },
+        "chunk_6_1": {
+          "key": "chunk_6_1",
+          "kind": "chunk",
+          "mesh": "res://assets/polish/caccoon/units/caccoon/chunk_6_1.res",
+          "rect": [
+            48.0,
+            8.0,
+            6.0,
+            8.0
+          ],
+          "texture": "res://assets/polish/caccoon/units/caccoon/chunk_6_1.png",
+          "texture_px": 1024.0,
+          "transform": []
+        },
+        "chunk_6_2": {
+          "key": "chunk_6_2",
+          "kind": "chunk",
+          "mesh": "res://assets/polish/caccoon/units/caccoon/chunk_6_2.res",
+          "rect": [
+            48.0,
+            16.0,
+            6.0,
+            8.0
+          ],
+          "texture": "res://assets/polish/caccoon/units/caccoon/chunk_6_2.png",
+          "texture_px": 1024.0,
+          "transform": []
+        },
+        "chunk_6_3": {
+          "key": "chunk_6_3",
+          "kind": "chunk",
+          "mesh": "res://assets/polish/caccoon/units/caccoon/chunk_6_3.res",
+          "rect": [
+            48.0,
+            24.0,
+            6.0,
+            8.0
+          ],
+          "texture": "res://assets/polish/caccoon/units/caccoon/chunk_6_3.png",
+          "texture_px": 1024.0,
+          "transform": []
+        },
+        "chunk_6_4": {
+          "key": "chunk_6_4",
+          "kind": "chunk",
+          "mesh": "res://assets/polish/caccoon/units/caccoon/chunk_6_4.res",
+          "rect": [
+            48.0,
+            32.0,
+            6.0,
+            8.0
+          ],
+          "texture": "res://assets/polish/caccoon/units/caccoon/chunk_6_4.png",
+          "texture_px": 1024.0,
+          "transform": []
+        },
+        "chunk_6_5": {
+          "key": "chunk_6_5",
+          "kind": "chunk",
+          "mesh": "res://assets/polish/caccoon/units/caccoon/chunk_6_5.res",
+          "rect": [
+            48.0,
+            40.0,
+            6.0,
+            4.0
+          ],
+          "texture": "res://assets/polish/caccoon/units/caccoon/chunk_6_5.png",
+          "texture_px": 1024.0,
+          "transform": []
+        }
+      }
+    }
+  },
+  "town": "caccoon"
+}

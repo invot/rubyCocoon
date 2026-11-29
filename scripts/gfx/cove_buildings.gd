@@ -22,6 +22,10 @@ static var _stucco_materials := {}
 ## palette (or per plain clay colour).
 const RoofShader = preload("res://scripts/gfx/cove_roof.gdshader")
 const ROOF_CLAY := Color("#bb704d")
+## the richer fired clay the shared tile shader paints every roof, once the pale kit atlas is bypassed
+const ROOF_PAINT := Color("#c06a40")
+## the generated hand-painted plaster detail (docs/visual_overhaul/art_reviews/caccoon-look-pass-2026-11-29/)
+const PLASTER_TEX := "res://assets/polish/caccoon/textures/plaster.png"
 static var _roof_materials := {}
 ## The kit's own painted timber, which the windows' frames and sills match (the kit's "Cove painted wood").
 const TIMBER := VT.WOOD
@@ -485,6 +489,9 @@ static func build(b: Dictionary) -> Node3D:
 		material.resource_name = "Cove stucco: " + paint
 		material.shader = StuccoShader
 		material.set_shader_parameter("paint", STUCCO.get(paint, STUCCO["butter"]))
+		if ResourceLoader.exists(PLASTER_TEX):
+			material.set_shader_parameter("plaster", load(PLASTER_TEX))
+			material.set_shader_parameter("plaster_strength", 0.4)
 		_stucco_materials[paint] = material
 	for surface in inst.mesh.get_surface_count():
 		var material: Material = inst.mesh.surface_get_material(surface)
@@ -590,17 +597,17 @@ static func _roof(material: Material) -> bool:
 	return m.albedo_texture != null or m.albedo_color.is_equal_approx(ROOF_CLAY)
 
 
-static func _roof_material(source: StandardMaterial3D) -> ShaderMaterial:
-	var key: Variant = source.albedo_texture if source.albedo_texture != null else source.albedo_color
-	if not _roof_materials.has(key):
+## Every roof, including the kit houses whose atlas roof is white, gets the same fired-clay tile shader. That white
+## atlas was why the library, the Beast Center and two homes had blank roofs in the demo.
+static func _roof_material(_source: StandardMaterial3D) -> ShaderMaterial:
+	if not _roof_materials.has("clay"):
 		var material := ShaderMaterial.new()
 		material.resource_name = "Cove roof tiles"
 		material.shader = RoofShader
-		material.set_shader_parameter("use_atlas", source.albedo_texture != null)
-		if source.albedo_texture != null:
-			material.set_shader_parameter("atlas", source.albedo_texture)
-		_roof_materials[key] = material
-	return _roof_materials[key]
+		material.set_shader_parameter("use_atlas", false)
+		material.set_shader_parameter("clay", ROOF_PAINT)
+		_roof_materials["clay"] = material
+	return _roof_materials["clay"]
 
 
 ## A low, flush wood porch under the old town's shared striped shop awning.

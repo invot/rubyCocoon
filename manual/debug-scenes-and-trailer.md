@@ -36,6 +36,7 @@ Focused views use `--scene=cocoon --preview=overview|square|library|neighbor|hom
 - `--scene=interiors` shows every distinct room.
 - `--overview` looks down on a whole map, or on one spot with `--focus=x,y`.
 - `--scene=gallery:nature:0` opens an asset gallery.
+- `--scene=look-pass --town=<id>` captures a town, every floor of its buildings and any `--with` maps for a look pass: every 8x8 chunk, building and room from several views, lit and flat-lit, with camera data, a manifest and the pass's scope (`build/look_pass/<id>/`). Run it through `python tools/look_pass_scope.py start|capture|check --town=<id>`; see `docs/visual_overhaul/look-pass.md`.
 
 ```sh
 godot --path . -- --scene=world:cogsworth --shot=C:/tmp/a.png            # screenshot any map (or world:cogsworth#10 for an interior)

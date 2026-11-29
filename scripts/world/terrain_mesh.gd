@@ -540,10 +540,31 @@ func build(parent: Node3D, tints: Array, water_col: Color, look: Dictionary, sto
 			cliff_mat.set_shader_parameter("cliff_band", Vector4(bc.r, bc.g, bc.b, float(look["band"][1])))
 	materials = [mat, cliff_mat]
 	var shape: Dictionary = await _shape(parent, slice_us)
-	for chunk: Array in shape["chunks"]:
-		_place(parent, chunk[0], mat)
-		if chunk[1] != null:
-			_place(parent, chunk[1], cliff_mat)
+	# (each ground chunk keeps its tile rectangle: the look pass isolates, clips and merges by it)
+	var z_end := h + MARGIN
+	var x_end := w + MARGIN
+	var cols := ceili((w + 2 * MARGIN) / float(CHUNK))
+	var rows := ceili((h + 2 * MARGIN) / float(CHUNK))
+	if shape["chunks"].size() == cols * rows:
+		var at := 0
+		var cz := -MARGIN
+		while cz < z_end:
+			var cx := -MARGIN
+			while cx < x_end:
+				var chunk: Array = shape["chunks"][at]
+				var rect := Rect2i(cx, cz, mini(cx + CHUNK, x_end) - cx, mini(cz + CHUNK, z_end) - cz)
+				_place(parent, chunk[0], mat, "ground", rect)
+				if chunk[1] != null:
+					_place(parent, chunk[1], cliff_mat, "cliff", rect)
+				at += 1
+				cx += CHUNK
+			cz += CHUNK
+	else:
+		# (a shape that does not tile the margin one chunk at a time: keep its own chunks, untagged)
+		for chunk: Array in shape["chunks"]:
+			_place(parent, chunk[0], mat)
+			if chunk[1] != null:
+				_place(parent, chunk[1], cliff_mat)
 	_liquid(parent, shape["water"], 1, water_col)
 	_liquid(parent, shape["lava"], 2, Color("#ff6a20"))
 
@@ -712,11 +733,15 @@ func _cliff_over_water(x: int, z: int) -> bool:
 	return wet
 
 
-func _place(parent: Node3D, mesh: ArrayMesh, mat: Material) -> void:
+func _place(parent: Node3D, mesh: ArrayMesh, mat: Material, kind := "", rect := Rect2i()) -> void:
 	var mi := MeshInstance3D.new()
 	mi.mesh = mesh
 	mi.material_override = mat
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	if kind != "":
+		mi.name = "Polish_%s_%d_%d" % [kind, rect.position.x, rect.position.y]
+		mi.set_meta("polish_kind", kind)
+		mi.set_meta("polish_rect", rect)
 	parent.add_child(mi)
 
 

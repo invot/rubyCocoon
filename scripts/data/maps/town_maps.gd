@@ -35,9 +35,11 @@ const MAPS := {
 		# (level 1) holds home and the two scenery homes; every ramp is three tiles. Interior indices are retained;
 		# the two over-water buildings are wooden shacks on a short east-side pier.
 		"style": "pirate_cove",
+		# T8: the look pass's living air: dust in the sun, a few chimney plumes, fireflies left for dusk
+		"ambient": {"dust": 0.85, "smoke": 4, "fireflies": 0.0},
 		"villager_placements": {"27,27": {"pos": [12, 25], "facing": [0, 1], "wander": false}},
-		# a cosy hamlet: more flowers in its lawns than other towns
-		"flower_share": 0.2,
+		# a cosy hamlet: more flowers in its lawns than other towns (thicker for the 2026-11-29 look pass)
+		"flower_share": 0.3,
 		"building_order": [[29, 15], [5, 3], [44, 15], [35, 32], [7, 16], [19, 15], [26, 35]],
 		"building_looks": {
 			"0": {"cove_model": "house_1", "cove_stucco": "coral"},

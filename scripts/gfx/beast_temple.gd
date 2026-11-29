@@ -37,8 +37,8 @@ static var _cache := {}
 
 ## The temple for a building dictionary (w, d, door, x, seed, low, step_drop). Sets b["height"] to its wall's top.
 ## `step_drop` is how far the ground in front of the door lies below the temple's base (its door tile is a doorstep,
-## raised like the turf, while the path before it isn't): the step and planters reach down to it, so the hero's feet
-## stand on the step's top rather than sinking through it, and nothing floats.
+## raised like the turf, while the path before it isn't): the steps and planters reach down to it, so the hero's feet
+## stand on the doorstep rather than sinking through it, and nothing floats.
 static func build(b: Dictionary) -> Node3D:
 	var w: float = b["w"]
 	var d: float = b["d"]
@@ -328,11 +328,12 @@ static func _portal(k: VBld.Kit, leaf: VBld.Kit, x: float, front: float, hx: flo
 	for yy: float in [0.45, 1.35]:
 		leaf.box("tin", Vector3(x, y0 + yy, dz + 0.04), Vector3(DOOR_W - 0.08, 0.06, 0.02), Color("#3a3a40"))
 	leaf.box("brass", Vector3(x + 0.3, y0 + 1.0, dz + 0.05), Vector3(0.08, 0.08, 0.04), Color("#c8a040"))
-	# a half-round step before the door: a broad slab flush with the ground the hero stands on in front (its top only
-	# a hair above it, so feet rest on it), and a narrow half-step up to the sill that stays inside the door's own tile
+	# two straight stone steps up to the door: a broad lower tread on the ground in front and a narrower upper one
+	# carrying the sill, both across the doorway and lying against the portal's face
 	var ground := -drop
-	_frustum(k, "color", Vector3(x, 0, zf + 0.05), 0.85, 0.82, ground - 0.15, ground + 0.03, STONE_DARK.lightened(0.05), 10)
-	_frustum(k, "color", Vector3(x, 0, zf + 0.05), 0.3, 0.28, ground, (ground + 0.03 + y0) / 2.0, STONE_DARK.lightened(0.08), 10)
+	var rise := (y0 - ground) / 2.0
+	k.box("color", Vector3(x0, ground + rise * 0.5, zf + 0.16), Vector3(2.0, rise, 0.5), STONE_DARK.lightened(0.05))
+	k.box("color", Vector3(x0, ground + rise * 1.5, zf + 0.06), Vector3(1.6, rise, 0.32), STONE_DARK.lightened(0.08))
 	# the planters of agaves either side, against the drum's base course
 	for sx: float in [-1.0, 1.0]:
 		var px := x0 + sx * (hw + 0.55)

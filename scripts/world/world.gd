@@ -16,6 +16,8 @@ const Elev = preload("res://scripts/world/elevation.gd")
 const HotelSpa = preload("res://scripts/gfx/hotel_spa.gd")
 const WalkerStep = preload("res://scripts/world/walker_step.gd")
 const OutdoorLight = preload("res://scripts/gfx/outdoor_light.gd")
+const PolishStore = preload("res://scripts/gfx/polish_store.gd")
+const AmbientFX = preload("res://scripts/gfx/ambient_fx.gd")
 const WorldDB = preload("res://scripts/data/world_db.gd")
 const RaceDB = preload("res://scripts/data/race_db.gd")
 const ItemDB = preload("res://scripts/data/item_db.gd")
@@ -238,6 +240,7 @@ func build(id: String, cooperative := false) -> void:
 		else:
 			await _build_room()
 			refresh_kennel()
+			_build_ambient()
 	else:
 		await _build_outdoor_scenery()
 		if map.has("streamed_desert"):
@@ -321,6 +324,7 @@ func _build_outdoor_scenery() -> void:
 		await _build_checkpoint()
 		_build_statue()
 		_build_payphone()
+		_build_ambient()
 		_capture_scenery()
 
 
@@ -864,12 +868,46 @@ func _sandy() -> bool:
 
 
 # ================================================================ environment
+## Cocoon Cove's 2026-11-29 look pass: a warmer, richer version of the shared coast palette, applied only to the cove
+## and its rooms.
+func _cove() -> bool:
+	return map_id.get_slice("#", 0) == "caccoon"
+
+
+func _water_tint() -> Color:
+	return Color("#2a86a6") if _cove() else Color(biome["water"])
+
+
+## T8: the map's own dust, chimney smoke and fireflies (data: "ambient" in town_maps.gd). Built before the scenery
+## is cached and before _warm_shaders, so they come back with the town and compile behind the arrival screen.
+func _build_ambient() -> void:
+	var cfg: Dictionary = map.get("ambient", {})
+	if cfg.is_empty():
+		return
+	var fx = AmbientFX.new()
+	fx.name = "Ambient"
+	add_child(fx)
+	fx.build(self, cfg)
+	print("ambient: %s dust=%.2f smoke=%d" % [map_id, float(cfg.get("dust", 0.0)), int(cfg.get("smoke", 0))])
+
+
 func _build_environment() -> void:
 	var env := Environment.new()
 	env.background_mode = Environment.BG_SKY
 	env.sky = OutdoorLight.sky(biome)
 	OutdoorLight.ambient(env, biome)
 	OutdoorLight.grade(env)
+	var cove := _cove()
+	if cove:
+		# a sunlit, saturated cove: warm light, a softer aqua haze, and a stronger final grade than the other coasts
+		env.tonemap_exposure = 0.97
+		env.tonemap_white = 2.2
+		env.adjustment_contrast = 1.12
+		env.adjustment_saturation = 1.22
+		env.ambient_light_energy *= 1.12
+		env.glow_intensity = 0.45
+		env.fog_light_color = Color("#cdeee6")
+		env.fog_density = 0.0014
 	env.ssao_enabled = RenderingServer.get_current_rendering_method() != "mobile"
 	env.ssao_radius = 0.8
 	env.ssao_intensity = 1.6
@@ -927,6 +965,9 @@ func _build_environment() -> void:
 		sun.light_energy *= 0.8
 		sun.light_color = Color(biome["sun"]).lerp(STORM_SAND, 0.25)
 	add_child(sun)
+	if cove:
+		sun.light_color = Color("#fff1d4")
+		sun.light_energy *= 1.03
 
 
 ## The colour of the Dune Road's sandstorm.
@@ -1106,6 +1147,18 @@ func _build_terrain() -> void:
 		for y in range(int(r[1]), int(r[1]) + int(r[3])):
 			for x in range(int(r[0]), int(r[0]) + int(r[2])):
 				log_tiles[Vector2i(x, y)] = true
+	# Authored scenery homes (never an open-air arcade, stall or gate: those have a "kind") stand on their whole plot,
+	# its made ground too.
+	var pads := {}
+	for entry in map.get("scenery_houses", []):
+		if entry.has("kind"):
+			continue
+		for y in range(int(entry["y"]), int(entry["y"]) + int(entry["d"])):
+			for x in range(int(entry["x"]), int(entry["x"]) + int(entry["w"])):
+				pads[Vector2i(x, y)] = true
+	# A building's pad stands at its doorstep's height: a raised slab where doorsteps are raised, level where the town's
+	# ground is all paving (Bellerive) or sand (the desert), as its buildings stand on it.
+	var pad_raised: bool = not _sandy() and not biome.get("stone_streets", false)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = map_id.hash()
 	var lifts := PackedByteArray()
@@ -1183,6 +1236,11 @@ func _build_terrain() -> void:
 				kind = "grass_dark"
 			if kind == "grass_dark" and _beach_verge(x, y):
 				kind = "grass"
+			# A building stands on its own made ground (WorldDB.BIOMES "footprint"): the region's concrete, brick or
+			# packed earth, separate from the lawn round it, so no turf shows under a wall.
+			if kind in VT.GRASS_LAYERS and not map.get("over_water", {}).has(Vector2i(x, y)) \
+					and (MapGen.get_t(map, x, y) == MapGen.BUILDING or pads.has(Vector2i(x, y))):
+				kind = _pad_layer()
 			if _sandy() and kind in VT.GRASS_LAYERS:
 				kind = "sand"
 			# The beach rectangle also spans its rocky headlands. Only low sand and sea receive the wash;
@@ -1193,9 +1251,11 @@ func _build_terrain() -> void:
 				if Shoreline.bottom(map, x + 0.5, y + 1.0) < Shoreline.WATER_Y:
 					liquid = 1
 			var ground_top := 0.0 if c == MapGen.WALL or puzzle_rocks.has(center) else top
-			# the grass is a pillow Terrain.LIFT above its level (terrain_mesh.gd), and so is the doorstep of a house
-			# standing on it (its door tile, a slab at the house's height); ramps lie on the level itself
-			var lift := (kind in VT.GRASS_LAYERS or (c == MapGen.DOOR and kind == "path" and not _sandy())) \
+			# the grass is a pillow Terrain.LIFT above its level (terrain_mesh.gd), and so are the doorstep of a house
+			# standing on it (its door tile, a slab at the house's height) and its pad (a foundation slab, level with the
+			# doorstep, with a crisp edge against the lawn); ramps lie on the level itself
+			var lift := (kind in VT.GRASS_LAYERS or (kind in VT.FOOTPRINT_LAYERS and pad_raised) \
+				or (c == MapGen.DOOR and kind == "path" and not _sandy())) \
 				and Elev.ramp_dir(map, Vector2i(x, y)) == Vector2i.ZERO and Elev.diagonal(map, Vector2i(x, y)) == 0
 			lifts[x + y * w] = 1 if lift else 0
 			# (a building's ground rises with its lawn, but holds a firm plinth edge against lower ground, not turf)
@@ -1207,23 +1267,40 @@ func _build_terrain() -> void:
 	if map.has("streamed_desert"):
 		rock_hex = "#ad764f"
 	var tints := []
+	# (a map only ever lays one of the three pads: the region's; the other two just carry its colour)
+	var pad_hex := String(biome.get("footprint", "#b8b1a2"))
 	for layer in VT.GROUND_LAYERS:
 		tints.append(Color({"grass": biome["ground"], "path": biome["path"], "plaza": biome["plaza"], "sand": biome["sand"],
 			"rock": rock_hex, "bed": Color(biome["sand"]).darkened(0.35).to_html(false), "lava_bed": "#3a2a28",
 			"paving": biome.get("paving", "#9a948a"), "ice": "#cfeaf6",
+			"footprint": pad_hex, "footprint_brick": pad_hex, "footprint_dirt": pad_hex,
 			"grass_dark": Color(biome["ground"]).darkened(0.3).lerp(Color("#1e5a3a"), 0.2).to_html(false)}[layer]))
+	if _cove():
+		# the look-pass palette: emerald turf, cream paths and sand, terracotta rock
+		tints[VT.GROUND_LAYERS.find("grass")] = Color("#72bd5b")
+		tints[VT.GROUND_LAYERS.find("grass_dark")] = Color("#3a8a4a")
+		tints[VT.GROUND_LAYERS.find("path")] = Color("#cdb996")
+		tints[VT.GROUND_LAYERS.find("plaza")] = Color("#d9cfba")
+		tints[VT.GROUND_LAYERS.find("sand")] = Color("#f0dfae")
+		tints[VT.GROUND_LAYERS.find("rock")] = Color("#b98258")
+		tints[VT.GROUND_LAYERS.find("footprint")] = Color("#b6a891")
 	# cliff faces: the biome's look; a town's stone retaining walls in the crags' rock, a little warmer, more of the
 	# local soil in it
 	var stone_walls: bool = map.get("cliffs", "") == "walls"
 	var look: Dictionary = WorldDB.CLIFF_LOOKS.get(biome["id"], WorldDB.CLIFF_LOOKS["coast"]).duplicate()
 	# the soil under the turf's edges: the biome's own, in shadow
 	look["soil"] = Color(biome["side"]).darkened(0.3).to_html(false)
+	if _cove():
+		look["tint"] = "#b98258"
+		look["band"] = ["#d8a070", 0.22]
+		look["soil"] = "#74503a"
 	if stone_walls:
 		look["tint"] = Color(rock_hex).lerp(Color(biome["side"]), 0.3).to_html(false)
-	await t.build(self, tints, Color(biome["water"]), look, stone_walls, _build_slice_us if _cooperative_build else 0)
+	await t.build(self, tints, _water_tint(), look, stone_walls, _build_slice_us if _cooperative_build else 0)
 	terrain_mats = t.materials
 	_ground_mesh = t
 	cliff_look = look
+	PolishStore.dress_terrain(self, map_id)
 	# (Bellerive's quay climbs by stone stairs; Cocoon Cove's shelves by gentle earth slopes, the ramps' own ground)
 	if biome["id"] == "quarter":
 		var flights := {}
@@ -1610,7 +1687,9 @@ func _open_sea_mat() -> ShaderMaterial:
 	mat.set_shader_parameter("frames", VT.frames("water"))
 	mat.set_shader_parameter("frame_count", float(VT.WATER_FRAMES))
 	mat.set_shader_parameter("fps", 6.0)
-	mat.set_shader_parameter("tint", Color(biome["water"]))
+	mat.set_shader_parameter("tint", _water_tint())
+	if _cove():
+		mat.set_shader_parameter("shallow_tint", Color("#3f9f98"))
 	mat.set_shader_parameter("opacity", 0.96)
 	mat.set_shader_parameter("glow", 0.0)
 	mat.set_shader_parameter("drift", Vector2(0.0, 0.03))
@@ -2084,6 +2163,16 @@ func _on_quay(p: Vector2i) -> bool:
 	var south := p + Vector2i(0, 1)
 	var c := MapGen.get_t(map, south.x, south.y)
 	return c in [MapGen.WATER, MapGen.BRIDGE] or Elev.surface(map, south) < Elev.surface(map, p) - 0.4
+
+
+## The ground a building stands on (WorldDB.BIOMES "footprint_style"): its own made pad, never the lawn round it.
+func _pad_layer() -> String:
+	var style := String(biome.get("footprint_style", "concrete"))
+	if style == "brick":
+		return "footprint_brick"
+	if style == "dirt":
+		return "footprint_dirt"
+	return "footprint"
 
 
 ## The ground actually drawn under a tile; planted beds retain soil/grass, even in a stone town.
@@ -2872,6 +2961,7 @@ func _load_building(f: Dictionary) -> void:
 	f["opacity"] = 0.0
 	# (textured before the arrival fade copies its materials)
 	SurfaceFinish.apply(node)
+	PolishStore.dress_building(self, map_id, f)
 	_set_building_opacity(f, 0.0)
 	if b["shop"] == "skytower" and node.has_node("Bird") and not node.get_node("Bird") is BeastRig:
 		bobbers.append([node.get_node("Bird"), (node.get_node("Bird") as Node3D).position.y, 1.3])
@@ -3089,6 +3179,8 @@ func _build_street_props() -> void:
 			mi.position.x += (span - 1) / 2.0
 			if bb.size.z > bb.size.x:
 				mi.rotation.y += PI / 2.0
+		# street furniture is static scenery: a look pass merges it into its chunk
+		mi.set_meta("polish_street", true)
 		add_child(mi)
 		# a second crate on top now and then
 		if e[2] in ["crate", "crate_open", "cove_crate"] and (int(e[3]) > 1 if e.size() > 3 else rng.randf() < 0.4):
@@ -3099,6 +3191,7 @@ func _build_street_props() -> void:
 			if e[2] == "cove_crate":
 				top.rotation.y = 0.0
 			top.position = mi.position + Vector3(0, bb.size.y * fit, 0)
+			top.set_meta("polish_street", true)
 			add_child(top)
 	# air conditioners on the side walls of shops in bigger towns
 	if city:
@@ -3217,6 +3310,7 @@ func refresh_locks() -> void:
 		f["node"] = node
 		f["meshes"] = node.find_children("*", "GeometryInstance3D", true, false)
 		f.erase("fade_materials")
+		PolishStore.dress_building(self, map_id, f)
 		f["opacity"] = 1.0
 
 

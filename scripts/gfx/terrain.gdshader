@@ -13,7 +13,7 @@ uniform sampler2DArray layers : source_color, filter_linear_mipmap_anisotropic, 
 uniform sampler2D kind_map : filter_nearest, repeat_disable;
 uniform vec2 map_origin = vec2(0.0);
 uniform vec2 map_size = vec2(1.0);
-uniform vec3 tints[10];
+uniform vec3 tints[13];
 // how far (in tiles) a border may wander
 uniform float edge_noise = 0.28;
 // texture repeats per world unit
@@ -105,9 +105,10 @@ int _layer_at(vec2 p) {
 	return int(k.r * 255.0 + 0.5);
 }
 
-// plaza, paving, ice (see VT.GROUND_LAYERS)
+// plaza, paving, ice and a building's footprint pad (see VT.GROUND_LAYERS): laid surfaces, which keep their own texture
+// to their tile's edge instead of wandering into the ground beside them
 bool _laid(int l) {
-	return l == 2 || l == 7 || l == 8;
+	return l == 2 || l == 7 || l == 8 || l >= 10;
 }
 
 // grass, dark grass (VT.GRASS_LAYERS): the turf, a pillow above the ground with a crisp edge round it

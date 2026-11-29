@@ -6,14 +6,18 @@ extends RefCounted
 
 const PSX_DIR := "res://assets/textures/surfaces/"
 ## The ground layers of the terrain shader, in texture-array order.
-const GROUND_LAYERS := ["grass", "path", "plaza", "sand", "rock", "bed", "lava_bed", "paving", "ice", "grass_dark"]
+const GROUND_LAYERS := ["grass", "path", "plaza", "sand", "rock", "bed", "lava_bed", "paving", "ice", "grass_dark",
+	"footprint", "footprint_brick", "footprint_dirt"]
 ## The layers that are grass: a pillow of turf above the ground (terrain_mesh.gd LIFT), darker in "grass_dark" (the
 ## tall grass, and round the trees and hedges).
 const GRASS_LAYERS := ["grass", "grass_dark"]
+## What a building stands on: its own made pad, laid flat at its doorstep's height, never the lawn round it. The region
+## picks one (WorldDB.BIOMES "footprint_style"): concrete (paving's grain), brick, or packed earth (the path's dirt).
+const FOOTPRINT_LAYERS := ["footprint", "footprint_brick", "footprint_dirt"]
 ## Which PSX texture each ground layer uses.
 const GROUND_SOURCE := {"grass": "ground_grass", "path": "ground_path", "plaza": "ground_plaza", "sand": "ground_sand",
 	"rock": "ground_rock", "bed": "ground_bed", "lava_bed": "ground_rock", "paving": "ground_paving", "ice": "ground_ice",
-	"grass_dark": "ground_grass"}
+	"grass_dark": "ground_grass", "footprint": "ground_paving", "footprint_brick": "brick", "footprint_dirt": "ground_path"}
 ## The ground layers' size (tools/smooth_textures.gd leaves them smoothed at twice the packs' 128).
 const GROUND_SIZE := 256
 const WATER_FRAMES := 10

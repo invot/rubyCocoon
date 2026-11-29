@@ -311,7 +311,7 @@ static func _parse(id: String, src: Dictionary, flags: Dictionary) -> Dictionary
 	# "walls": the cliffs are drawn as dressed-stone retaining walls (a city's), not rock
 	if src.has("cliffs"):
 		m["cliffs"] = src["cliffs"]
-	for setting in ["outskirt_houses", "outskirt_scale", "scenery_houses", "street_props", "prop_clearance", "shoreline", "rocky_beach", "style", "town_wall", "palm_groves", "backdrop_boulders"]:
+	for setting in ["outskirt_houses", "outskirt_scale", "scenery_houses", "street_props", "prop_clearance", "shoreline", "rocky_beach", "style", "town_wall", "palm_groves", "backdrop_boulders", "ambient"]:
 		if src.has(setting):
 			m[setting] = src[setting]
 	for p in m["pushables"]:
@@ -1059,6 +1059,8 @@ static func _interior(id: String, flags: Dictionary) -> Dictionary:
 		Elev.parse(m, RoomBuilder.dais_heights(room, w, h), RoomBuilder.DAIS_H, 0)
 	m["name"] = b["name"]
 	m["building"] = b
+	# a room keeps its town's air: the same dust in the light through its windows (T8)
+	m["ambient"] = pm.get("ambient", {})
 	m["parent"] = parent
 	m["room"] = room
 	m["room_key"] = key
