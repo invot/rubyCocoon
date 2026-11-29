@@ -190,14 +190,14 @@ Ghost beasts aren't beasts of their own: they're the same beasts in black and pu
 The four temple dragons sleep in the middle of their chambers, curled up in a raised, round nest of woven sticks with a lipped rim (`beast_nest.gd`; three tiles across, none of them walkable; talk to the guardian from any side of it).
 
 - They lie in a resting pose baked from their flying models by `tools/summon_rest.gd` (wings folded along their backs, legs tucked, the sky serpent coiled with its head on its coils; `assets/summons/<element>_rest.res`), perfectly still.
-- Their song wakes them: each says that only the worthy may befriend it before the battle, and once won over says it will now come to your aid in battle (`Story.GUARDIAN_LINES`, in their own bubbles). The crypt's ghost keeps its usual model.
+- Their song wakes them: each says that only the worthy may befriend it before the battle, and once won over says it will now come to your aid in battle (`Story.GUARDIAN_LINES`, in their own bubbles). The crypt's Nocthrax uses the supplied ghost temple dragon.
 - The Temple of Tides' guardian chamber is round (`round_chamber.gd`, the room's "round"): a raised stone platform almost fills it over a pit, and water pours from a ledge all round the wall into the pool filling the pit below (the wall stands low on the camera's side, the water pouring over its top).
 - A bridge crosses from the door, and a lane between heaps of hoard and bundles of candles (every candle a different height and thickness) leads straight to the nest, raised on a round dais of three steps. The chamber is dark; a soft shaft of sunlight falls from an opening overhead onto the dragon.
 
 ### Temple rooms
 
 - Every temple room is dark (`world.gd` `_build_room`) and lit by KayKit wall torches on its pilasters (at most six giving light per room, for the Mobile renderer; `temple_lights.gd`, `room_builder.gd` `_pilasters`). The Beast Centers keep their bronze flame bowls.
-- Dragons hoard: each chamber's "hoard" tiles (`interior_maps.gd`) and the nest's corners are heaped with gold coins, coin stacks, golden arms, trunks, candles, keys and plates from the KayKit Dungeon Pack (`dragon_hoard.gd`, one merged mesh; `tools/import_kaykit.gd -- --hoard`). These chambers are the only place gold coins appear as props.
+- Dragons hoard: each chamber's "hoard" tiles (`interior_maps.gd`) and the nest's corners are heaped with gold coins, coin stacks, golden arms, trunks, candles, keys and plates from the KayKit Dungeon Pack (`dragon_hoard.gd`, one merged mesh; `tools/import_kaykit.gd -- --hoard`). These hoards and Rosa's cash desk in the Oasis Saloon office are the only places gold coins appear as props.
 - Temple rooms are built as ancient stone (`room_builder.gd` `ancient`): ashlar walls, plinths and cornices with a glowing inlay, pilasters against the walls (spaced out from the middle of each wall in mirrored pairs, flame sconces on every other one), and open stone portals instead of doors.
 
 ### The Temple of Tides
@@ -242,7 +242,7 @@ The two puzzle rooms are where strong water beasts prowl in plain sight. `--scen
 
 - **Levelling** is slower than before: about twice as many wins per level.
 - **Elemental attacks** cost MP (about a tenth of their power, at least 2). Regular (neutral) attacks and every other move are free, and a regular attack is always there when MP runs out.
-- Every level-up and evolution fully restores HP and MP. MP also comes back from healing (the Beast Center machine; Mom and your bed at home don't heal) and items: Spirit Drop (15), Spirit Tonic (40), Spirit Elixir (all) from apothecaries, and Mint Tea at cafés.
+- Every level-up and evolution fully restores HP and MP. MP also comes back from healing (the Beast Center's healing font; Mom and your bed at home don't heal) and items: Spirit Drop (15), Spirit Tonic (40), Spirit Elixir (all) from apothecaries, and Mint Tea at cafés.
 
 ### The battle ring
 
@@ -398,11 +398,23 @@ All three are key items with no bag stack cost.
 - Bosses and arena masters sometimes use weapons against your beasts, and they choose either a song or a weapon on their turn.
 - Trainer attacks cannot critically hit. A beast's base critical chance is 0% above 50% HP, rises from 5% to 15% between 50% and 25% HP, and rises to 30% as HP approaches zero. A move's critical bonus adds to that base chance.
 
+### Elemental stones and trainer spells
+
+To cast a learned trainer spell, carry a stone of the same element that meets the spell's minimum rank. A stronger stone also powers the lower-rank spells of its own element. Spells use your equipped weapon in battle and spend trainer MP. Field spells work at specific targets and remain available if you forget them for battle.
+
+| Stone | Rank | Where you get it | Spells it powers |
+|---|---|---|---|
+| **Water Stone** | 1, water | Dale in the Dustwell Well cave | Water and Ice |
+| **Tide Stone** | 2, water | Keeper Nerine in the Temple of Tides sanctuary | Water, Ice, Torrent and Blizzard |
+| **Air Stone** | 1, air | Khepri at Valkoog | Gust |
+
+A scroll teaches its spell. The battle menu shows the required stone if you try to use a spell before getting it.
+
 ### Shield and the end of a battle
 
 - If the beast in the middle of the side facing the foe is down (or that slot is empty), its trainer can be **attacked directly**: each hit breaks one shield point. Turn your ring to a side whose middle still stands to cover yourself, or have a corner beast Move into the fallen one's place.
 - A trainer battle ends only when a trainer is hit with no shield left, or someone forfeits. Wild beasts have no trainer: beat them all to win. If you're the one hit with no shield left, you wake up at the nearest Beast Center you've visited.
-- Every trainer starts with 1 shield point; trainers on the roads have 0 to 3, depending on their strength. The shield recharges after every battle.
+- You start with 1 shield point (Sparkwire sells more); trainers on the roads have 0 to 3, depending on their strength. The shield recharges after every battle.
 
 ### Trainer level and Sparkwire
 
@@ -474,7 +486,7 @@ Fisher Gil fishes off the deck of his rusty tin shack on Bellerive's docks (`scr
 
 ### Moving and terrain
 
-- **Everyone moves one of the four ways** on the tile grid, a whole tile at a time: you, strolling townsfolk and wild beasts. A step, once started, always ends in the middle of the next tile (whatever you let go of or press on the way), so you always stop lined up with people, doors and items. With two arrows held you keep walking the way you were going, else the newest arrow counts (`world.gd` `_key_dir`).
+- **Everyone moves on the tile grid**, a whole tile at a time: you, strolling townsfolk and wild beasts. A step, once started, always ends in the middle of the next tile (whatever you let go of or press on the way), so you always stop lined up with people, doors and items. Movement is four-way by default: with two arrows held you keep walking the way you were going, else the newest arrow counts (`world.gd` `_key_dir`). **Settings → Diagonal movement** adds eight-way steps that never cut corners (see Diagonal movement in the [README](../README.md#diagonal-movement)).
 - **Cliffs and ramps.** Every town and road has high ground (`scripts/world/elevation.gd`). Woods and rock stand on ridges along the back and sides of each map, so you're closed in there, with the roads out running through cuts in them.
   - Many maps have terraces too: Cocoon Cove's garden terrace under its rim of tall cliffs, Bellerive's stone quay over the harbour, the Dune Road's escarpment (the rope ladder a flyer hangs climbs it), the Mesa Trail's canyon walls, Gravenmoor's graveyard knoll.
   - Nobody climbs or drops down a cliff, and nobody talks, picks things up or sees across one (trainers and wild beasts included); ramps are walked up and down along their slope.
@@ -482,8 +494,7 @@ Fisher Gil fishes off the deck of his rusty tin shack on Bellerive's docks (`scr
   - Where a cliff drops into the sea or a river the water at its foot is deep, never wading shallows, with now and then a rock of the cliff's own stone standing in it. Where a river runs over a cliff it falls as a waterfall (Riverbend).
 - **Seeing behind high ground.** Behind high ground you're never lost from sight: whatever ground stands between the camera and you dissolves around your shape in a fine dither (`terrain.gdshader` `hole`).
   - Buildings stay unloaded until their ground footprint reaches the screen. They fade in as their base comes into view and unload when it leaves.
-  - Arrival fades use isolated material opacity on Forward+ and Mobile, then restore their original opaque materials.
-  - On Compatibility (the web) buildings appear without the fade: each see-through copy compiled a shader of its own on first sight, freezing play for up to half a second as a building came into view.
+  - Arrival fades use isolated material copies on every renderer, the web's Compatibility included (`world.gd` `_fade_buildings`), then restore their original opaque materials.
 
 ### Town mascots
 
@@ -536,12 +547,12 @@ Beast Centers all look the same, inside and out, in every town (`scripts/gfx/bea
 - **Nurse Clover** at her stone counter hatches eggs in the **incubator**, a warm cradle stone on a pedestal with a golden rune ring turning round the egg (with the hatch cinematic), and runs beast storage (**Drop off a beast**, into storage only, and **Pick up beast**) and the merge altar. A red phone stands on her counter, for calling Dad or Mom (see Saving).
 - **Guide Dottie** walks about the room and explains how it all works.
 - **The staff uniform:** ruby red with a gold collar and hem, and the pawprint from the sign over the door in gold on its front (`map_loader.gd` `CENTER_UNIFORM`; a look's `robe` and `emblem` in `townfolk.gd` and `voxel_person.gd`). No hats, no glasses. `--scene=robe-options` shows the robe colours that were considered, and `--preview=uniform` the chosen one up close.
-- **Mages** (Dale, Brother Shoal, Keeper Nerine: a look's `robe: "hooded"`) are always bald, with no hat and no glasses.
+- **Mages** (Dale, Brother Shoal, Keeper Nerine and Valkoog's five keepers: a look's `robe: "hooded"`) are always bald, with no hat and no glasses.
   - Their hood is built in code (`townfolk.gd` `MAGE_HOOD`, `_mage_hood`; the kit's own was a thin faceted shell): a deep two-walled cowl in the robe's colour with a soft point falling back and a fat rolled lining round the face. There is no capelet: below the hood they wear the Beast Center staff's temple robe.
   - Mage robes are two-toned in their element's beast colours (a look's `element`; `Townfolk.MAGE_COLOURS` picks swatches from `beast_looks.gd` `SKIN_PALETTES`): the first for the robe and hood, the second for the face lining, collar and hem. The face lining is never the old gold.
   - `tools/check_data.gd` fails a mage with hair, a hat or glasses. `--scene=mage-preview --shot=...` shows Dale in his workroom; `tools/debug/mage_sheet.gd` renders the mages front, side, above and behind.
 
-<img src="images/heal.jpg" width="640" alt="Cocoon Cove's Beast Center: Nurse Clover's counter, the healing machine, the storage terminal and the red phone."><br><sub>Cocoon Cove's Beast Center: Nurse Clover's counter, the healing machine, the storage terminal and the red phone.</sub>
+<img src="images/heal.jpg" width="640" alt="Cocoon Cove's Beast Center: Nurse Clover's counter, the healing font, the storage reliquary and the red phone."><br><sub>Cocoon Cove's Beast Center: Nurse Clover's counter, the healing machine, the storage terminal and the red phone.</sub>
 
 ### The kennel
 

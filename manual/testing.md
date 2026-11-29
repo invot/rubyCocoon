@@ -15,13 +15,13 @@
 
 ## The test runner
 
-`bash tools/run_tests.sh` runs every check and test scene headless (no windows), three at a time, and prints one line per test, `ok` or `FAIL` with what went wrong. Full logs go to `build/test_logs/`. A failing test gets a second try before it counts, and the script exits 0 when all passed.
+`bash tools/run_tests.sh` runs every check and test scene headless (no windows) and prints one line per test, `ok` or `FAIL` with what went wrong. Full logs go to `build/test_logs/`. A failing test gets a second try before it counts, and the script exits 0 when all passed.
 
-- About three and a half minutes.
+- A full run is long: the 141-case suite took about an hour in the 010c closure report.
 - `bash tools/run_tests.sh quick` runs only the fast checks (seconds).
 - Naming tests (`bash tools/run_tests.sh flow ringedit`) runs just those.
 
-The runner supplies isolated save and preferences paths under `build/` when a scenario has no explicit override. It runs one test at a time by default (`JOBS` can override this).
+The runner supplies isolated save and preferences paths under `build/` when a scenario has no explicit override. It runs one test at a time by default; `JOBS` (for example `JOBS=3`) runs several at once.
 
 - **Memory limits (Windows):** each test is stopped at 4 GiB private memory, or when system headroom drops below 8 GiB of commit / 4 GiB of RAM. A memory cutoff is a failure and is not automatically retried; only that test's process tree is stopped.
 - **Screen size:** headless scene tests explicitly size the dummy window to the 1280×720 reference (or the test's `--resolution`), so GUI clipping and injected touch input use the intended screen dimensions.
@@ -87,7 +87,7 @@ The runner supplies isolated save and preferences paths under `build/` when a sc
 
 ## Story, maps and world
 
-**Demo.** `bash tools/run_tests.sh demo demo-touch` checks the studio, the cave entrance, the band's debt after the well and river are restored, Torrent, and the demo captain's board-or-stay choice. The full-game `mechanic-lessons` check also covers paying the debt with the Scaraba Desert diamond, the saloon music switch, and the band's return in Cogsworth.
+**Demo.** `bash tools/run_tests.sh demo demo-touch` checks the studio, the cave entrance, the band's debt after the well and river are restored, Torrent, and the demo captain's board-or-stay choice. Both demo checks walk to Nerine and the fountain rim and verify the Tide Stone gift. Run the same scene with `--part=tides` for a focused view of the sanctuary and lesson. The full-game `mechanic-lessons` check also covers paying the debt with the Scaraba Desert diamond, the saloon music switch, and the band's return in Cogsworth.
 
 Capture the demo with:
 
@@ -187,7 +187,7 @@ godot --headless --path . --import
 
 - `check_data.gd` checks that everything the data names exists: the beasts (race ids) on routes, maps, trainers, leaders, coaches, temples, fishing pools and eggs; songs, moves, shop items and summon models; and everyone on every map.
 - It also checks that the hero in every outfit and hairdo (and the pack, in the colour chosen) can be dressed.
-- `check_maps.gd` (above) also checks stage furniture facing, tall scenery placement and the implied TV wall.
+- `check_maps.gd` (described in [editing the maps](map-editing.md)) also checks stage furniture facing, tall scenery placement and the implied TV wall.
 - `check_beasts.gd` checks the beast lines, growing up and merging.
 
 **Test scenes:** the story flow, cardinal walking (keys and touch), eight-direction controller walking, battle commands, the ring editor, the lessons, the coaches, the mascots, the doors and stairs at home, and each temple from its stone puzzle to capturing its guardian.
@@ -204,7 +204,7 @@ godot --headless --path . --import
 - `meshes`: the shipped generated meshes in `assets/baked_meshes/` match what `cove_buildings.gd`, `voxel_props.gd`, `house_builder.gd`, `fence_models.gd` and `townfolk.gd` make for every outdoor map. After changing those generators, the scripts or models they use (`MeshStore.GROUPS`), rebake with `godot --headless --path . -- --scene=bake-meshes`, then `godot --headless --path . --import`.
 - `textures`: every 3D surface on every town, road and room, and every beast and ghost, is drawn with a texture (`scripts/gfx/surface_finish.gd`); only light, shade and glow effects may be plain. `--scene=texture-audit` lists the rest (add `--maps=caccoon,route1` or `--rooms=0` to narrow it, `--report=path.json` to save the list).
 - `house-measurements` / `battle-art`: baked geometry measurements and exact generated ring and audio assets.
-- `exteriors` (`--scene=exteriors`, `tools/debug/exteriors.gd`): every town building and scenery house, built as the world builds it, seen from outside (AGENTS.md "Building exteriors and scale").
+- `exteriors` (`--scene=exteriors`, `tools/debug/exteriors.gd`): every town building and scenery house, built as the world builds it, seen from outside (the building-exteriors rules on shells, doors and scale).
   - From each point a building encloses, lines towards wherever the gameplay camera can be must meet an opaque face of the building turned towards it (no holes, open doorways, missing panes or culled faces show the inside).
   - Every front door is at least 1.7 tall (the hero is 1.44) with its leaf no more than 0.12 in front of the wall beside it.
   - `--town=` narrows it, `--verbose=1` prints every building's measurements.
@@ -244,4 +244,4 @@ Screenshots from a test scene (`--shot=path.png`) come out small:
 | `color x.png 0.5 0.4` | The colour at a point. |
 | `crop x.png out.png` | A crop. |
 
-Each takes `--region` and `--tol`. For a question only eyes can answer ("is any door blocked by furniture?"), `python tools/look.py x.png "question"` asks a local vision model (Qwen3-VL in Bionic or LM Studio; `LOOK_URL` and `LOOK_MODEL` pick the server and model) and prints its short answer.
+Each takes `--region` and `--tol`. For a question only eyes can answer ("is any door blocked by furniture?"), `python tools/look.py x.png "question"` asks a local vision model (`qwen/qwen3.6-35b-a3b` in Bionic or LM Studio by default; `LOOK_URL` and `LOOK_MODEL` pick the server and model) and prints its short answer. `python tools/look.py --ask "question" file…` asks about text the same way.

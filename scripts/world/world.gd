@@ -56,7 +56,7 @@ const TempleProps = preload("res://scripts/gfx/temple_props.gd")
 const HouseBuilder = preload("res://scripts/gfx/house_builder.gd")
 const WaterShader = preload("res://scripts/gfx/water.gdshader")
 const TideWater = preload("res://scripts/gfx/tide_water.gd")
-## the water mages' sanctuary's deep well and sunken channel (sanctuary.gd)
+## The water mages' fountain.
 const Sanctuary = preload("res://scripts/gfx/sanctuary.gd")
 const Shoreline = preload("res://scripts/world/shoreline.gd")
 const UIKit = preload("res://scripts/ui/ui_kit.gd")
@@ -7233,9 +7233,8 @@ func _build_room() -> void:
 		company_sign.position = Vector3(7.5, 1.8, 0.63)
 		add_child(company_sign)
 	stair_ways = RoomBuilder.stair_ways_in(map)
-	if room.has("well_rect"):
-		# the sanctuary's well and sunken channel, open in the floor's IVOID tiles
-		Sanctuary.build(self, map, _pool_water_mat(Color(str(room.get("well_tint", "#2aa0d0")))))
+	if room.has("fountain_rect"):
+		Sanctuary.build(self, room, _pool_water_mat(Color(room["fountain_tint"])))
 	if room.has("round") and room_walls != null:
 		RoundChamber.build(self, map, _pool_water_mat(), room_walls.stone, room_walls._inlay_colour())
 	var k := VBld.Kit.new()

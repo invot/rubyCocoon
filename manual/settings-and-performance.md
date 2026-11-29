@@ -29,7 +29,7 @@ Start → Settings → **Resolution** selects **540p, 720p, 1080p or 1440p** for
 Max also gently blurs distant outdoor scenery on Forward+ and Mobile, keeping the hero, nearby paths and interactions sharp; interiors stay sharp. Compatibility skips this depth-of-field effect.
 
 - Mobile and Compatibility skip unsupported effects. Deliberately shadowless scenery remains shadowless.
-- The default is **Mid**. Use Left/Right to adjust a focused setting, or tap / press A to cycle it.
+- The default is **Max**. Use Left/Right to adjust a focused setting, or tap / press A to cycle it.
 - Fresh or missing video preferences use **540p** and Graphics **Max** on every platform. Existing saved choices are retained.
 
 <img src="images/phone.jpg" width="640" alt="On a 20:9 phone: the d-pad, A and B, and Start and Pause around a Bellerive street."><br><sub>On a 20:9 phone: the d-pad, A and B, and Start and Pause around a Bellerive street.</sub>
@@ -78,7 +78,7 @@ New Game's character creator, Continue and Load Game wind in the multicolour swi
 - The next map is built behind the artwork or fade, yielding between terrain chunks, scenery rows, house plans and NPCs after 50 ms of work (12 ms on the web, which mixes its music on the same thread).
 - The 3D view is switched off until the map is finished, and its first draw also happens while the screen is still black.
 - The ground meshes of the last three outdoor maps are remembered, so walking back out of a house doesn't generate the street again. The first visible buildings are ready before the fade-in.
-- Eight hidden buildings can remain cached for walking back; off-screen buildings stay invisible and stop processing. Stationary cameras reuse visibility results.
+- Up to 64 hidden buildings can remain cached for walking back (`world.gd` `HIDDEN_BUILDING_CACHE`); off-screen buildings stay invisible and stop processing. Stationary cameras reuse visibility results.
 - Street-prop placement proves local connectivity where possible, retaining the full-map check for chokepoints.
 - House geometry measurements are baked by `tools/bake_house_measurements.gd` after house imports; `-- --verify` checks them against the source meshes.
 - The most recent outdoor scenery set also survives a room trip, avoiding repeated scenery construction and GPU uploads. Actors and interactions rebuild from current state; a changed layout or door lock invalidates the set. Only one detached outdoor set is retained.

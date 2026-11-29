@@ -1272,28 +1272,27 @@ const ROOMS := {
 			"0000000000000000000000000000000",
 		],
 	},
-	# The water mages' sanctuary, lived in behind the hall: bookshelves along the back wall (F, a bookcase), chairs round
-	# a table laid for a meal (y), and a locked red door in the back wall (L) behind Keeper Nerine, barred from the far side.
-	# Their old spring pool is a deep well now ("well_rect": its tiles are IVOID in the rows, so the floor is open there),
-	# with water far below, and a shallow channel sunk into the floor along the west wall ("recess_rects") that widens at
-	# the front edge and spills out of the room. sanctuary.gd builds the stone round both; Story._water_teacher stages the
-	# Torrent lesson at the well (the marker over it is the hero's turn: anchor_tiles torrent_well).
+	# The spring basin is centered in the sanctuary. A walkable aisle surrounds it, with the practice rim at its
+	# southeast corner. The supper table occupies the west side and the wizards stand on the east side.
 	"temple_tides_sanctuary": {
 		"wall": "#648da3", "rug": "#247082", "zone": "stone",
 		"doors": {"[": "temple_tides_hall"},
 		"locked": ["A red door, barred from the far side. Cold water seeps out from under it."],
-		"well_rect": [2, 1, 2, 2], "recess_rects": [[1, 2, 1, 4], [2, 5, 1, 1]], "well_tint": "#1d6b86",
-		"anchor_tiles": {"torrent_well": Vector2i(2, 2)},
+		"fountain_rect": Rect2i(6, 3, 6, 4), "fountain_tint": "#247f9b",
+		"anchor_tiles": {"torrent_fountain": Vector2i(11, 6)},
 		"anchors": {"1": "water_teacher", "2": "water_acolyte"},
 		"furniture_kinds": {"F": "bookshelf", "y": "feast_table"},
 		"rows": [
-			"#####L#######",
-			"#F  ::::FFF:#",
-			"#   ::::::::#",
-			"# :2::1:::::#",
-			"# ::::cyc:::[",
-			"#  :::::::::#",
-			"#############",
+			"##############L###",
+			"#:FF:::::::FF::FF#",
+			"#::::::::::::::::#",
+			"#:::::      ::2::#",
+			"#:::::      1::::#",
+			"#:cyc:      :::::[",
+			"#:::::      :::::#",
+			"#::::::::::::::::#",
+			"#::::::::::::::::#",
+			"##################",
 		],
 	},
 	"temple_tides_falls": {

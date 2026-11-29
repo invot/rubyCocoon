@@ -4,7 +4,7 @@ A beast-training RPG with a clean, modern stylized look, for **Godot 4.8 beta 3*
 
 Hatch your first beast from an egg and battle to grow it through three forms. Hatch every new beast from the eggs wild beasts leave behind, merge grown beasts into new ones built from both, and stop the Umbral Legion and their ghost beasts.
 
-<img src="manual/images/title.jpg" width="800" alt="The start menu after the skippable dragon entrance."><br><sub>The start menu appears over a slowly zooming artwork slideshow.</sub>
+<img src="manual/images/title.jpg" width="800" alt="The start menu over the artwork slideshow."><br><sub>The start menu appears over a slowly zooming artwork slideshow.</sub>
 
 ## Running it
 
@@ -24,7 +24,7 @@ godot --path .
 
 Throughout the documentation, `godot` stands for your Godot 4.8 beta 3 executable, for example `Godot_v4.8-beta3_win64.exe` on Windows or `Godot_v4.8-beta3_linux.x86_64` on Linux, with its folder in front if it isn't on your PATH.
 
-The local tools resolve the editor under `build/tools/godot-4.8-beta3/`, then the installation path; `GODOT` overrides that choice. The beta target and comparison screenshots were approved on 13 November 2026. Broader runbook 010c feature and performance acceptance is still in progress; see the [migration evidence and rollback](docs/visual_overhaul/010c-godot-48-results.md).
+The local tools resolve the editor under `build/tools/godot-4.8-beta3/`, then the installation path; `GODOT` overrides that choice. The beta target and comparison screenshots were approved on 13 November 2026, and runbook 010c's feature and performance acceptance closed on 14 November 2026; see the [migration evidence and rollback](docs/visual_overhaul/010c-godot-48-results.md) and the [validation closure](docs/visual_overhaul/010c-validation-closure.md). The 011 performance budgets are still open.
 
 ## System requirements
 
@@ -141,7 +141,7 @@ Tap (or click) anywhere in the world to walk there; double-tap to run. Tap a per
 
 ## Documentation
 
-The README covers running the game, system requirements and controls. Everything else lives under `manual/`; start at the [manual index](manual/index.md), which lists each page and what it covers.
+The README covers running the game, system requirements and controls. Everything else lives under `manual/` (with local design notes under `docs/`); start at the [manual index](manual/index.md), which lists each page and what it covers.
 
 | Document | What it covers |
 |---|---|
@@ -168,4 +168,4 @@ See **CREDITS.md**; the same list is in the game under Start → Settings → Cr
 - Most of the music appears to be Kevin MacLeod's (CC BY 4.0), which requires attribution.
 - The TravelBook UI licence asks for credit and a note of changes.
 - StickyBizcuit's asset pack asks for a hidden easter egg: look for Bizcuit in Cocoon Cove.
-- Several packs (some sample models, the fonts, set1 and the sound effects) came without licence files. Check each source's terms before releasing the game.
+- Project rule: a pack that came with no credit or licence (some sample models, set1 and some sound effects) is used as Creative Commons. Packs with their own terms follow those terms.

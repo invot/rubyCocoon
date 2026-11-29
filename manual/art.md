@@ -184,7 +184,7 @@ godot --headless --path . --import
 
 ## Beasts
 
-Beasts are the 39 untextured models of the "new beasts" folder (three to a line), painted and animated in the game.
+Beasts are the supplied modular creature models: 25 lines of three forms (`race_db.gd` `LINES`, 75 forms), imported from the "new beasts" folder and painted and animated in the game.
 
 ### Importing and painting
 
@@ -200,14 +200,14 @@ Beasts are the 39 untextured models of the "new beasts" folder (three to a line)
 | Earth | Brown, grey and yellow-green. |
 | Air | Light blue, yellow and pink. |
 
-  Feet, horns and other trim use their authored colours. New scorpions (Fire/Earth) and worms (Earth/Water) can show either palette throughout evolution. Earlier saves use the line's primary palette.
+  Feet, horns and other trim use their authored colours. Earlier saves use the line's primary palette.
 
 - Each evolving form has individually fitted left and right sockets in `scripts/data/beast_looks.gd`. A smooth white eye follows the lower rim and upper lid, with a round black pupil. The upper lid carries a subtle shade from the creature's palette. Young forms lift the inner brow, and final forms keep the sculpt's brow angle. Ghosts and merges inherit the eyes of their face.
 - `beast_rig.gd` builds a beast on its skeleton and moves it by hand: a bouncy idle, walking (a trot on four legs, a waddle on two, a wriggle, a hop, flying), lying down, and attacking; ghosts trail smoke. `beast_parts.gd` puts merged beasts together from their parents' parts.
 
 ### Blender exports
 
-- `tools/export_beasts_blender.gd` exports all 48 roster entries and the 39 normal forms' ghost variants through the shared model builders, baking their procedural paint into UV textures.
+- `tools/export_beasts_blender.gd` exports the roster and the normal forms' ghost variants through the shared model builders, baking their procedural paint into UV textures. The last export (48 entries and 39 ghosts, per `build/beasts_blender/README.md`) predates the current 25-line roster, and the tool still walks only race ids below `RaceDB.NORMAL_COUNT` plus the specials.
 - `tools/blender/save_beasts.py` converts these to self-contained `.blend` files with packed textures and the existing skeletons, under `build/beasts_blender/`.
 - These are editable resting models; runtime animation code, particle smoke and generated merge combinations are not exported. See that folder's `README.md` for commands.
 
@@ -228,7 +228,7 @@ The legendaries' and robots' old models get whole-model versions (leaning, crouc
 
 ### Models and icons
 
-- `beast_model.gd` picks what a beast is drawn with, everywhere (battle, the overworld, portraits): the rig for the lines' forms and their merges. The four legendary guardians are still the PSX creature models (`assets/psx/beasts/`, recoloured by `voxel_beast.gd`).
+- `beast_model.gd` picks what a beast is drawn with, everywhere (battle, the overworld, portraits): the rig for the lines' forms and their merges. The four temple guardians and Gravenmoor's Nocthrax use the supplied temple dragon models (`generated_temple_<element>`, `RaceDB.LEGENDARY_FORMS`); the Gearheart robots keep their PSX models.
 - **Menu icons:** `tools/make_new_beast_icons.gd` renders every form and its ghost into `assets/beasts/icons/` (run it with a display: `godot --path . --script res://tools/make_new_beast_icons.gd`). A merge shows its frame's icon until the game has rendered its own (`beast_icons.gd`).
 
 ## Gearheart robots
@@ -242,9 +242,9 @@ The legendaries' and robots' old models get whole-model versions (leaning, crouc
 
 ## Houses and shops
 
-**Houses and most shops** are houses from the PS1 House Pack (100 low-poly houses, `tools/import_psx_houses.gd` → `assets/houses/`).
+**Houses and most shops** in towns without a builder of their own are houses from the PS1 House Pack (100 low-poly houses, `tools/import_psx_houses.gd` → `assets/houses/`). Cocoon Cove (`cove_buildings.gd`), Bellerive (`creole_builder.gd`), Kelpwick's huts, Shellhaven (`island_buildings.gd`), Dustwell (`frontier_builder.gd`) and Scaraba (`adobe_town.gd`) build their own; see their sections below.
 
-- `house_models.gd` picks one per plot from the town style's list: weatherboard cottages on the coast, round thatched huts and stilt houses on the islands, terracotta huts in the desert, log cabins in the mountains, dark timber at the hot springs, stone on the moor.
+- `house_models.gd` picks one per plot from the town style's list (`PLOT_HOUSES`, and `OUTSKIRT_HOUSES` for the scenery round the edge: for example stilt houses and roundhouses on the islands, log cabins in the mining hills, machiya at the hot springs and tower houses in gothic Gravenmoor), re-skinned from `SKINS`.
 - It re-skins the house in the style's own tiles, fits it to the plot and lines its front door up with the map's door.
 - A porch's deck or a stoop in front of the door is squashed down to one easy step at the door's sill (at most 0.25, `house_models.gd` `steps()`, `MAX_STEP`), its posts stretching to meet it, and people step up onto it.
 - A house may lean over the hedges and trees beside and behind its plot (never over a walkable tile); those trees are left out.

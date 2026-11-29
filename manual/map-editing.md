@@ -17,6 +17,7 @@ The maps are plain text in `scripts/data/maps/`. Each string is one row of tiles
 - [Rooms and levels](#rooms-and-levels)
 - [Towns](#towns)
 - [The continuous Scaraba Desert](#the-continuous-scaraba-desert)
+- [Riposo Valley](#riposo-valley)
 - [Checking maps](#checking-maps)
 
 ## Tiles
@@ -43,7 +44,7 @@ Buildings are solid rectangles of one letter, for example:
 | `*` | A crystal shard. |
 | `&` | A story gate. |
 
-`s` is Cocoon Cove's Old Gear Shack, at the end of the dock (room `shack` in `interior_maps.gd`). `b` is Youngster Kit's log cabin on the Coastal Path (room `kit_cabin` in `interior_maps.gd`, where an `anchors` entry puts Kit by the fire).
+`s` is Cocoon Cove's Old Gear Shack, at the end of the dock (room `shack` in `interior_maps.gd`). `b` is Old Hal the builder's log cabin by the Coastal Path's footbridge (room `kit_cabin` in `interior_maps.gd`, an id kept from when it was Youngster Kit's; its `builder` anchor puts Hal by the fire).
 
 A map's `shoreline: [west_x, slope_start_z, east_x, offshore_end_z]` supplies the smooth sandy profile shared by terrain, character grounding and touch picking; only the authored shallow row is walkable.
 

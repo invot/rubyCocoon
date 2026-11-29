@@ -2709,14 +2709,15 @@ func _weapon_options() -> Array:
 	basic["right"] = "0 MP"
 	basic["desc"] = desc + " Costs no MP."
 	for sid in GameState.known_spells:
-		# (no element's magic without its stone: GameState.has_stone)
-		if not GameState.has_stone(SpellDB.element(sid)):
-			continue
 		var cost := SpellDB.mp_cost(sid)
-		var off := GameState.trainer_mp < cost
+		var warning := ""
+		if not GameState.has_spell_stone(sid):
+			warning = "Requires the %s." % ItemDB.spell_stone_name(sid)
+		elif GameState.trainer_mp < cost:
+			warning = "Not enough MP: it costs %d and you have %d." % [cost, GameState.trainer_mp]
 		out.append({"id": "weapon", "weapon": id, "spell": sid, "el": SpellDB.element(sid), "icon": SpellDB.element(sid),
-			"label": SpellDB.attack_name(sid, id), "right": "%d MP" % cost, "target": w.get("target", "enemy"), "disabled": off,
-			"desc": ("Not enough MP: it costs %d and you have %d." % [cost, GameState.trainer_mp]) if off
+			"label": SpellDB.attack_name(sid, id), "right": "%d MP" % cost, "target": w.get("target", "enemy"), "disabled": warning != "",
+			"desc": warning if warning != ""
 				else "%s %s Costs %d MP (you have %d)." % [desc, String(SpellDB.get_spell(sid).get("desc", "")), cost, GameState.trainer_mp]})
 	return out
 
@@ -4352,7 +4353,7 @@ func _do_weapon(a: Dictionary) -> void:
 	if targets.is_empty() and not at_trainer:
 		return
 	var spell := String(a.get("spell", ""))
-	if spell != "" and not GameState.knows_spell(spell):
+	if spell != "" and (not GameState.knows_spell(spell) or not GameState.has_spell_stone(spell)):
 		return
 	if spell != "" and not GameState.spend_trainer_mp(SpellDB.mp_cost(spell)):
 		await msg("Not enough MP for %s!" % SpellDB.attack_name(spell, id), 0.6, "trainer_self")

@@ -54,7 +54,7 @@ The downloaded packs themselves aren't kept in the repository (they were in `psx
 `music/`, `sfx/`, `new models/` and `new beasts/`): only what the game uses is, converted into `assets/`, plus the
 fonts in `ui/` and the sound effects in `sfx/` the game plays. The licence files the packs came with are in
 `licenses/`. To rebuild an asset with its `tools/` importer, download its pack again (the sources are listed below).
-**Several packs came without licence files: check each source's terms before releasing the game.**
+**Project rule: a pack that came with no credit or licence is used as Creative Commons.** Packs with their own terms follow those terms.
 
 ## Supplied stylized environment collections
 
@@ -240,7 +240,8 @@ upholstery) over a wood grain and cloth weave of our own.
   (https://creativecommons.org/licenses/by/4.0/) (the Beast Centers' healing machine, downloaded as
   `psx/stasis_chamber.glb` and baked by `tools/import_psx_stasis.gd`). *Changes made:* cut from about 18,500 to
   2,900 triangles; normal and metal maps left off; textures shrunk to 128 px; the glass made to glow while it heals;
-  a lamp per beast added round its foot.
+  a lamp per beast added round its foot. No longer in the game: the Beast Centers now heal at a stone font
+  (`scripts/gfx/beast_temple.gd`).
 - **FREE Castle and Fort Builder Pack** by Games by McSteeg, https://mcsteeg.itch.io/castle-and-fort-builder-pack
   (walls, round towers, battlements, cone roofs and windows for a castle-keep arena, the rubble stone warmed to
   sandstone; no longer in the game). Free for personal and
@@ -251,7 +252,7 @@ upholstery) over a wood grain and cloth weave of our own.
   License: free for personal and commercial use, credit not required; the files may not be resold or passed on as
   standalone files.
 
-### Beasts (`assets/psx/beasts/`, made by `tools/import_psx_beasts.gd` and `tools/make_beast_icons.gd`)
+### Beasts, before the modular creatures (`assets/psx/beasts/`, made by `tools/import_psx_beasts.gd` and `tools/make_beast_icons.gd`; no longer used, except the Codex head)
 *Changes made:* models turned, centred and scaled to one size; textures shrunk to 128 px; every model is
 recoloured in the game with each beast's own colours (and its menu icon rendered from it and recoloured the same way).
 - **Everything Library 01 - Animals** by David OReilly, https://davidoreilly.itch.io/everything-library-animals
@@ -272,7 +273,8 @@ textures shrunk to 128 px; menu icons rendered from them.
 - **Retro Robots without Rig - PSX Asset** by Bricchi Games, https://bricchi-games.itch.io/retro-robots, licensed
   under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/) (Clockwork Sentry, Steam Mecha, Iron Golem).
 - **Low poly Robot guy** by CokeEnthusiast, https://cokeenthusiast.itch.io/low-poly-robot-guy (Tank Walker). No
-  licence is given on the page, and the author notes its texture was made with ChatGPT: check before release.
+  licence is given on the page, so it's used as Creative Commons under the project's rule; the author notes its texture was
+  made with ChatGPT.
 
 ### Townsfolk and the hero (`assets/townfolk/`, made by `tools/import_townfolk.gd`)
 *Changes made:* the kit's 80 people split into their parts (each distinct piece kept once) and rigged on one
@@ -280,14 +282,14 @@ skeleton of our own, weighted by where each part sits on the body; the legs draw
 recoloured by a shader (skin, hair, eyes, clothes) from each person's look, the kit's own colours kept on the
 details; whites added to the eyes. The game poses the skeleton itself (walk, run, idle, talk, sit).
 - **Townfolk collection** (a stylized characters kit; its texture is `65588_STYLIZED_CHARACTERS_TEXTURE.png`),
-  downloaded into `new models/townfolk collection/`. Its author, source and licence still need recording here:
-  check before release.
+  downloaded into `new models/townfolk collection/`. It came with no author or licence, so it's used as Creative Commons
+  under the project's rule.
 - The trainers' camo jacket (collar, belt, padded sleeves and trousers) is made by `tools/import_townfolk.gd` on the
   kit's own pieces, after the look of the "camo-jacket duo" models in `new models/camo-jacket duo/` (none of their
   meshes or textures are used).
 - **Backpacks** (`new models/backpack/`): eight of its packs and bags, turned to sit on the back, scaled to the
-  townsfolk, coloured (the pack has no textures) and given shoulder or cross-body straps of our own. Its author,
-  source and licence still need recording here: check before release.
+  townsfolk, coloured (the pack has no textures) and given shoulder or cross-body straps of our own. It came with
+  no author or licence, so it's used as Creative Commons under the project's rule.
 
 ### People, before the townsfolk (`assets/psx/people/`, made by `tools/import_psx_people.gd`; no longer used)
 *Changes made:* textures shrunk to 256 px; each face moved onto a front-facing texture of its own with anime eyes
@@ -340,21 +342,25 @@ The voxel models were all replaced by the PSX ones above and removed. They came 
 - **set1 / set2** pixel UI sheet (bars, stars, crests): author not included with the files.
   *Changes made:* crest gems recoloured per arena.
 - **Fantasy UI Borders** by Kenney (https://kenney.nl), CC0 (`licenses/Kenney Fantasy UI Borders - License.txt`):
-  every window's, row's and item slot's border and the section divider (`assets/ui/kenney/`: panel-border-010, -008,
-  -001 and divider-003, the pack's white line art). *Changes made:* none to the files; `scripts/ui/frame_box.gd` draws
-  them as nine-patches over the blurred box.
+  the battle HUD's window, row and slot borders (`assets/ui/kenney/`: panel-border-010, -008, -001 and divider-003,
+  the pack's white line art). *Changes made:* none to the files; `scripts/ui/frame_box.gd` (`FrameBox.legacy`) draws
+  them as nine-patches over the blurred battle box. Other windows have no border since 13 November 2026.
 - Fonts: **Quattrocento Sans** (Regular and Bold) by Pablo Impallari, Igino Marini and Brenda Gallo (all interface text
   but spoken dialogue), from [Google Fonts](https://github.com/google/fonts/tree/main/ofl/quattrocentosans), unchanged
   under the SIL Open Font License 1.1 (`licenses/QuattrocentoSans-OFL.txt`, `ui/QuattrocentoSans-*.ttf`);
-  **League Spartan** by The League Spartan Project Authors (the web loading page and trailer cards), from Google
-  Fonts under the SIL Open Font License (`licenses/League Spartan - OFL.txt`), unchanged;
+  **Cormorant SC** (Bold) by Christian Thalmann (the 3D intro/title logo and the title plaque), from Google Fonts
+  under the SIL Open Font License 1.1, unchanged (`ui/CormorantSC-Bold.ttf`; its OFL file still needs adding to
+  `licenses/`);
+  **League Spartan** by The League Spartan Project Authors, from Google Fonts under the SIL Open Font License
+  (`licenses/League Spartan - OFL.txt`): no longer shipped (the web loading page now uses Quattrocento Sans), though
+  `tools/trailer/compositor.py` and `tools/vo_web.py` still look for `ui/LeagueSpartan.ttf`;
   **Noto Sans Symbols** by The Noto Project Authors, from [Google Fonts](https://github.com/google/fonts/tree/main/ofl/notosanssymbols),
   unchanged under the SIL Open Font License 1.1 (`licenses/Noto Sans Symbols - OFL.txt`), supplies missing UI symbols
   such as the four arrow keys (`ui/NotoSansSymbols.ttf`);
   **Noto Sans Symbols 2** by The Noto Project Authors, from [Noto Fonts](https://github.com/notofonts/noto-fonts/tree/main/hinted/ttf/NotoSansSymbols2),
   unchanged under the SIL Open Font License 1.1 (`licenses/NotoSansSymbols2-OFL.txt`), supplies directional triangles.
   Symbol fallback layout metrics are matched to each interface face at runtime; the font files are unchanged.
-  **Lunchtime Doubly So** (the original 3D intro/title logo); licence file not included, check the author's terms.
+  **Lunchtime Doubly So** (the original 3D intro/title logo; no longer in the game).
 
 ## Music (`music/` → `assets/audio/music/`, re-encoded by `tools/convert_audio.py`)
 *One Song*, the Rubywave Five’s Oasis Saloon loop, was composed and synthesized for Ruby Cocoon.

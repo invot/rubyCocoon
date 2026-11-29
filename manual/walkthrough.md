@@ -110,7 +110,7 @@ The mounted Gearheart Industries sign uses an original vector gear-and-split-hea
 
 ## Before you set out: the character creator
 
-<img src="images/maker.jpg" width="640" alt="The character creator: the hero in their bedroom beside a standing mirror that shows their back, with the Self tab open on the right and Face, Wardrobe and Voice beside it."><br><sub>The character creator: the hero stands in their own bedroom beside a mirror that shows their back.</sub>
+<img src="images/maker.jpg" width="640" alt="The character creator: the hero in their bedroom beside a standing mirror that shows their back, with the Self tab open on the right and Hair, Face, Torso and Legs beside it."><br><sub>The character creator: the hero stands in their own bedroom beside a mirror that shows their back.</sub>
 
 The character creator (`scripts/ui/hero_maker.gd`) stands the hero in their own bedroom, built as a set (`main.gd` `build_set`), beside a standing mirror on the left of the screen.
 
@@ -195,14 +195,6 @@ The hero knows nothing about the scheme. You start in your own bedroom, upstairs
 
 **The opening errand.** Mom calls you down, and gives the egg and flute objective in the living room, even if the film was skipped (flags `woke_up`, `intro_done`).
 
-**The missing trainers.** The first missing-trainer news is in **Dustwell Oasis**. Nobody explains it on arrival; three things tell it:
-
-- Missing posters on the porch posts and notice boards.
-- Kip, Junie and Tamsin, friends of Lio, Bea and Orin, searching the town (`story.gd` SEARCHERS, POSTERS).
-- The jail's dopey **Deputy Rusk**, who asks you to catch Slim, the prisoner who walked out of his open cell.
-
-Slim is hiding behind the wagon on the dune shelf. He was framed with a trainer's flute in his saddlebag, and Barkeep Dusty's **Card Ledger** (a key item) proves he spent that night at the saloon's card table. Shown the ledger, the deputy clears Slim and asks you to help find the missing trainers and the real culprit, pointing you to Captain Dalton of the gate watch in Scaraba (flags `convict_asked`, `convict_found`, `slim_cleared`, `deputy_partner`).
-
 **The town.** Cocoon Cove lies low in a cove ringed by tall cliffs on the north, the west and the east above the road out.
 
 - Your home stands in a western garden on a gentle terrace one step above the town, with two small scenery homes at the back of it. A garden path runs along the terrace and short three-tile ramps lead down.
@@ -264,7 +256,7 @@ A small, continuous beach below the western trail has a low grassy approach and 
 
 ### Bellerive
 
-1. Talk to **Neighbour Nell**, Rafe's old friend beside Bellerive's west entrance, for directions to his house: the one with the **golden flute sign** above the door.
+1. Talk to **Neighbor Nell**, Rafe's old friend beside Bellerive's west entrance, for directions to his house: the one with the **golden flute sign** above the door.
 2. **Uncle Rafe** gives you the flute and teaches **Weaken**, briefly: a couple of lines on how the sheet works, then he plays the song once and it's your turn to play it back. He also tells you that no song can make a wild beast yours: new beasts only come from eggs. His lesson (and the guided battle after it) gives you 30 seconds per song.
 3. The first lone wild beast you meet after that always leaves an egg, shown in the egg film. The Codex explains the flute in that battle.
 4. Arenas only take trainers with a flute. Each is one big room, like a Beast Center (the camera follows you round it): the host at the lobby desk runs the arena ladder and nothing else, and the master waits in the hall on the other side of a wall that stops short of the front. You challenge them there, in person.
@@ -310,11 +302,19 @@ They step aside only for a trainer who proves they're no tourist: beat Reef Ward
 Dustwell Oasis is an old western main street.
 
 - **Rosa** runs the Oasis Saloon and keeps the Rubywave Five trapped there on a debt contract, playing the songs she likes instead of their own. The dance studio next door is open at any trainer level.
-- The dry well leads to a cave where five beavers each claim to be the third strongest. Defeat them and Dale casts a spell that wakes the spring and refills the town well, then gives you a water stone and teaches **Water**. His chest across the crack holds the Wellspring Pendant (water attacks +25%).
+- The dry well leads to a cave where five beavers each claim to be the third strongest. Defeat them and Dale casts a spell that wakes the spring and refills the town well, then gives you the rank 1 **Water Stone** and teaches **Water**. His chest across the crack holds the Wellspring Pendant (water attacks +25%).
 - Shortcut to the Temple of Tides: the front of Dale's workroom is a cliff over a channel that the crack runs into. Below that chest, a ledge leads onto stone steps that run east along the foot of the cliff, gently, down to a step at the water. Once the spring runs, Dale's rowboat floats at their foot. Push off and the stream carries you out to the temple's isle, where the boat runs aground on the south beach and Beachcomber Tully tells you that you crashed it. A trail leads up from the beach through the undergrowth to the temple path. Dale always has another boat tied up, so the ride works again.
 - Elemental spells never use the flute: each is learned once from a teacher while you carry its element's stone. Filling the lake ends Rosa's water monopoly. The Rubywave Five's debt still stands until you bring Rosa the diamond from the desert.
-- The lake north of town stays dry until you learn **Torrent** at the Temple of Tides and cast it from the rock shelf over the lakebed's south end.
+- The lake north of town stays dry until you get the **Tide Stone**, learn **Torrent** at the Temple of Tides, and cast it from the rock shelf over the lakebed's south end.
 - In the full game Captain Reed's riverboat then ferries you across the lake to its far (west) shore, where the Mesa Trail starts north to the Scaraba Desert. In the demo he offers the credits.
+
+**The missing trainers.** The first missing-trainer news is here in Dustwell. Nobody explains it on arrival; three things tell it:
+
+- Missing posters on the porch posts and notice boards.
+- Kip, Junie and Tamsin, friends of Lio, Bea and Orin, searching the town (`story.gd` SEARCHERS, POSTERS).
+- The jail's dopey **Deputy Rusk**, who asks you to catch Slim, the prisoner who walked out of his open cell.
+
+Slim is hiding behind the wagon on the dune shelf. He was framed with a trainer's flute in his saddlebag, and Barkeep Dusty's **Card Ledger** (a key item) proves he spent that night at the saloon's card table. Shown the ledger, the deputy clears Slim and asks you to help find the missing trainers and the real culprit, pointing you to Captain Dalton of the gate watch in Scaraba (flags `convict_asked`, `convict_found`, `slim_cleared`, `deputy_partner`).
 
 **Previous map:** [Dune Road](#dune-road) · **Next map:** [Mesa Trail](#mesa-trail)
 
@@ -368,7 +368,7 @@ North of the gate, **Riposo Valley** is a long valley road: sand and hardpan at 
 
 Cogsworth is a steampunk city. CEO Matt Gearheart is holding it hostage and has sealed the road to the volcano. Fight up Gearheart Tower: each floor's robot sentries must fall before the stairs unlock.
 
-In Cogsworth, defeat Gearheart, then use the **Freight Lock Control** on his tower's top floor to release the buyers' last captives (`tower_cages_opened`). The rescued trainers reunite in town, and their testimony points to Vexmora in Gravenmoor. (Lio, Bea and Orin are to be freed from the church under Dustwell instead: docs/scaraba-implementation-plan.md.) Freeing them is required before confronting Vexmora.
+In Cogsworth, defeat Gearheart, then use the **Freight Lock Control** on his tower's top floor to release the buyers' last captives (`tower_cages_opened`). The rescued trainers reunite in town, and their testimony points to Vexmora in Gravenmoor. (Lio, Bea and Orin are freed earlier, from the church under Dustwell; see [The Scaraba Desert and Scaraba](#the-scaraba-desert-and-scaraba).) Opening the cages is required before confronting Vexmora.
 
 **Previous map:** [Copperpick and the Mine Road](#copperpick-and-the-mine-road) · **Next map:** [Caldera Road](#caldera-road)
 
@@ -428,10 +428,10 @@ Let the place and its people tell the story: avoid descriptive arrival popups.
 
 ## Planned story additions
 
-Pick up the two promised **Rubywave Five Tickets** from Maestro Clef at Brass & Reed Music. The [Cogsworth concert sequence](../docs/visual_overhaul/rubywave-five-story.md) is planned.
+The Rubywave Five's desert quest is in the game (see [The Scaraba Desert and Scaraba](#the-scaraba-desert-and-scaraba)). Its [Cogsworth concert sequence](../docs/visual_overhaul/rubywave-five-story.md) is planned:
 
-- Free a four-member band from a saloon's predatory debt contract with a diamond collected after the Valkoog victory; their music makes a cactus blockage dance clear.
-- In Cogsworth, their two free concert tickets let you invite Gearheart Tower's superfan guard to "Table Banana", then leave them backstage so you can enter the tower.
+- Pick up the two promised **Rubywave Five Tickets** at Brass & Reed Music.
+- Invite Gearheart Tower's superfan guard to "Table Banana", then leave them backstage so you can enter the tower.
 - The existing tower, rescue and Caldera Road unlock follow.
 
 Full requirements and future implementation steps are in the linked plan.
@@ -444,8 +444,8 @@ Full requirements and future implementation steps are in the linked plan.
 - Straight passages lined with KayKit dungeon masonry cut through winding chambers of cooler grey cliff rock. Each defeated beaver moves above ground.
 - The old Mine Road entrance has caved in. Saves from inside that cave resume at the well's entrance with their victories and claimed treasure preserved.
 - The north road leads to a broad lake in a mesa bowl (`dustwell_channel`), its bed walkable while dry and its river draining out the east edge.
-- Beyond the panel in the drained falls chamber of the Temple of Tides, the mages' sanctuary holds their bookshelves, a laid table and a locked red door. Keeper Nerine asks whether you want to learn Torrent, demonstrates it at the deep well (water bursting up and running down the sunken channel to the room's edge), then has you call it up yourself (`torrent_demoed`, `learned_torrent`). Refusing leaves the lesson for another visit.
-- Casting Torrent from the rock shelf at the lake's south tip fills the lake and floats Captain Reed's riverboat.
+- Beyond the panel in the drained falls chamber of the Temple of Tides, the mages' sanctuary holds their bookshelves, a laid table and a locked red door. Accept Keeper Nerine's lesson to receive the rank 2 **Tide Stone**. Watch her raise a towering fountain from the basin in the center of the room, then approach the yellow marker at the rim and raise it yourself (`torrent_demoed`, `learned_torrent`). Refusing leaves the lesson for another visit.
+- Casting Torrent with the Tide Stone from the rock shelf at the lake's south tip fills the lake and floats Captain Reed's riverboat.
 - The boat ferries you between the Dustwell bank and the far (west) shore (`riverboat_west`), whose road is the Mesa Trail's south end (`route4` joins the landing's west edge through its `via` and `via_edge` in `world_db.gd`). The boat waits on whichever shore you walk in from.
 
 ### The family

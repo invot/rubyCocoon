@@ -548,16 +548,21 @@ func knows_spell(id: String) -> bool:
 	return known_spells.has(id)
 
 
-## Has the hero ever learned this spell? Field uses (dams, panels, the river) rest on this, so a spell forgotten for
-## battle still works with the song.
+## A spell forgotten for battle remains learned for its field uses.
 func learned_spell(id: String) -> bool:
 	return known_spells.has(id) or flag("learned_" + id)
 
 
-## Each element's magic needs its stone (the user's rule, docs/dustwell-water-arc.md): carrying "<element>_stone",
-## like the stones on beasts' heads, lets the hero use that element's spells in battle and in the field.
-func has_stone(el: String) -> bool:
-	return item_count(el + "_stone") > 0
+## A stone covers its own rank and all lower ranks of the same element.
+func has_stone(el: String, rank := 1) -> bool:
+	var stones: Array = ItemDB.ELEMENT_STONES.get(el, [])
+	for i in range(rank - 1, stones.size()):
+		if item_count(stones[i]) > 0:
+			return true
+	return false
+
+func has_spell_stone(spell: String) -> bool:
+	return has_stone(SpellDB.element(spell), SpellDB.stone_rank(spell))
 
 
 ## The known spells of one element.
@@ -1084,7 +1089,7 @@ func save_game(slot := -2, shot: Image = null) -> bool:
 		"seen": seen, "caught": caught, "play_time": play_time, "steps": steps,
 		"eggs": eggs, "shards": shards, "shards_spent": shards_spent, "max_shield": max_shield,
 		"beast_slots": beast_slots, "trainer_level": trainer_level, "trainer_xp": trainer_xp, "ladder": ladder, "ladder_roster": 2,
-		"known_spells": known_spells, "trainer_mp": trainer_mp,
+		"known_spells": known_spells, "trainer_mp": trainer_mp, "ranked_stones": true,
 		"ring_side": ring_side,
 		"preferred_ring_side": preferred_ring_side,
 		"saved_at": Time.get_unix_time_from_system(),
@@ -1265,9 +1270,15 @@ func load_game(slot := -2) -> bool:
 	# The well's redesign (22 November 2026): magic needs its element's stone, and Dale hands over the water stone. A
 	# journey that learned water spells before stones existed keeps them working.
 	var saved_spells: Array = d.get("known_spells", [])
-	for s in ["water", "torrent", "ice", "blizzard"]:
-		if item_count("water_stone") == 0 and (flag("learned_" + s) or saved_spells.has(s)):
-			inventory["water_stone"] = 1
+	if not d.get("ranked_stones", false):
+		if not has_stone("water"):
+			for s in ["water", "torrent", "ice", "blizzard"]:
+				if flag("learned_" + s) or saved_spells.has(s):
+					inventory["water_stone"] = 1
+					break
+		# Preserve casting for journeys that finished Torrent before the stronger stone existed.
+		if flag("learned_torrent") or saved_spells.has("torrent") or flag("river_restored"):
+			inventory["tide_stone"] = maxi(1, item_count("tide_stone"))
 	if not flags.has("river_restored") and not BuildEdition.is_demo() and (
 		visited.has("sundown") or flag("met_sheriff") or flag("dance_shoes_returned")
 			or flag("well_restored") and String(d.get("map_id", "")).get_slice("#", 0) == "route4"):

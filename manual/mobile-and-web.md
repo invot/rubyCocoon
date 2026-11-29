@@ -11,7 +11,7 @@ Phone and tablet builds, their touch controls and renderer, and the browser vers
 
 ### Models and renderer
 
-- Pack models over 300 triangles get levels of detail baked in by `tools/import_psx_models.gd`, so far-off trees and rocks draw fewer triangles. `godot --path . --rendering-method mobile -- --scene=perf --detail=1` prints what each map costs.
+- Models get levels of detail baked in on import (`tools/import_stylized_nature.gd` for the trees, shrubs and rocks; `tools/import_psx_models.gd` for pack props over 300 triangles), so far-off scenery draws fewer triangles. `godot --path . --rendering-method mobile -- --scene=perf --detail=1` prints what each map costs.
 - The project uses the Mobile renderer on phones and tablets, sensor-landscape orientation, ETC2/ASTC textures, and an expanding aspect, so wide phones get extra width instead of black bars.
 
 ### Touch controls
@@ -41,7 +41,7 @@ godot --path . -- --touch
 
 `python tools/make_web.py` builds a version that runs in the browser into `build/web/`, ready to host on Cloudflare Pages. It needs Godot's web export templates (`web_nothreads_*.zip` in `%APPDATA%\Godot\export_templates\4.8.beta3\`) and ffmpeg.
 
-- **Small download:** about 18 MB before the title screen. The engine and game data are gzipped and stored as parts under `data/` (Cloudflare Pages takes files of up to 25 MiB); a small script in `index.html` joins and unzips them in the browser. Both exports leave out unused sound effects, unused models and the full-size copies of models that have a `_lo` version (`tools/make_export_presets.py`).
+- **Download size:** the compressed first-load payload measured about 122 MB in the 010c build (117 MB of raw pack); the older ~18 MB figure does not describe the current assets. The engine and game data are gzipped and stored as parts under `data/` (Cloudflare Pages takes files of up to 25 MiB); a small script in `index.html` joins and unzips them in the browser. Both exports leave out unused sound effects, unused models and the full-size copies of models that have a `_lo` version (`tools/make_export_presets.py`).
 - **Music on demand:** the web build doesn't contain the music. Each track is a small Ogg file under `music/` (about 1.3 MB) that the game downloads the first time it plays it, then keeps.
 - **Renderer:** Godot's Compatibility renderer (WebGL 2), single-threaded, so it needs no special server headers. It needs Safari / iOS 16.4 or newer (or any current browser).
 - **Local check:** `python -m http.server 8060 --directory build/web`, then open http://localhost:8060.
@@ -70,10 +70,10 @@ For the isolated overhaul runtime benchmark, run `python tools/vo_web.py export`
 
 The [build workflow](../.github/workflows/windows-build.yml) runs on every push to `main` (the current default branch) or `master`, and can also run manually.
 
-- **Demo job:** a separate job checks progression and builds `build/web_demo/` with the **Web Demo** preset's baked-in `demo` feature. It deploys to the existing `rubycoccon` Pages project with `--branch=demo`, updating [demo.rubycoccon.pages.dev](https://demo.rubycoccon.pages.dev). It reuses the same Cloudflare secrets as the full build.
+- **Demo steps:** after the full game is published, the same job checks progression and builds `build/web_demo/` with the **Web Demo** preset's baked-in `demo` feature. It deploys to the existing `rubycoccon` Pages project with `--branch=demo`, updating [demo.rubycoccon.pages.dev](https://demo.rubycoccon.pages.dev). It reuses the same Cloudflare secrets as the full build.
 - **Artifacts:** the demo and full Web packages are separate Actions artifacts (`RubyCocoon-web-demo` and `RubyCocoon-web`). A failed demo check or export prevents that demo deployment.
 - **Full game:** successful runs update the native `latest` release, and runs on `main` also deploy the full Web game to [rubycoccon.pages.dev](https://rubycoccon.pages.dev).
-- **Branch behaviour:** the demo job independently updates its own Pages alias on `main` or `master`. Manual runs from other branches keep the existing native-release behaviour but do not deploy either Web site. Repository visibility and release access settings are unchanged; the repository and its non-draft releases are currently public.
+- **Branch behaviour:** the demo steps update their own Pages alias on `main` or `master`. Manual runs from other branches keep the existing native-release behaviour but do not deploy either Web site. Repository visibility and release access settings are unchanged; the repository and its non-draft releases are currently public.
 
 ### The password
 
@@ -91,7 +91,7 @@ The [build workflow](../.github/workflows/windows-build.yml) runs on every push 
   npx wrangler pages deploy build/web_demo --project-name=rubycoccon --branch=demo
   ```
 
-- The demo includes Cocoon Cove, Bellerive, Shellhaven, Kelpwick, Dustwell Oasis, and their interiors and roads. After restoring the river, board with Captain Reed to see the credits or stay to explore and battle freely. The full game continues into the Scaraba Desert.
+- The demo includes Cocoon Cove, Bellerive, Shellhaven, Kelpwick, Dustwell Oasis, and their interiors and roads. After restoring the river, board with Captain Reed to see the credits or stay to explore and battle freely. The full game continues over the lake to the Mesa Trail and the Scaraba Desert.
 - Demo saves use `user://demo_saves/`, separate from full-game saves, with no automatic import from them. The exported demo ignores development scenario arguments. For editor previews, add `--demo` after Godot's `--` separator.
 
 ### Repository secrets

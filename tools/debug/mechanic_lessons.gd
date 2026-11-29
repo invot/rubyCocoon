@@ -46,6 +46,9 @@ func run(game, options: Dictionary) -> void:
 	var part: String = opts.get("part", "all")
 	if part in ["all", "dance"]:
 		await dance()
+	if part == "tides":
+		UI.auto = true
+		await _tides_lesson()
 	if part in ["all", "summon"]:
 		await summon()
 	if part in ["all", "ring"]:
@@ -129,6 +132,80 @@ func _lake_fill_shots() -> void:
 		await shot(String(step[0]))
 
 
+func _fountain_shot(name: String) -> void:
+	if not opts.has("shots") or DisplayServer.get_name() == "headless":
+		return
+	for i in 200:
+		if main.world.get_node_or_null("TorrentWater") != null:
+			await main._wait(1.1)
+			await shot(name)
+			return
+		await main._wait(0.05)
+
+
+func _walk_sanctuary(tile: Vector2i) -> void:
+	var world = main.world
+	world.frozen = false
+	world._walk_to([tile], Vector2i(-999, -999), false)
+	for i in 180:
+		if world.player_pos == tile and not world.moving:
+			break
+		await main._wait(0.05)
+	world.frozen = true
+	check(world.player_pos == tile, "the sanctuary's open floor reaches %s" % tile)
+
+
+func _tides_lesson() -> void:
+	GameState.gear["flute"] = "reed_flute"
+	GameState.learn_spell("water")
+	GameState.receive_item("water_stone")
+	GameState.set_flag("tides_falls_solved")
+	GameState.set_flag("tides_maze_solved")
+	var hall := ML.interior_of("reef", "temple")
+	await main._go(hall, Vector2i(1, 10))
+	main.world.frozen = true
+	await shot("water_panel")
+	UI.auto_answers = [0]
+	UI.auto_flute = [{"acc": 0.9, "mistakes": 0}]
+	main.world.facing = Vector2i.LEFT
+	await main.world._interact()
+	while main._transitioning or not main._pending_goto.is_empty():
+		await main._wait(0.025)
+	var passage: Dictionary = main.world.map["exits"][Vector2i(0, 10)]
+	await main._go(passage["to"], passage["spawn"])
+	main.world.frozen = true
+	check(main.world.map["room_key"] == "temple_tides_sanctuary" and not npc("water_acolyte").is_empty(), "the panel leads into the mages' sanctuary")
+	await shot("sanctuary")
+	var map: Dictionary = main.world.map
+	var basin: Rect2i = map["room"]["fountain_rect"]
+	check(basin.position + basin.end == Vector2i(map["w"], map["h"]), "the basin is centered in the room")
+	var cutout_matches_basin := true
+	for y in map["h"]:
+		for x in map["w"]:
+			if (MG.get_t(map, x, y) == MG.IVOID) != basin.has_point(Vector2i(x, y)):
+				cutout_matches_basin = false
+	check(cutout_matches_basin, "the floor cutout ends at the basin's rim")
+	var teacher_tile: Vector2i = npc("water_teacher")["pos"]
+	await _walk_sanctuary(teacher_tile + Vector2i.RIGHT)
+	main.world.facing = Vector2i.LEFT
+	UI.auto_answers = [1]
+	await main.world._interact()
+	check(not GameState.flag("torrent_demoed") and GameState.item_count("tide_stone") == 0, "declining Torrent leaves the lesson and gift for another visit")
+	UI.auto_answers = [0, 0]
+	_fountain_shot("torrent_demonstration")
+	await main.world._interact()
+	check(GameState.item_count("tide_stone") == 1 and GameState.flag("torrent_demoed") and not GameState.learned_spell("torrent"), "Nerine gives the Tide Stone before the hero's turn")
+	var fountain: Dictionary = npc("torrent_fountain")
+	check(not fountain.is_empty() and fountain.has("story_mark") and fountain["story_mark"].visible, "a yellow marker shows where to practise Torrent at the basin")
+	await _walk_sanctuary(fountain["pos"] + Vector2i.DOWN)
+	main.world.facing = Vector2i.UP
+	await shot("torrent_rim")
+	UI.auto_answers = [0, 0]
+	_fountain_shot("torrent_practice")
+	await main.world._interact()
+	check(GameState.learned_spell("torrent") and GameState.has_spell_stone("torrent"), "raising the fountain with the Tide Stone teaches Torrent")
+
+
 ## Dustwell's studio, cave, saloon and riverboat. The runner retains the original "dance" part name.
 func dance() -> void:
 	UI.auto = true
@@ -204,38 +281,7 @@ func dance() -> void:
 	var wet_well: bool = main.world.map["buildings"][7].get("well_full", false)
 	check(wet_well and not GameState.flag("river_restored"), "the full well and dry river are separate states")
 	check(main.world.map["exits"].values().all(func(ex): return ex["to"] != "route4"), "boarding is the only way north")
-	GameState.gear["flute"] = "reed_flute"
-	GameState.learn_spell("water")
-	GameState.receive_item("water_stone")
-	GameState.set_flag("tides_falls_solved")
-	GameState.set_flag("tides_maze_solved")
-	var hall := ML.interior_of("reef", "temple")
-	await main._go(hall, Vector2i(1, 10))
-	main.world.frozen = true
-	await shot("water_panel")
-	UI.auto_answers = [0]
-	UI.auto_flute = [{"acc": 0.9, "mistakes": 0}]
-	main.world.facing = Vector2i.LEFT
-	await main.world._interact()
-	while main._transitioning or not main._pending_goto.is_empty():
-		await main._wait(0.025)
-	var passage: Dictionary = main.world.map["exits"][Vector2i(0, 10)]
-	await main._go(passage["to"], passage["spawn"])
-	main.world.frozen = true
-	check(main.world.map["room_key"] == "temple_tides_sanctuary" and not npc("water_acolyte").is_empty(), "the panel leads into the mages' sanctuary")
-	await shot("sanctuary")
-	UI.auto_answers = [1]
-	await Story.talk(main.world, npc("water_teacher"))
-	check(not GameState.flag("torrent_demoed") and not GameState.learned_spell("torrent"), "declining Torrent leaves the lesson for another visit")
-	UI.auto_answers = [0, 0]
-	await Story.talk(main.world, npc("water_teacher"))
-	check(GameState.flag("torrent_demoed") and not GameState.learned_spell("torrent"), "Nerine demonstrates Torrent at the sanctuary's well")
-	var well: Dictionary = npc("torrent_well")
-	check(not well.is_empty() and well.has("story_mark") and well["story_mark"].visible, "a yellow marker shows by the well for the hero's turn")
-	await shot("torrent_well")
-	UI.auto_answers = [0, 0]
-	await Story.talk(main.world, well)
-	check(GameState.learned_spell("torrent"), "calling the water up yourself teaches Torrent in the sanctuary")
+	await _tides_lesson()
 	# the rock shelf at the lake's south end (river_lip), which only answers once the Dustwell Well runs again
 	GameState.set_flag("well_restored")
 	await main._go("dustwell_channel", Vector2i(15, 19))

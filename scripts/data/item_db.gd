@@ -114,8 +114,9 @@ const ITEMS := {
 	"well_rope": {"name": "Beaver Rope", "kind": "key", "price": 0, "tier": 99, "desc": "A long coil of knotted rope. Enough for the two rope bridges still down in the well."},
 	"well_ladder": {"name": "Beaver Ladder", "kind": "key", "price": 0, "tier": 99, "desc": "A sturdy wooden ladder. The well's great chamber has a fallen one that needs replacing."},
 	## An element's stone lets the hero use that element's magic, like the stones on beasts' heads.
-	"water_stone": {"name": "Water Stone", "kind": "key", "price": 0, "tier": 99, "desc": "A cool blue stone, like the ones on water beasts' heads. Carrying it lets you work water magic: water spells in battle and in the field."},
-	"air_stone": {"name": "Air Stone", "kind": "key", "price": 0, "tier": 99, "desc": "A pale stone, warm and very light, from the hill behind Valkoog. Carrying it lets you work air magic: air spells in battle."},
+	"water_stone": {"name": "Water Stone", "kind": "key", "price": 0, "tier": 99, "desc": "Dale's rank 1 water stone. It lets you cast Water and Ice once you've learned them."},
+	"tide_stone": {"name": "Tide Stone", "kind": "key", "price": 0, "tier": 99, "desc": "A rank 2 water stone from the Temple of Tides. It lets you cast Torrent and Blizzard as well as Water and Ice once you've learned them."},
+	"air_stone": {"name": "Air Stone", "kind": "key", "price": 0, "tier": 99, "desc": "A pale rank 1 air stone from Valkoog. It lets you cast Gust in battle and in the field once you've learned it."},
 	"conduit_rubbing": {"name": "Conduit Rubbing", "kind": "key", "price": 0, "tier": 99, "desc": "A charcoal rubbing of the stamp on the gear-iron pipe the wind bared below Valkoog: a gear in a circle, and under it COGWORKS FREIGHT, SUBLEVEL 4."},
 	## Trainer weapons appear on the trainer's battle bar and are never sold or used up.
 	## weapon: target ("enemy": one foe, or an open trainer; "enemies": every foe on the side facing you), power (each
@@ -149,6 +150,8 @@ const ITEMS := {
 const SLOT_NAMES := {"flute": "Flute", "head": "Head", "feet": "Feet", "acc": "Accessory"}
 ## the trainer weapons, in the order your battle bar lists them
 const WEAPONS := ["slingshot", "boomerang", "bat"]
+## Each element's stones, in ascending rank. A higher rank also covers the ranks below it.
+const ELEMENT_STONES := {"water": ["water_stone", "tide_stone"], "air": ["air_stone"]}
 
 
 ## A weapon's battle data (see "weapon" above), or {} for anything else.
@@ -163,12 +166,21 @@ static func get_item(id: String) -> Dictionary:
 		return sheet(id.substr(6))
 	if id.begins_with("scroll_") and SpellDB.exists(id.substr(7)):
 		# a spell scroll (spell_db.gd): found in chests and puzzles, read from the bag to learn the spell
-		return SpellDB.scroll_item(id.substr(7))
+		var spell := id.substr(7)
+		var scroll := SpellDB.scroll_item(spell)
+		scroll["desc"] += " Casting needs the %s or a stronger stone of the same element." % spell_stone_name(spell)
+		return scroll
 	return ITEMS.get(id, {"name": id, "kind": "none", "price": 0, "desc": ""})
 
 
 static func item_name(id: String) -> String:
 	return get_item(id).get("name", id)
+
+
+static func spell_stone_name(spell: String) -> String:
+	var stones: Array = ELEMENT_STONES.get(SpellDB.element(spell), [])
+	var rank := SpellDB.stone_rank(spell)
+	return item_name(stones[rank - 1]) if rank <= stones.size() else "%s stone" % SpellDB.element(spell)
 
 
 static func tome(move_id: String) -> Dictionary:

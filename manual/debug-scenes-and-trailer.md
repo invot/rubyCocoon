@@ -18,6 +18,9 @@ Developer preview scenes, the capture harness and the trailer pipeline. Every co
 ## Benchmarks
 
 The phone and visual-overhaul benchmarks are described with the test runner in [Testing](testing.md#diagnostics-and-benchmarks): `vo_phone.py` records the isolated phone package, and `vo_perf.py` runs the fixed-seed route on each renderer. Run the performance route alone, without other GPU jobs.
+
+## World and map previews
+
 **Cocoon Cove** implements the selected pirate-cove layout:
 
 - a two-storey library, chunky timber and window frames in Kelpwick's hut wood (`tribal_hut_wood.res`, grain along each beam)
@@ -27,7 +30,7 @@ The phone and visual-overhaul benchmarks are described with the test runner in [
 
 Focused views use `--scene=cocoon --preview=overview|square|library|neighbor|home|docks|gear|apothecary|apothecary-wide` with `--shot=`; add `--touch` for the phone controls. See [the design and original layout studies](../docs/cove_layout_proposals.md) for asset preparation, fitted bounds and the opaque-exterior check.
 
-## World and map previews
+**Any map:**
 
 - `--scene=world:<id>` opens any map, with `#<n>` for an interior.
 - `--scene=interiors` shows every distinct room.
@@ -82,7 +85,7 @@ godot --path . -- --scene=spiral --kind=ambush --wait=0.6 --shot=C:/tmp/s.png   
 godot --path . -- --scene=tap                                           # tap to walk, double-tap to run, tap to talk / enter
 godot --path . -- --scene=tapzone                                       # taps near the touch controls don't walk you anywhere
 godot --path . -- --scene=walk4 --touch                                 # cardinal keys/d-pad, a near-cardinal stick push, B to run, touch walking and a porch; every stop on a tile's centre ("WALK TEST DONE: 0 problem(s)"); controllers covers eight stick directions
-godot --path . -- --scene=heal --shot=C:/tmp/h.png                      # the Beast Center healing machine (--what=hatch for the incubator)
+godot --path . -- --scene=heal --shot=C:/tmp/h.png                      # the Beast Center healing font (--what=hatch for the incubator)
 godot --path . -- --scene=defeat --at=0.2 --shot=C:/tmp/d.png           # a beaten foe's puff of smoke and a damage number
 godot --path . -- --scene=defeat --trainer=foe --at=1.6 --shot=C:/tmp/k.png   # a beaten trainer dropping to one knee (ally: you; robot: powering down)
 godot --path . -- --scene=flute --song=weaken --mode=learn --lesson=1    # the flute game as a lesson (the teacher plays first); without --mode it's your turn straight away
@@ -146,8 +149,8 @@ godot --headless --path . --import # reimport the smoothed, mipmapped murals; th
 
 ```sh
 godot --path . -- --scene=beasts:0 --shot=C:/tmp/v.png                   # beast gallery as the game draws them (pages 0-3: the forms, then the legendaries; 4 = merges)
-godot --path . -- --scene=newbeasts --lines=dino,owl --shot=C:/tmp/n.png  # the beasts side by side, a column per line (--stages=1,3, --anim=idle|walk|lie|attack|cast|defend|block|hit|heavy|faint (--wait=0 --at=s: the shot that far into it), --ghost=1, --view=three|side|front, --zoom, --merge=dino_3+owl_3 --seeds=1,2,3)
-godot --path . --resolution 1920x1080 -- --scene=newbeasts --anim=cycle --page=all --shots=res://build/shots/poses --shot_w=0  # every line's three forms (--page=0..2, five lines a page), then ghosts of every body and merges, through every battle pose, named over them; saves <page>_<pose>.png at each pose's telling moment (--quit=0 loops one page)
+godot --path . -- --scene=newbeasts --lines=generated_draco_fire,generated_grey_owl_air --shot=C:/tmp/n.png  # the beasts side by side, a column per line (line ids are the model prefixes in race_db.gd LINES) (--stages=1,3, --anim=idle|walk|lie|attack|cast|defend|block|hit|heavy|faint (--wait=0 --at=s: the shot that far into it), --ghost=1, --view=three|side|front, --zoom, --merge=dino_3+owl_3 --seeds=1,2,3)
+godot --path . --resolution 1920x1080 -- --scene=newbeasts --anim=cycle --page=all --shots=res://build/shots/poses --shot_w=0  # every line's three forms (--page=0..4, five lines a page), then ghosts of every body and merges, through every battle pose, named over them; saves <page>_<pose>.png at each pose's telling moment (--quit=0 loops one page)
 godot --path . --resolution 1920x1080 -- --scene=battle-poses --shots=res://build/shots/battle_poses --shot_w=0 --save_dir=res://build/battle_poses_saves/ # the poses in a real battle through its camera: a cast's two cuts and its extra-effective hit, Defend and a block, a hit, a heal, a faint ("BATTLE POSES DONE: 0 problem(s)"); --old=1 the legendaries' and robots' models; add --resolution 2400x1080 --touch for the phone layout
 godot --headless --path . --script res://tools/check_beasts.gd           # every form's name, elements and model; growing up at Lv 20 and 40; merging only final forms ("BEASTS CHECK DONE: 0 problem(s)")
 ```
@@ -161,11 +164,10 @@ godot --headless --path . --script res://tools/check_beasts.gd           # every
 
 ```sh
 godot --path . -- --scene=book:settings --gem=sapphire --shot=C:/tmp/s.png  # try a gem for one run
-godot --path . -- --scene=book:map --flip=cozy --wait=1 --shot=C:/tmp/f.png   # Settings > Style changed with the book open
+godot --path . -- --scene=book:map --flip=sapphire --wait=1 --shot=C:/tmp/f.png   # Settings > Color changed with the book open
 godot --path . -- --scene=book:beasts --shot=C:/tmp/m.png               # the Start book on a tab (trainer, beasts, flute, bag, codex, map, settings); --flyer=1 adds an air beast that can fly, --visited=caccoon,tidewater sets the towns you've been to, --no_map=1 is before the library's map, --next=N taps a scroll bar's down arrow N times
 godot --path . -- --touch --scene=battle --shot=C:/tmp/t.png            # touch layout
 godot --path . -- --scene=title --fixture=1 --keys=d,a --save_dir=res://build/title_saves/ --shot=C:/tmp/t.png   # title with a fresh test save; d,a opens Load Game (--saves=0: first-launch menu)
-godot --path . -- --scene=title --hold=1 --quit=0 --save_dir=res://build/title_skip_preview/   # hold the rising dragon; press A or tap to check skipping
 godot --path . --resolution 2400x1080 -- --touch --scene=maker --verify=1  # the character creator's five tabs: rows, keys, taps, color grids and Start ("MAKER TEST DONE: 0 problem(s)"); --picks=body:1,tab:1,hat:2,dye:hat:#3a6ab8,row:hat_color,open:hat_color
 godot --path . -- --scene=hero --shot=C:/tmp/h.png                      # the hero from four sides
 godot --path . -- --scene=saves --card=1 --shot=C:/tmp/c.png            # save slots and the "Game saved!" card

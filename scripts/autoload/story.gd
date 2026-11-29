@@ -201,9 +201,9 @@ func extra_npcs(map: Dictionary) -> Array:
 				"look": DALE_LOOK.merged({"shirt": "#284d81"}, true), "still": true, "facing": Vector2i.DOWN})
 			inside.append({"kind": "story", "id": "water_teacher", "name": "Keeper Nerine", "pos": map["anchors"]["water_teacher"],
 				"look": DALE_LOOK.merged({"shirt": "#276d76", "hair": "#ded8c6"}, true), "facing": Vector2i.DOWN, "still": true,
-				"story": not GameState.learned_spell("torrent")})
-			# the deep well the lesson pours from: the marker over it is the hero's turn (npc_has_news "torrent_well")
-			inside.append({"kind": "story", "id": "torrent_well", "name": "", "pos": _at(map, "torrent_well", Vector2i(2, 2)),
+				"story": not (GameState.learned_spell("torrent") and GameState.has_spell_stone("torrent"))})
+			# the deep well the lesson pours from: the marker over it is the hero's turn (npc_has_news "torrent_fountain")
+			inside.append({"kind": "story", "id": "torrent_fountain", "name": "", "pos": map["anchors"]["torrent_fountain"],
 				"scene": Node3D.new(), "still": true, "facing": Vector2i.DOWN, "blocking": true, "story": true, "mark_height": 1.3})
 		for d in 2:
 			if _has_anchor(map, "dancer_%d" % d):
@@ -488,8 +488,8 @@ func npc_has_news(n: Dictionary) -> bool:
 			return not GameState.flag("met_tide_keeper")
 		"water_target":
 			# (the lake's rock shelf: a yellow marker shows where to cast Torrent once the hero knows it and the well runs again)
-			return n.get("target", "") == "river_lip" and GameState.learned_spell("torrent") and GameState.flag("well_restored")
-		"torrent_well":
+			return n.get("target", "") == "river_lip" and GameState.learned_spell("torrent") and GameState.has_spell_stone("torrent") and GameState.flag("well_restored")
+		"torrent_fountain":
 			# (the sanctuary's well: Nerine's demonstration done, and the water still waiting for the hero's own hand)
 			return GameState.flag("torrent_demoed") and not GameState.learned_spell("torrent")
 		"shaman":
@@ -1186,7 +1186,7 @@ func next_goal() -> String:
 				return step[1]
 		return "dale"
 	if GameState.flag("well_restored") and not GameState.flag("river_restored"):
-		if GameState.learned_spell("torrent"):
+		if GameState.learned_spell("torrent") and GameState.has_spell_stone("torrent"):
 			return "river"
 		return "sanctuary" if GameState.flag("water_mages_found") else "torrent"
 	if GameState.flag("river_restored") and not GameState.flag("met_sheriff"):
@@ -1341,10 +1341,10 @@ func _talk_story(world, n: Dictionary) -> void:
 			await _dale(world, n)
 		"water_teacher":
 			await _water_teacher(world, n)
-		"torrent_well":
-			await _torrent_well(world, n)
+		"torrent_fountain":
+			await _torrent_fountain(world, n)
 		"water_acolyte":
-			await say(["I heard our door move. I came running with a bucket. I thought the well had overflowed!", "You opened it yourself? At your age I could barely make a ripple."], n["name"])
+			await say(["I heard our door move. I came running with a bucket. I thought the fountain had overflowed!", "You opened it yourself? At your age I could barely make a ripple."], n["name"])
 		"riverboat_captain":
 			await _riverboat(world, n["name"])
 		"sunwall_searcher":
@@ -1664,98 +1664,97 @@ func riverboat_shore(map_id: String, spawn) -> void:
 		GameState.set_flag("riverboat_west", spawn == "west")
 
 
-## The Torrent lesson (the Temple of Tides sanctuary): Nerine asks whether you want to learn it. If you do she shows you
-## at the well — water bursting out of it and running down the sunken channel — and then leaves the well to you: the
-## marker over it is your turn (_torrent_well). If you say no, she asks you to come back when you've changed your mind.
+## Nerine gives the temple's stronger stone when the hero accepts the Torrent lesson.
 func _water_teacher(world, n: Dictionary) -> void:
 	var teacher: String = n.get("name", "Keeper Nerine")
-	if GameState.learned_spell("torrent"):
+	if GameState.learned_spell("torrent") and GameState.has_spell_stone("torrent"):
 		await say(["Try Torrent from the rock shelf at the lake's south end, north of Dustwell. It looks over the dry bed where the spring used to rise."], teacher)
 		return
 	if not GameState.has_stone("water"):
-		await say(["Dale sent you? Then you know every element needs its stone. Come back when you carry a water stone."], teacher)
+		await say(["Come back when you carry a water stone. Dale can show you the first spell."], teacher)
 		return
 	if GameState.flag("torrent_demoed"):
-		await say(["The well's waiting. Set your feet at its rim and call the water up — you've seen how it's done."], teacher)
+		await _give_tide_stone(teacher)
+		await say(["The fountain's waiting. Stand at the rim with your Tide Stone and call the water up."], teacher)
 		return
-	await say(["Dale sent you? We thought we'd lost him.", "You moved the stone yourself? Then the water already listens to you.",
-		"Torrent is for when a trickle won't do. Feel the weight of the water behind you, then give it room to rise."], teacher)
+	await say(["Dale sent you? We thought we'd lost him.", "His stone can stir a spring or open our door. For Torrent, you'll need a Tide Stone from this temple."], teacher)
 	if not await ask("Would you like me to teach you Torrent?", teacher, "Yes", "No"):
-		await say(["Then come back when you've changed your mind. The well isn't going anywhere."], teacher)
+		await say(["Then come back when you're ready. The fountain will be here."], teacher)
 		return
+	await _give_tide_stone(teacher)
 	if not _can_stage(world):
 		await _teach_field_spell("torrent")
 		return
 	await _torrent_demo(world, n)
 	GameState.set_flag("torrent_demoed")
 	world.refresh_npc_marks()
-	await say(["Now you. Set your feet at the rim, hold out your hands, and ask.", "It answers a hand that means it."], teacher)
+	await say(["Now you. Stand at the rim, hold up your Tide Stone, and ask the whole spring to rise."], teacher)
 
 
-## Whether a world can stage the lesson's walk, camera and water (the checks use a bare stand-in for the sanctuary).
+func _give_tide_stone(teacher: String) -> void:
+	if GameState.item_count("tide_stone") > 0:
+		return
+	await say(["Here, take a Tide Stone. We have a few left from when we kept the temple openly.", "It can hold the pull of a whole current. You can still use it for the spells Dale's stone carries."], teacher)
+	GameState.receive_item("tide_stone")
+	Sfx.play("item")
+	UI.toast("Received the %s!" % ItemDB.item_name("tide_stone"), "item:tide_stone")
+
+
+## Can the world stage the lesson? Some checks use a stand-in sanctuary.
 static func _can_stage(world) -> bool:
-	if not is_instance_valid(world):
-		return false
-	return world.has_method("walk_npc_aside") and world.get("cam") != null and is_instance_valid(world.get("player"))
+	return is_instance_valid(world) and world.get("cam") != null and is_instance_valid(world.get("player"))
 
 
-## Nerine's demonstration: she walks to the well's east rim, calls the water up, lets it run down the channel and out of
-## the room, and puts it out again.
 func _torrent_demo(world, n: Dictionary) -> void:
 	var teacher: String = n.get("name", "Keeper Nerine")
 	var node: Node3D = n.get("node", null)
-	if is_instance_valid(node):
-		# (to the well over the floor, never through the hero: the walk stops at their tile)
-		var path := [Vector2i(6, 2), Vector2i(5, 2), Vector2i(4, 2)]
-		if path.has(world.player_pos):
-			path = [Vector2i(5, 3), Vector2i(4, 3), Vector2i(4, 2)]
-		var walk := []
-		for p in path:
-			if p == world.player_pos:
-				break
-			walk.append(p)
-		if not walk.is_empty():
-			await world.walk_npc_aside(n, walk, Vector2i(-1, 0))
+	world._face_npc(n, Vector2i.LEFT, true)
 	var cam: Dictionary = await _torrent_look(world)
-	await say(["Keeper Nerine plants her feet at the well's rim and lifts both hands."], teacher)
+	await say(["Keeper Nerine raises her Tide Stone. Water draws tight around the fountain's mouth."], teacher)
 	await _torrent_pour(world, node, 4.4)
-	await say(["Every drop out of the well goes running down the sunken channel and off the room's edge.",
-		"That's Torrent. Not a trickle — the whole weight of the water, given room."], teacher)
+	await say(["Look how high it rises before it falls back into the basin. At the lake, you can ask the water to keep flowing."], teacher)
 	await _tide_look_back(world, cam)
 
 
-## The hero's turn at the well (the sanctuary's story target): the water answers their own hands, and Torrent is theirs.
-func _torrent_well(world, n: Dictionary) -> void:
-	if GameState.learned_spell("torrent"):
-		await say(["The well's water lies still, far below. It knows your hands now."])
+func _torrent_fountain(world, n: Dictionary) -> void:
+	if GameState.learned_spell("torrent") and GameState.has_spell_stone("torrent"):
+		await say(["Clear water gathers in the basin. You can feel the spring moving under the floor."])
 		return
 	if not GameState.flag("torrent_demoed"):
-		await say(["A deep well cut through the floor, its water far below the rim. You can hear it moving down there."])
+		await say(["A broad stone basin is set into the floor. Water stirs around the bronze mouth at its centre."])
+		return
+	if not GameState.has_spell_stone("torrent"):
+		await say(["Talk to Nerine. You'll need one of the temple's Tide Stones to raise the fountain."], "Brother Shoal")
 		return
 	if n.has("story_mark") and is_instance_valid(n["story_mark"]):
 		n["story_mark"].visible = false
 	var cam: Dictionary = await _torrent_look(world)
-	await say(["You set your feet at the rim and hold out your hands the way she did."])
+	await say(["You hold your Tide Stone above the rim and ask the spring to rise."])
 	await _torrent_pour(world, world.player, 3.6)
 	await _tide_look_back(world, cam)
 	await _teach_field_spell("torrent")
 	world.refresh_npc_marks()
-	await say(["Ha! Straight up, and away down the channel. You've the water in you, %s." % GameState.player_name,
-		"Torrent is yours."], "Keeper Nerine")
-	await say(["At your age I could barely make a ripple.",
-		"The lake's spring north of Dustwell has been dry a long while. It'll want a hand like yours."], "Brother Shoal")
+	await say(["Ha! You brought the whole basin to life, %s. Torrent is yours." % GameState.player_name], "Keeper Nerine")
+	await say(["Try it at the rock shelf overlooking the dry lake north of Dustwell. The spring there needs waking too."], "Brother Shoal")
 
 
-## The lesson's water, poured: `caster` raises both hands and holds them while it bursts out of the well and runs down
-## the channel, then lowers them and the water goes still.
+## Raise the fountain and give the caster time to hold the spell before it subsides.
 func _torrent_pour(world, caster: Node3D, seconds: float) -> void:
 	var Person = preload("res://scripts/gfx/voxel_person.gd")
 	var water := Sanctuary.lesson_water(world, world.map)
 	Sfx.play("heal")
 	var holding := is_instance_valid(caster)
+	var stone: Node3D
+	var skeleton: Skeleton3D
+	var hands := []
 	if holding:
 		Person.set_ready(caster, "rod")
 		Person.show_weapon(caster, false)
+		skeleton = caster.get_meta("skeleton")
+		hands = [skeleton.find_bone("l_hand"), skeleton.find_bone("r_hand")]
+		stone = _glowing_stone()
+		stone.get_node("Light").light_energy = 0.65
+		water["root"].add_child(stone)
 	var t := 0.0
 	var since := 0.0
 	while t < seconds and is_instance_valid(world):
@@ -1764,6 +1763,11 @@ func _torrent_pour(world, caster: Node3D, seconds: float) -> void:
 		t += dt
 		var amount := smoothstep(0.0, 0.8, t) * (1.0 - smoothstep(seconds - 0.8, seconds, t))
 		Sanctuary.pour(water, amount, dt)
+		if holding and is_instance_valid(skeleton):
+			var grip := Vector3.ZERO
+			for i in hands:
+				grip += (skeleton.global_transform * skeleton.get_bone_global_pose(i)).origin * 0.5
+			stone.global_position = grip + Vector3.UP * 0.10
 		since += dt
 		if since > 0.6 and amount > 0.25:
 			since = 0.0
@@ -1775,12 +1779,14 @@ func _torrent_pour(world, caster: Node3D, seconds: float) -> void:
 		water["root"].queue_free()
 
 
-## The lesson's shot: in over the well and its channel from the room's front-right (_tide_look_back turns it back).
+## Frame the centered fountain and the casters on its east and south sides.
 func _torrent_look(world) -> Dictionary:
 	var cam := {"saved": world.cam.transform, "free": world.cam_free}
 	world.cam_free = true
-	var focus: Vector3 = world.tile_pos(Vector2i(2, 3)) + Vector3(0.5, 0.3, 0.0)
-	var eye: Vector3 = focus + Vector3(1.7, 3.9, 6.4)
+	var basin: Rect2i = world.map["room"]["fountain_rect"]
+	var centre := Vector2(basin.position) + Vector2(basin.size) * 0.5
+	var focus := Vector3(centre.x + 0.35, 1.65, centre.y + 0.2)
+	var eye := focus + Vector3(0.9, 5.0, 10.6)
 	var view := Transform3D(Basis.looking_at(focus - eye), eye)
 	var pan = world.create_tween()
 	pan.tween_property(world.cam, "transform", view, 0.8).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
@@ -2947,12 +2953,12 @@ func _well_door() -> bool:
 func _dale(_world, n: Dictionary) -> void:
 	var nm := "Dale"
 	if GameState.flag("well_restored"):
-		if GameState.learned_spell("torrent"):
+		if GameState.learned_spell("torrent") and GameState.has_spell_stone("torrent"):
 			await say(["Listen to that. Water, all the way up the shaft. And now you've got Torrent too. The river north is waiting for it.",
 				"Thank you for keeping quiet about me."], nm)
 		else:
 			await say(["Listen to that. Water, all the way up the shaft. Thank you. And thank you for keeping quiet.",
-				"The river north needs more than Water, though. The Temple of Tides, past Kelpwick. The panel in the drained chamber.",
+				"My old teachers have the stone you need for Torrent. Look for the panel in the drained chamber of the Temple of Tides.",
 				"Take the steps by the chest down to the water. It runs all the way out to the temple's isle, and my old rowboat's tied up there."], nm)
 		return
 	if not GameState.flag("dale_met"):
@@ -2975,7 +2981,7 @@ func _dale(_world, n: Dictionary) -> void:
 		"...And there's water in you. I felt the whole well lean towards you when you walked in. You have the gift, don't you?"], nm)
 	if not GameState.has_stone("water"):
 		await say(["Then take this. A water stone, the same kind a water beast wears on its brow. That's where their magic comes from.",
-			"It's the same for us. Every element needs its stone. Carry this one, and the water will listen to you."], nm)
+			"Every element needs its own stone. This is the only one I've got. It's small, but it can coax a spring to run."], nm)
 		GameState.receive_item("water_stone")
 		Sfx.play("item")
 		UI.toast("Received the %s!" % ItemDB.item_name("water_stone"), "item:water_stone")
@@ -2987,7 +2993,7 @@ func _dale(_world, n: Dictionary) -> void:
 		GameState.set_flag("well_bridge_4")
 		await say(["Oh, and across that crack there's a chest with my old pendant in it. It makes water hit harder. You'll make better use of it than I do down here."], nm)
 		await say(["Dale hums a few notes. Across the crack, the rope bridge lifts itself and settles into place."])
-	await say(["The river north is another matter. That needs Torrent, and my old teachers know it. They hide in the Temple of Tides, past Kelpwick.",
+	await say(["The river north needs Torrent and a stronger stone than mine. My old teachers have both. They hide in the Temple of Tides, past Kelpwick.",
 		"There's a panel in the temple's falls chamber, once you've drained it. Only water opens it. Show them what you can do."], nm)
 	await say(["You won't need to walk. The spring's stream runs along the foot of that cliff, out of the well to the sea, and washes up on the temple's isle.",
 		"There are steps down to it, by the chest. My old rowboat's tied at the bottom. Let the water take you. It knows the way."], nm)
@@ -2995,17 +3001,13 @@ func _dale(_world, n: Dictionary) -> void:
 	await GameState.main.reload_map()
 
 
-## Field water magic (docs/dustwell-implementation-plan.md step 4): the hero casts a water spell at a target (a
-## panel, the river's lip). It works if they've learned `spell` ("water" or "torrent") and carry its stone. Elemental
-## spells never use the flute.
+## Field casting shares the stone requirement with battle and uses the permanent lesson unlock.
 func field_cast(world, spell: String, question: String) -> bool:
-	# (learned once is enough: a spell forgotten for battle still works here)
+	# A spell forgotten for battle still works in the field.
 	if not SpellDB.has_field_use(spell) or not GameState.learned_spell(spell):
 		return false
-	# (each element's magic needs its stone: Dale's water stone, from the bottom of the Dustwell Well)
-	if not GameState.has_stone(SpellDB.element(spell)):
-		var el := SpellDB.element(spell)
-		await say(["You reach for the %s, but it doesn't stir. Without %s %s stone, it can't hear you." % [el, "an" if el.left(1) in "aeiou" else "a", el]])
+	if not GameState.has_spell_stone(spell):
+		await say(["You need the %s to cast %s." % [ItemDB.spell_stone_name(spell), SpellDB.spell_name(spell)]])
 		return false
 	if not await ask(question):
 		return false
@@ -3021,7 +3023,7 @@ func field_cast(world, spell: String, question: String) -> bool:
 const WATER_TARGETS := {
 	"water_panel": {"spell": ["water", "torrent"], "flag": "water_mages_found", "kind": "panel", "reload": true,
 		"look": ["A smooth stone panel set into the wall, carved with waves. There's no handle, no keyhole. It's dry to the touch."],
-		"ask": "Use Water and ask the water to press on the panel?",
+		"ask": "Ask the water to press on the panel?",
 		"done": ["Water beads on the carved waves, runs into the grooves... and the panel sinks into the wall with a long sigh."]},
 	"river_lip": {"spell": ["torrent"], "weaker": ["water"], "flag": "river_restored", "kind": "mark", "reload": true,
 		"look": ["A shelf of bare rock over the lake's south tip, dry as the cracked bed below it."],
@@ -3063,7 +3065,9 @@ func _water_target(world, n: Dictionary) -> void:
 		await say(t["weak"] if not lesser.is_empty() else t["look"])
 		return
 	await say(t["look"])
-	if not await field_cast(world, String(spells.back()), String(t["ask"])):
+	var castable := spells.filter(func(sp): return GameState.has_spell_stone(String(sp)))
+	var spell := String(spells.front() if castable.is_empty() else castable.back())
+	if not await field_cast(world, spell, String(t["ask"])):
 		return
 	var film := {}
 	if key == "river_lip":
@@ -3113,7 +3117,7 @@ static func _take_at(takes: Array, t: float) -> Dictionary:
 	return {"transform": (take[2] as Transform3D).interpolate_with(take[3] as Transform3D, w), "fov": lerpf(float(take[4]), float(take[5]), w)}
 
 
-## Torrent at the lake's rock shelf (WATER_TARGETS "river_lip"): the hero holds the water stone up in both hands and
+## Torrent at the lake's rock shelf (WATER_TARGETS "river_lip"): the hero holds the Tide Stone up in both hands and
 ## it glows. Four long takes, each one slow simple move, cut together: low under the stone against the sky; across the
 ## bowl as the water bursts over the shelf's edge and spreads; down on the water as it lifts the riverboat, side on;
 ## and high over the lake standing full, out to the far mesas (the open country round the map is the map's own,
@@ -3277,7 +3281,7 @@ func _lake_fill_scene(world, n: Dictionary) -> Dictionary:
 		world.cam.transform = lens["transform"]
 		world.cam.fov = lens["fov"]
 	Sfx.secret_chime()
-	await say(["The water stone blazes in your hands. Deep under the rock something answers, and water bursts over the shelf's edge and keeps coming."])
+	await say(["The Tide Stone blazes in your hands. Deep under the rock something answers, and water bursts over the shelf's edge and keeps coming."])
 	Person.set_ready(hero, "")
 	Person.show_weapon(hero, true)
 	return {"cam": saved_cam, "free": saved_free, "fov": saved_fov, "nodes": [stone, lake, fall], "boats": boats}
@@ -3301,7 +3305,7 @@ func _lake_fill_end(world, film: Dictionary) -> void:
 	world.cam_free = film["free"]
 
 
-## Dale's water stone, held up to call the lake back: a faceted blue gem with its own light.
+## The temple's Tide Stone, held up to call the lake back.
 func _glowing_stone() -> Node3D:
 	var root := Node3D.new()
 	var mesh := SphereMesh.new()
