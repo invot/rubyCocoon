@@ -134,6 +134,12 @@ func _run() -> void:
 		if t.has("scene") and is_instance_valid(t["scene"]):
 			t["scene"].free()
 	_check(story.WATER_TARGETS["river_lip"]["spell"] == ["torrent"] and story.WATER_TARGETS["water_panel"]["spell"].has("water"), "Water opens panels, Torrent raises the river")
+	# (the rock shelf at the lake's south end is bare until the hero knows Torrent: no yellow marker to follow)
+	var shelf := {"id": "water_target", "target": "river_lip"}
+	state.set_flag("well_restored")
+	_check(not story.npc_has_news(shelf), "the lake shelf shows no yellow marker before Torrent")
+	state.set_flag("learned_torrent")
+	_check(story.npc_has_news(shelf), "the yellow marker shows on the shelf once Torrent is learned")
 	state.gear["acc"] = "wellspring_pendant"
 	_check(is_equal_approx(state.gear_fx("spell_water"), 0.25) and state.gear_fx("spell_fire") == 0.0, "the Wellspring Pendant strengthens water attacks only")
 	state.gear["acc"] = ""

@@ -109,7 +109,7 @@ static func load_map(id: String, flags: Dictionary) -> Dictionary:
 	if is_interior(id):
 		return _interior(id, flags)
 	if id == "route5":
-		var source := ScarabaDesert.source()
+		var source := ScarabaDesert.source(flags)
 		var desert := _parse(id, source, flags)
 		desert["desert_dry_grass"] = source["desert_dry_grass"]
 		ScarabaDesert.finish_map(desert, flags)
@@ -130,13 +130,25 @@ static func interior_of(map_id: String, shop: String) -> String:
 
 
 ## The room of building `interior` you wake up in on the first morning (the one whose template says "wake").
+## Map m's building with interior number idx ("<map>#idx"), or {}. Usually the idx-th, but a building left out for now
+## keeps its number ("keep_order_ids": the Scaraba Desert's Valkoog), so the later ones are found by it.
+static func building_of(m: Dictionary, idx: int) -> Dictionary:
+	var list: Array = m.get("buildings", [])
+	if idx >= 0 and idx < list.size() and int(list[idx].get("index", idx)) == idx:
+		return list[idx]
+	for b: Dictionary in list:
+		if int(b.get("index", -1)) == idx:
+			return b
+	return {}
+
+
 static func wake_room(interior: String) -> String:
 	var base := interior.get_slice("@", 0)
 	var pm := load_map(parent_of(base), {})
-	var idx := int(base.get_slice("#", 1))
-	if idx < 0 or idx >= pm["buildings"].size():
+	var b := building_of(pm, int(base.get_slice("#", 1)))
+	if b.is_empty():
 		return base
-	var rooms := room_set(pm["buildings"][idx])
+	var rooms := room_set(b)
 	for i in rooms.size():
 		if InteriorMaps.ROOMS[rooms[i]].has("wake"):
 			return floor_id(base, i + 1)
@@ -235,7 +247,8 @@ static func _parse(id: String, src: Dictionary, flags: Dictionary) -> Dictionary
 	m["fence_styles"] = {}
 	m["haze"] = bool(src.get("haze", false))
 	_keep_floods(m, src, flood)
-	for key in ["ornate_bridges", "bridge_rails", "tall_trees", "low_trees"]:
+	for key in ["ornate_bridges", "bridge_rise", "bridge_camber", "bridge_rails", "tall_trees", "low_trees", "rock_scatter",
+			"natural_edges"]:
 		if src.has(key):
 			m[key] = src[key]
 	var rng := RandomNumberGenerator.new()
@@ -243,10 +256,20 @@ static func _parse(id: String, src: Dictionary, flags: Dictionary) -> Dictionary
 	var letters := {}
 	var ents := []
 	var obst_chars := {}
+	# The map's commonest ground is laid first and its tiles skipped: grass, or sand on a map made of it (the Scaraba
+	# Desert, "sand_fill").
+	var fill := 95 if src.get("sand_fill", false) else 46
+	if fill == 95:
+		var sand: PackedByteArray = m["grid"]
+		sand.fill(MapGen.SAND)
+		m["grid"] = sand
 	for y in h:
 		var row: String = rows[y]
+		var n := row.length()
 		for x in w:
-			var ch := row[x] if x < row.length() else "T"
+			if x < n and row.unicode_at(x) == fill:
+				continue
+			var ch := row[x] if x < n else "T"
 			var p := Vector2i(x, y)
 			if TILE_CHARS.has(ch):
 				MapGen.set_t(m, x, y, TILE_CHARS[ch])
@@ -283,20 +306,19 @@ static func _parse(id: String, src: Dictionary, flags: Dictionary) -> Dictionary
 					heights[y] = String(heights[y]).replace(symbol, symbols[symbol])
 		Elev.parse(m, heights)
 		_cut_ledges(m)
+		if src.has("rope_bridge"):
+			_rope_bridge(m, src["rope_bridge"], heights, flags)
 	# "walls": the cliffs are drawn as dressed-stone retaining walls (a city's), not rock
 	if src.has("cliffs"):
 		m["cliffs"] = src["cliffs"]
-	for setting in ["outskirt_houses", "outskirt_scale", "scenery_houses", "street_props", "prop_clearance", "shoreline", "rocky_beach", "style", "town_wall", "palm_groves"]:
+	for setting in ["outskirt_houses", "outskirt_scale", "scenery_houses", "street_props", "prop_clearance", "shoreline", "rocky_beach", "style", "town_wall", "palm_groves", "backdrop_boulders"]:
 		if src.has(setting):
 			m[setting] = src[setting]
 	for p in m["pushables"]:
 		if MapGen.get_t(m, p.x, p.y) != MapGen.ICE:
 			MapGen.set_t(m, p.x, p.y, _infer_floor(m, p))
 	# a solved push puzzle keeps its blocks where you left them
-	if flags.get("puzzle_" + fid, false) and typeof(flags.get("pushed_" + fid, null)) == TYPE_ARRAY:
-		var kinds := {}
-		for p in m["pushables"]:
-			kinds[m["pushables"][p]["kind"]] = true
+	if not m["pushables"].is_empty() and flags.get("puzzle_" + fid, false) and typeof(flags.get("pushed_" + fid, null)) == TYPE_ARRAY:
 		m["pushables"] = {}
 		for e2 in flags["pushed_" + fid]:
 			m["pushables"][Vector2i(int(e2[0]), int(e2[1]))] = {"kind": String(e2[2])}
@@ -365,12 +387,17 @@ static func _parse(id: String, src: Dictionary, flags: Dictionary) -> Dictionary
 				continue
 			plots.append({"shop": BUILDING_LETTERS[letter], "pos": minp, "size": sz})
 	# Authored ordering keeps saved interior ids and seeded room layouts stable when a town is rearranged.
+	var order := {}
 	if src.has("building_order"):
-		var order := {}
 		for entry in src["building_order"]:
 			order[Vector2i(int(entry[0]), int(entry[1]))] = order.size()
 		plots.sort_custom(func(a, b): return int(order.get(a["pos"], 999)) < int(order.get(b["pos"], 999)))
 	for plot in plots:
+		# "keep_order_ids": an ordered building left out for now (the Scaraba Desert's Valkoog, until its five plates
+		# are pressed) keeps its id and seed, so the others keep theirs
+		while src.get("keep_order_ids", false) and idx < int(order.get(plot["pos"], idx)):
+			rng.randi()
+			idx += 1
 		_add_building(m, plot["shop"], plot["pos"], plot["size"], rng, id, idx)
 		var appearance: Dictionary = src.get("building_looks", {}).get(str(idx), {})
 		for key in appearance:
@@ -385,35 +412,43 @@ static func _parse(id: String, src: Dictionary, flags: Dictionary) -> Dictionary
 		var nb: Dictionary = m["buildings"].back()
 		if nb.get("well", false):
 			nb["well_full"] = bool(flags.get("well_restored", false))
+		if nb.get("cliff_cave", false):
+			var cliff: Vector2i = nb["door"] + Vector2i.UP
+			if not m.has("cliff_openings"):
+				m["cliff_openings"] = {}
+			for dx in range(-1, 2):
+				m["cliff_openings"][cliff + Vector2i(dx, 0)] = cliff.x + 0.5
 		if nb.get("hotel", false) or appearance.has("rooms"):
 			nb.erase("owner")
 		elif appearance.has("name") and nb.has("owner") and not "'s " in String(nb["name"]):
 			nb["name"] = "%s's %s" % [nb["owner"], nb["name"]]
 		idx += 1
-	# a town without a Beast Center (Kelpwick) heals in its arena: you arrive, fly in and come round in front of it
+	# a town without a Beast Center (Kelpwick) uses its arena for healing and the default arrival
 	if not m.has("center_front"):
 		for b in m["buildings"]:
 			if b["shop"] == "arena":
 				m["center_front"] = b["door"] + Vector2i(0, 1)
 
 	# statue (top-left of the 2x2 block)
-	for y in h:
-		for x in w:
-			if MapGen.get_t(m, x, y) == MapGen.STATUE and m["statue"].is_empty() and WorldDB.TOWNS.has(id):
-				m["statue"] = {"pos": Vector2i(x, y), "race": WorldDB.TOWNS[id]["mascot"]}
-				m["plaza"] = Vector2i(x + 1, y)
+	var laid: PackedByteArray = m["grid"]
+	var first_statue := laid.find(MapGen.STATUE)
+	if first_statue >= 0 and WorldDB.TOWNS.has(id):
+		m["statue"] = {"pos": Vector2i(first_statue % w, first_statue / w), "race": WorldDB.TOWNS[id]["mascot"]}
+		m["plaza"] = Vector2i(first_statue % w + 1, first_statue / w)
 
 	# signs and lamps (reading order)
 	var sign_texts: Array = src.get("signs", [])
 	var si := 0
-	for y in h:
-		for x in w:
-			var c := MapGen.get_t(m, x, y)
-			if c == MapGen.SIGN:
-				m["signs"][Vector2i(x, y)] = sign_texts[si] if si < sign_texts.size() else "A weathered sign."
-				si += 1
-			elif c == MapGen.LAMP:
-				m["lamps"].append(Vector2i(x, y))
+	for i in laid.size():
+		var c := laid[i]
+		if c != MapGen.SIGN and c != MapGen.LAMP:
+			continue
+		var at := Vector2i(i % w, i / w)
+		if c == MapGen.SIGN:
+			m["signs"][at] = sign_texts[si] if si < sign_texts.size() else "A weathered sign."
+			si += 1
+		else:
+			m["lamps"].append(at)
 
 	# entities (reading order)
 	var anchor_names: Dictionary = src.get("anchors", {})
@@ -552,17 +587,40 @@ static func _parse(id: String, src: Dictionary, flags: Dictionary) -> Dictionary
 	return m
 
 
+## An east-west rope bridge uses the bank elevation for movement and the original canyon floor for terrain.
+static func _rope_bridge(m: Dictionary, bridge: Dictionary, heights: Array, flags: Dictionary) -> void:
+	var start: Vector2i = bridge["start"]
+	var span: int = bridge["span"]
+	var mended := bool(flags.get(bridge["flag"], false))
+	m["rope_bridge"] = bridge.merged({"mended": mended, "level": Elev.surface(m, start + Vector2i.LEFT)})
+	m["rope_bridge_tiles"] = {}
+	for x in range(start.x, start.x + span):
+		m["rope_bridge_tiles"][Vector2i(x, start.y)] = true
+		MapGen.set_t(m, x, start.y, MapGen.BRIDGE if mended else MapGen.OBSTACLE)
+	if mended:
+		m["terrain_elevation"] = m["elev"]
+		var deck_heights := heights.duplicate()
+		var row: String = deck_heights[start.y]
+		deck_heights[start.y] = row.substr(0, start.x) + row[start.x - 1].repeat(span) + row.substr(start.x + span)
+		Elev.parse(m, deck_heights)
+
+
 ## Nobody stands on a diagonal cliff's tile (elevation.gd): open ground there becomes a LEDGE, its own ground kept in
 ## m["ledges"] for drawing. (Trees, hedges and rocks keep their kind and stand on the high half.)
 static func _cut_ledges(m: Dictionary) -> void:
 	var ledges := {}
-	for y in int(m["h"]):
-		for x in int(m["w"]):
-			var p := Vector2i(x, y)
-			var t := MapGen.get_t(m, x, y)
-			if Elev.diagonal(m, p) != 0 and MapGen.walkable(t):
-				ledges[p] = t
-				MapGen.set_t(m, x, y, MapGen.LEDGE)
+	var w := int(m["w"])
+	var dir: PackedByteArray = m["elev"]["dir"]
+	# (diagonal tiles only: a quick pass over the elevation's directions finds them)
+	for i in dir.size():
+		if dir[i] < Elev.DIAG_NW:
+			continue
+		var x := i % w
+		var y := i / w
+		var t := MapGen.get_t(m, x, y)
+		if MapGen.walkable(t):
+			ledges[Vector2i(x, y)] = t
+			MapGen.set_t(m, x, y, MapGen.LEDGE)
 	m["ledges"] = ledges
 
 
@@ -796,7 +854,15 @@ static func _add_building(m: Dictionary, shop: String, pos: Vector2i, sz: Vector
 	if shop == "center" and not m.has("center_front"):
 		m["center_front"] = door + Vector2i(0, 1)
 	if shop == "skytower":
-		m["skytower_front"] = door + Vector2i(0, 1)
+		m["skytower_front"] = door + Vector2i.DOWN
+		if map_id == "kelpwick":
+			var stairs := door + Vector2i(2, 0)
+			b["exterior_spiral"] = true
+			MapGen.set_t(m, stairs.x, stairs.y, MapGen.PATH)
+			m["exits"][stairs] = {"to": floor_id(b["interior"], 2), "spawn": "from_spiral",
+				"spiral": true, "approach": stairs + Vector2i.DOWN}
+			m["spawns"]["from_spiral"] = stairs + Vector2i.DOWN
+			m["spiral_building"] = b
 
 
 static func _infer_floor(m: Dictionary, p: Vector2i) -> int:
@@ -864,6 +930,8 @@ static func _spawn_inside(m: Dictionary, tiles: Array, dir: String) -> Vector2i:
 ## The room template names a building uses, one per floor.
 static func room_set(b: Dictionary) -> Array:
 	var shop: String = b["shop"]
+	if shop == "decor":
+		return []
 	if b.get("town", "") == "kelpwick" and shop == "house":
 		return ["studio_a"]
 	if b.get("hotel", false):
@@ -914,12 +982,13 @@ static func _interior(id: String, flags: Dictionary) -> Dictionary:
 	var base := id.get_slice("@", 0)
 	var fl := floor_of(id)
 	var parent := parent_of(base)
-	var idx := int(base.get_slice("#", 1))
 	var pm := load_map(parent, flags)
-	if idx < 0 or idx >= pm["buildings"].size():
+	var b := building_of(pm, int(base.get_slice("#", 1)))
+	if b.is_empty():
 		return pm
-	var b: Dictionary = pm["buildings"][idx]
 	var rooms := room_set(b)
+	if rooms.is_empty():
+		return pm
 	var key: String = rooms[clampi(fl - 1, 0, rooms.size() - 1)]
 	var room: Dictionary
 	if preview_rooms.has(key):
@@ -1252,6 +1321,12 @@ static func _interior(id: String, flags: Dictionary) -> Dictionary:
 		front_spot = m["spawns"].get("from_" + String(links.values()[0]), front_spot)
 	m["spawns"]["start"] = m["spawns"].get("entry", front_spot)
 	# where you wake up on the first morning (your home)
+	if b.get("exterior_spiral", false) and key == "skytower_top":
+		var landing: Vector2i = m["spawns"]["entry"]
+		m["exits"][landing + Vector2i.DOWN] = {"to": parent, "spawn": "from_spiral",
+			"spiral": true, "approach": landing}
+		m["spawns"]["from_spiral"] = landing
+		m["spiral_building"] = b
 	if room.has("wake"):
 		m["spawns"]["wake"] = Vector2i(room["wake"][0], room["wake"][1])
 	m["spawns"]["center"] = m["spawns"]["start"]
@@ -1392,7 +1467,7 @@ static func _room_npc(role: String, b: Dictionary, p: Vector2i, rng: RandomNumbe
 		"thunderhawk":
 			# the Sky Tower's giant bird, a Hoobertus, waiting on the roof (its id is from when it was a Thunderhawk)
 			return {"kind": "story", "id": "thunderhawk", "name": "Hoobertus", "pos": p, "beast_genes": RaceDB.genes(32), "big": true,
-				"facing": Vector2i(0, 1), "building": b}
+				"facing": Vector2i.LEFT if b.get("exterior_spiral", false) else Vector2i.DOWN, "building": b}
 		"kennel":
 			# the Beast Center robe
 			return {"kind": "story", "id": "kennel_keeper", "name": "Kennel Keeper Pip", "pos": p, "facing": Vector2i(0, 1),

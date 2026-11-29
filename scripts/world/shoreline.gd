@@ -18,6 +18,24 @@ const LILY_BANK := 0.32
 ## channel or made a little smaller when it would touch, and left out when even that won't fit. `ground` is the built
 ## terrain's height at (x, z) (terrain_mesh.gd ground_y); without it a fixed bank width stands in for the slope.
 ## Returns visual transforms; neither the map nor walking/collision data is changed.
+## Map m's tiles at least `margin` in from its edges, row by row: all of them, or on a map with "detail_rects" (the
+## Scaraba Desert, plain sand between its set pieces) only those inside them.
+static func _tiles(m: Dictionary, margin: int) -> Array[Vector2i]:
+	var out: Array[Vector2i] = []
+	var w := int(m["w"])
+	var h := int(m["h"])
+	for z in range(margin, h - margin):
+		if not m.has("detail_rects"):
+			for x in range(margin, w - margin):
+				out.append(Vector2i(x, z))
+			continue
+		for r: Rect2i in m["detail_rects"]:
+			if z >= r.position.y and z < r.end.y:
+				for x in range(maxi(margin, r.position.x), mini(w - margin, r.end.x)):
+					out.append(Vector2i(x, z))
+	return out
+
+
 static func lily_pads(m: Dictionary, ground := Callable()) -> Array:
 	var out := []
 	if not m.get("biome", {}).get("lily_pads", false) or m.get("kind", "") == "interior":
@@ -25,25 +43,25 @@ static func lily_pads(m: Dictionary, ground := Callable()) -> Array:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = String(m.get("id", "")).hash() + 4721
 	var planted: Array[Vector2i] = []
-	for z in range(2, int(m["h"]) - 2):
-		for x in range(2, int(m["w"]) - 2):
-			var p := Vector2i(x, z)
-			if not _lily_bank(m, p) or rng.randf() > 0.38:
+	for p: Vector2i in _tiles(m, 2):
+		var x := p.x
+		var z := p.y
+		if not _lily_bank(m, p) or rng.randf() > 0.38:
+			continue
+		if planted.any(func(q: Vector2i) -> bool: return p.distance_squared_to(q) < 9):
+			continue
+		var cluster: Array[Vector3] = []
+		for offset in [Vector2(-0.25, -0.23), Vector2(0.24, -0.17), Vector2(-0.02, 0.25)]:
+			var size := rng.randf_range(0.43, 0.5)
+			var spin := rng.randf() * TAU
+			var spot := _lily_spot(m, p, Vector2(x + 0.5 + offset.x, z + 0.5 + offset.y), size, cluster, ground)
+			if spot.z <= 0.0:
 				continue
-			if planted.any(func(q: Vector2i) -> bool: return p.distance_squared_to(q) < 9):
-				continue
-			var cluster: Array[Vector3] = []
-			for offset in [Vector2(-0.25, -0.23), Vector2(0.24, -0.17), Vector2(-0.02, 0.25)]:
-				var size := rng.randf_range(0.43, 0.5)
-				var spin := rng.randf() * TAU
-				var spot := _lily_spot(m, p, Vector2(x + 0.5 + offset.x, z + 0.5 + offset.y), size, cluster, ground)
-				if spot.z <= 0.0:
-					continue
-				cluster.append(spot)
-				var at := Vector3(spot.x, Elev.surface(m, p) + WATER_Y + 0.026, spot.y)
-				out.append(Transform3D(Basis(Vector3.UP, spin).scaled(Vector3.ONE * spot.z), at))
-			if not cluster.is_empty():
-				planted.append(p)
+			cluster.append(spot)
+			var at := Vector3(spot.x, Elev.surface(m, p) + WATER_Y + 0.026, spot.y)
+			out.append(Transform3D(Basis(Vector3.UP, spin).scaled(Vector3.ONE * spot.z), at))
+		if not cluster.is_empty():
+			planted.append(p)
 	return out
 
 
@@ -58,22 +76,20 @@ static func duck_spots(m: Dictionary, pads: Array = []) -> Array[Vector2i]:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = String(m.get("id", "")).hash() + 991
 	var flocks: Array[Vector2i] = []
-	for z in range(3, int(m["h"]) - 3):
-		for x in range(3, int(m["w"]) - 3):
-			var p := Vector2i(x, z)
-			if flocks.size() >= 2 or not _duck_tile(m, p, pads, out) or rng.randf() > 0.3:
-				continue
-			if flocks.any(func(q: Vector2i) -> bool: return p.distance_squared_to(q) < 144):
-				continue
-			flocks.append(p)
-			out.append(p)
-			# its flockmates, on open water beside it (by the bank too, where they can be, else a little way out)
-			for q in [p + Vector2i(1, 0), p + Vector2i(-1, 0), p + Vector2i(0, 1), p + Vector2i(0, -1), p + Vector2i(1, -1),
-					p + Vector2i(-1, -1), p + Vector2i(2, 0), p + Vector2i(-2, 0)]:
-				if out.size() - out.find(p) >= 3:
-					break
-				if _duck_tile(m, q, pads, out) or _mate_tile(m, q, p, pads, out):
-					out.append(q)
+	for p: Vector2i in _tiles(m, 3):
+		if flocks.size() >= 2 or not _duck_tile(m, p, pads, out) or rng.randf() > 0.3:
+			continue
+		if flocks.any(func(q: Vector2i) -> bool: return p.distance_squared_to(q) < 144):
+			continue
+		flocks.append(p)
+		out.append(p)
+		# its flockmates, on open water beside it (by the bank too, where they can be, else a little way out)
+		for q in [p + Vector2i(1, 0), p + Vector2i(-1, 0), p + Vector2i(0, 1), p + Vector2i(0, -1), p + Vector2i(1, -1),
+				p + Vector2i(-1, -1), p + Vector2i(2, 0), p + Vector2i(-2, 0)]:
+			if out.size() - out.find(p) >= 3:
+				break
+			if _duck_tile(m, q, pads, out) or _mate_tile(m, q, p, pads, out):
+				out.append(q)
 	return out
 
 

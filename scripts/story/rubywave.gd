@@ -1,7 +1,10 @@
 extends RefCounted
-## Rubywave Five debt scene and the five-person crossing puzzle.
+## Rubywave Five debt scene and the five-person crossing puzzle: a stone pentagon in the Scaraba Desert with a pressure
+## plate at each corner, which only sinks with someone on every plate at once. Stone-Sitter Ida sits beside it and
+## explains it. Pressing all five opens the trail on to Scaraba (and the fork to Valkoog), so the desert is reloaded.
 const Desert = preload("res://scripts/world/scaraba_desert.gd")
 const Person = preload("res://scripts/gfx/voxel_person.gd")
+const VBld = preload("res://scripts/gfx/voxel_buildings.gd")
 const NAMES := ["Riff", "Tempo", "Cadence", "Encore"]
 const MODELS := [13, 29, 62, 74]
 const SHIRTS := ["#b93646", "#3a6ab8", "#3a8a4a", "#7a4aa8"]
@@ -9,6 +12,12 @@ const POINT_NAMES := ["North", "Northeast", "Southeast", "Southwest", "Northwest
 const WAIT_AT := [Vector2i(-5, 4), Vector2i(-2, 5), Vector2i(2, 5), Vector2i(5, 4)]
 const ASSIGNMENTS := "desert_band_platforms"
 const DIAMOND := "desert_diamond"
+const HINT_NAME := "Stone-Sitter Ida"
+const HINT_LOOK := {"model": "tf2", "shirt": "#c98a3c", "pants": "#4a3f52", "hair": "#d9d2c4", "skin": "#c08a62",
+	"shoes": "#5a4030"}
+## The pentagon's top above the sand, and how far it reaches past its plates (from its middle, as a fraction).
+const SLAB_TOP := 0.12
+const SLAB_REACH := 1.24
 
 
 static func look(i: int) -> Dictionary:
@@ -22,8 +31,8 @@ static func assignments() -> Dictionary:
 static func people(map: Dictionary) -> Array:
 	if not map.get("streamed_desert", false):
 		return []
-	var out := [{"kind": "story", "id": "desert_star", "name": "", "still": true,
-		"pos": Desert.STAR + Vector2i(2, 7), "scene": _tablet()}]
+	var out := [{"kind": "story", "id": "desert_star", "name": HINT_NAME, "look": HINT_LOOK, "still": true,
+		"pos": Desert.HINT, "facing": Vector2i.DOWN}]
 	if GameState.flag("band_freed") and not Desert.open(GameState.flags):
 		var placed := assignments()
 		for i in NAMES.size():
@@ -34,15 +43,21 @@ static func people(map: Dictionary) -> Array:
 	return out
 
 
-static func tablet() -> void:
+## Stone-Sitter Ida, beside the pentagon: how the plates work, and what to do next.
+static func hint() -> void:
 	GameState.set_flag("desert_star_seen")
-	if Desert.open(GameState.flags):
-		await Story.say(["The five stones light the road. Follow it around each bend to reach Scaraba."])
+	if GameState.flag("desert_crossed"):
+		await Story.say(["Scaraba's gate is up the track, past the fork. I'm staying put. These plates and I have an understanding."], HINT_NAME)
+	elif Desert.open(GameState.flags):
+		await Story.say(["Look at that track! The plates woke it right up. Follow it north to Scaraba.",
+			"There's a fork just before the gate. The wind howls down the west branch. I'd stick to the main track, myself."], HINT_NAME)
 	elif GameState.flag("band_freed"):
-		await Story.say(["Five people, five points. Ask each musician to take a different platform, then stand on the last one."])
+		await Story.say(["Ask each of your musicians to stand on a different plate. Then step on the last one yourself.",
+			"All five pressed at once. That's the whole trick."], HINT_NAME)
 	else:
-		await Story.say(["Five people must stand on the five points at once. Four musicians would be just enough company.",
-			"Someone scratched a note below. “A caravan buried a chest beside the lone palm west of here.”"])
+		await Story.say(["Five plates, one at each corner. They only sink when all five are pressed at the same time.",
+			"I've been hopping between them all week. Five people would do it. You'd need four friends.",
+			"Oh, and folks say a caravan buried a chest beside the lone palm, a long walk west of here."], HINT_NAME)
 
 
 static func direct(world, n: Dictionary) -> void:
@@ -128,20 +143,23 @@ static func solve_on_step(world) -> bool:
 			GameState.set_flag(Desert.SOLVED)
 			GameState.set_flag(Desert.PROGRESS, 2)
 			_refresh_platforms(world)
-			world._ground_mesh.reveal_trail()
 			Sfx.secret_chime()
-			UI.toast("A trail to Scaraba appears in the sand.")
-			await Story.say(["There it is! Keep to the pale sand around the bends. We'll see you at the show."], "Riff")
+			await Story.say(["Feel that? All five plates went down at once!",
+				"The track runs on north to Scaraba now. We'll see you at the show."], "Riff")
 			for n in world.npcs.values():
 				if n.get("id", "") == "desert_musician":
 					world.remove_npc(n)
 			world.busy = false
+			UI.toast("A trail to Scaraba appears in the sand.")
+			# (the way on and the fork to Valkoog are part of the desert now: build it again with them)
+			if GameState.main != null:
+				GameState.main.reload_map()
 			return true
 	return false
 
 
 static func pay_debt(world) -> void:
-	if not await Story.ask("Give Rosa the diamond to pay the band's debt?", "Rosa", "Give diamond", "Keep it"):
+	if not await Story.ask("Here to settle the Rubywave Five's account?", "Rosa", "Settle it", "Not yet"):
 		return
 	if not GameState.remove_item(DIAMOND):
 		return
@@ -207,50 +225,75 @@ static func pay_debt(world) -> void:
 	world.refresh_npc_marks()
 
 
+## The pentagon: one low slab of sandstone, its corners just past the five plates, which stand a little proud of it.
+## Everyone on it stands on its top (world.ground_h).
 static func build(world) -> void:
+	var middle := Vector2(Desert.STAR) + Vector2(0.5, 0.5)
+	var corners := PackedVector2Array()
+	for i in POINT_NAMES.size():
+		corners.append(middle + (Vector2(Desert.platform(i)) + Vector2(0.5, 0.5) - middle) * SLAB_REACH)
+	var slab := MeshInstance3D.new()
+	slab.name = "ScarabaPentagon"
+	slab.mesh = _prism(corners, SLAB_TOP, -0.25)
+	slab.material_override = VBld.ruin_stone("stone", Color("#e1c79a"), 0.0, 0.0, -10.0)
+	world.add_child(slab)
+	for y in range(Desert.PUZZLE_AREA.position.y, Desert.PUZZLE_AREA.end.y):
+		for x in range(Desert.PUZZLE_AREA.position.x, Desert.PUZZLE_AREA.end.x):
+			if Geometry2D.is_point_in_polygon(Vector2(x + 0.5, y + 0.5), corners):
+				world.ground_h[Vector2i(x, y)] = SLAB_TOP
 	var points := Node3D.new()
 	points.name = "ScarabaPlatforms"
 	world.add_child(points)
-	var stone := CylinderMesh.new()
-	stone.top_radius = 0.63
-	stone.bottom_radius = 0.68
-	stone.height = 0.14
-	stone.radial_segments = 8
+	# (each plate a squat pentagon of its own, turned the same way as the slab)
+	var plate := PackedVector2Array()
+	for k in 5:
+		var a := -PI / 2.0 + k * TAU / 5.0
+		plate.append(Vector2(cos(a), sin(a)) * 0.58)
+	var plate_mesh := _prism(plate, 0.07, -0.02)
 	for i in POINT_NAMES.size():
-		var at: Vector3 = world.tile_pos(Desert.platform(i))
 		var pad := MeshInstance3D.new()
-		pad.mesh = stone
-		pad.position = at + Vector3(0, 0.027, 0)
+		pad.mesh = plate_mesh
+		var at := Desert.platform(i)
+		pad.position = Vector3(at.x + 0.5, SLAB_TOP, at.y + 0.5)
 		points.add_child(pad)
-		var line := BoxMesh.new()
-		var other: Vector3 = world.tile_pos(Desert.platform((i + 2) % POINT_NAMES.size()))
-		line.size = Vector3(0.15, 0.021, at.distance_to(other))
-		var trace := MeshInstance3D.new()
-		trace.mesh = line
-		trace.material_override = _material(Color("#aa7448"))
-		world.add_child(trace)
-		trace.position = (at + other) * 0.5 + Vector3(0, 0.019, 0)
-		trace.look_at(other + Vector3(0, 0.019, 0), Vector3.UP)
 	_refresh_platforms(world)
+
+
+## A flat-topped prism over a convex polygon (x, z on the ground) from `bottom` up to `top`, with its sides.
+static func _prism(outline: PackedVector2Array, top: float, bottom: float) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var middle := Vector2.ZERO
+	for q in outline:
+		middle += q / outline.size()
+	var n := outline.size()
+	for k in n:
+		var a := outline[k]
+		var b := outline[(k + 1) % n]
+		_face(st, [Vector3(middle.x, top, middle.y), Vector3(a.x, top, a.y), Vector3(b.x, top, b.y)], Vector3.UP)
+		var out := Vector3(a.x + b.x - 2.0 * middle.x, 0, a.y + b.y - 2.0 * middle.y).normalized()
+		_face(st, [Vector3(a.x, top, a.y), Vector3(b.x, top, b.y), Vector3(b.x, bottom, b.y)], out)
+		_face(st, [Vector3(a.x, top, a.y), Vector3(b.x, bottom, b.y), Vector3(a.x, bottom, a.y)], out)
+	return st.commit()
+
+
+## One triangle facing `normal` (Godot's front faces wind clockwise as seen from in front).
+static func _face(st: SurfaceTool, v: Array, normal: Vector3) -> void:
+	if ((v[1] as Vector3) - v[0]).cross((v[2] as Vector3) - v[0]).dot(normal) > 0.0:
+		v = [v[0], v[2], v[1]]
+	st.set_normal(normal)
+	for p: Vector3 in v:
+		st.add_vertex(p)
 
 static func _refresh_platforms(world) -> void:
 	var pads: Node3D = world.get_node("ScarabaPlatforms")
 	var occupied := assignments().values()
 	for i in pads.get_child_count():
 		var lit := i in occupied or Desert.open(GameState.flags)
-		pads.get_child(i).material_override = _material(Color("#ebc275") if lit else Color("#9c704f"), lit)
-
-
-static func _tablet() -> Node3D:
-	var root := Node3D.new()
-	var tablet := MeshInstance3D.new()
-	root.add_child(tablet)
-	var stone := BoxMesh.new()
-	stone.size = Vector3(0.76, 0.83, 0.27)
-	tablet.position = Vector3(0, 0.42, 0)
-	tablet.mesh = stone
-	tablet.material_override = _material(Color("#ad7d58"))
-	return root
+		var pad: MeshInstance3D = pads.get_child(i)
+		pad.material_override = _material(Color("#ebc275") if lit else Color("#9c704f"), lit)
+		# (a pressed plate sits down into the slab)
+		pad.position.y = SLAB_TOP - (0.045 if lit else 0.0)
 
 
 static func _material(col: Color, glow := false) -> StandardMaterial3D:

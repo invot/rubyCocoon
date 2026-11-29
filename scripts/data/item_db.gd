@@ -104,6 +104,7 @@ const ITEMS := {
 	## The Dustwell Well's beavers hand these over when beaten (docs/dustwell-water-arc.md).
 	"well_wood": {"name": "Beaver Planks", "kind": "key", "price": 0, "tier": 99, "desc": "Chewed-smooth planks from a beaver's stash. Enough to mend a broken rope bridge in the well."},
 	"freight_tag": {"name": "Freight Tag", "kind": "key", "price": 0, "tier": 99, "desc": "A brass tag from the scree on the Mesa Trail, stamped with a gear in a circle and a freight number. Someone moved caged beasts north through here in a hurry."},
+	"mesa_bridge_tools": {"name": "Bridge Tools", "kind": "key", "price": 0, "tier": 99, "desc": "A canvas roll of tools with the bridgeman's name stitched into the flap. The handle of the hammer has tooth marks."},
 	"jackal_handbill": {"name": "Jackals' Handbill", "kind": "key", "price": 0, "tier": 99, "desc": "WANTED: THE WIND TWINS. Thieves and air wizards, about so high. Bounty paid by the Jackals. Bart's mark is printed at the bottom, very large."},
 	"jackal_handbills": {"name": "Jackals' Handbills", "kind": "key", "price": 0, "tier": 99, "desc": "A bundle of the Jackals' wanted notices, found in the searched cistern. The same print as the one Bart gave you, with a list of houses the twins were \"seen\" near, in his own hand: the lie, written down before the town repeated it."},
 	"coded_ledger": {"name": "Coded Ledger", "kind": "key", "price": 0, "tier": 99, "desc": "Hoss's ledger from the church strongbox, in a freight cipher. Gearheart payments, dates, and a list of names with the prices paid for them."},

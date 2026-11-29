@@ -261,6 +261,7 @@ Kelpwick is a modest reef-diving village of round, timber-framed pastel plaster 
 - Homes have compact, furnished timber rooms. Villagers wear woven wrap skirts and sleeveless tops, without hats or glasses; two matching villagers block the paved reef path until Nerissa is beaten.
 - Its general store sells essentials and basic beast gear at 30% below normal prices.
 - Kelpwick's exteriors use the supplied **Low poly stylized tribal tropical hut** mesh, painted timber, blue windows and straw fringe; only the plaster is recoloured. The source cloth panel is replaced by a solid blue-painted wooden door; the platform and stairs use painted brown wood. Hanging red decorations and attached leaf cards are removed. Small ground bushes flank the huts with the stair approaches clear. The hero walks up the hut stairs before entering; the original street approaches and room identities are retained.
+- Kelpwick's Sky Tower rises from a forest terrace behind the arena. The octagonal tower has banded plaster, turquoise timber trim, an exposed wooden spiral and a wide lookout. Its sky and offshore cays frame the actual village and coastline below.
 - Kelpwick's buildings were renumbered when its Center went (older saves inside them are moved, `game_state.gd` `_kelpwick_hut_rooms`). The interiors retain their shared procedural wood finish.
 
 **Checks:** `bash tools/run_tests.sh island-towns island-towns-touch island-updates island-updates-touch` covers entrances, pricing, hotel room links, lobby stairs, hot-tub healing, the one-time ice-maker item and beach aisles. `bash tools/run_tests.sh kelpwick-huts kelpwick-huts-touch` walks and taps into each raised hut, verifies the arena's phone, healer and Nerissa approaches, and returns to each stair foot.
@@ -376,17 +377,23 @@ A ring of scenery nobody can reach keeps every edge and corner hidden: a deep wo
 
 - Nothing tall stands across a road leading out, or just south of one down the sides, so every way out stays in plain sight.
 - Low hedge borders continue as low planting beyond the map edge; Bellerive's Dune Road approach has low hedges on both sides to keep its narrow exit visible.
-- The desert lands (biomes with `"boulders"` in `world_db.gd`: Dune Road, Mesa Trail, Scaraba Desert, Riposo Valley, Dustwell and Scaraba) are walled by rock instead of plants (Scaraba's own wall and gardens inside it aside), with boulders in the ring and broken lines of low rocks on hedge tiles, in the last three rows and to the south. Most of those maps use boulders on tree tiles with an occasional cactus. Inside the Scaraba Desert, sandstone mesas rise in broad terraces, cacti and ochre tufts grow in sand, and the unlocked trail is a shallow dip of pale sand. Desert map edges step up as terrain cliffs (Dustwell's, Dune Road's and the Scaraba Desert's outer edges two levels).
+- The desert lands (biomes with `"boulders"` in `world_db.gd`) generally have boulders in the ring and broken lines of low rocks on hedge tiles, in the last three rows and to the south. Most use boulders on tree tiles with an occasional cactus. Inside the Scaraba Desert, sandstone mesas rise in broad terraces, cacti and ochre tufts grow in sand, and the unlocked trail is a shallow dip of pale sand. Dune Road and the Scaraba Desert have two-level cliffs at their outer edges. Dustwell has taller sandstone shelves around Main Street and its outer sides.
 - Backdrop scenery checks its full transformed mesh bounds against the continuing exit roads, so wide canopies cannot overhang them.
 
 ## Dustwell Oasis
 
 Dustwell Oasis is an old western main street (map `"style": "frontier"`, `frontier_builder.gd`), after the western packs in CREDITS.md.
 
-- Plank-sided buildings painted red, orange, yellow and pink with cream trim, each set back behind a plank boardwalk under a porch roof on posts, all inside its plot (no porch over a path; the roof rests on the posts' tops).
+- Main Street's plank-sided buildings use the Old Church's weathered boards, with crisp vertical seams under their red, orange, yellow and pink paint. The posts, rails, cornices and frames use the church's dark timber finish at the street's existing trim sizes. Each building sits behind a plank boardwalk under its own porch roof.
 - Stores wear tall false fronts (stepped, arched or flat) with their icon on a sign board and porch roofs striped in their colour; houses have tin gable roofs.
-- The **Oasis Saloon** (a cafe inside: room `saloon`) has two storeys, a balcony across its front, batwing doors and SALOON on its false front. **Dustwell Jail** (room `jail`) has barred windows, a sheriff's star and JAIL.
+- The **Oasis Saloon** (room `saloon`) has batwing doors and a two-storey front. A wide burgundy and brass marquee across the balcony's front spells OASIS SALOON, with two alternating banks of warm bulbs.
+- A lane bends past the baby-blue **Old Church** and widens into a paved pocket square with a bench and lamps. Three cottages in mint, lavender, and coral have staggered porches, tin gables in different colors, window boxes, and compact fenced yards with agave beds. Behind the cottages, a three-unit sandstone cliff lifts the backstreet above the lane. The upper houses and sheds stand well back from the rim, with a paved loading court and palms around the freight depot.
+- Sandstone cliffs rise to eight units behind Main Street and step down along the town's outer sides.
+- **Dustwell Jail** (room `jail`) has barred windows, a sheriff's star and JAIL.
 - The Beast Center is the small stone temple every town has. Missing posters hang on the porch posts; the readable ones are notice boards about town. Water troughs, a wagon, barrels and crates line the street.
+
+Rebuild the siding and trim textures from the source church atlas with `godot --headless --path . --script res://tools/import_dustwell_church.gd -- --facade-textures`, then run the asset import.
+Use `--church-paint` in place of `--facade-textures` to rebuild the church's baby-blue plank atlas.
 
 **Dustwell's wagon and water troughs** come from the Low Poly Western pack, painted by part. To rebuild them from the download, unzip it into a folder `lpwestern/` and run:
 

@@ -25,7 +25,7 @@ const ROADS := [MapGen.PATH, MapGen.PLAZA, MapGen.BRIDGE]
 const CLEARED := {"has_starter": true, "island_peace": true, "bandits_cleared": true, "ceo_defeated": true, "ritual_done": true,
 	"sluice_reef": true, "tides_falls_solved": true, "tides_maze_solved": true, "tides_song_door": true,
 	"winds_song_door": true, "valkoog_summit_reached": true,
-	"well_restored": true, "river_restored": true, "water_mages_found": true, "desert_star_open": true}
+	"well_restored": true, "river_restored": true, "water_mages_found": true, "desert_star_open": true, "mesa_bridge_repaired": true}
 
 
 func _init() -> void:
@@ -90,7 +90,7 @@ func _check(m: Dictionary) -> Array:
 			for x in range(hull.position.x, hull.end.x):
 				blocked[Vector2i(x, y)] = true
 		var shore := _flood(m, m["spawns"]["south"], blocked)
-		# (the dry spring in the lakebed is gone once Torrent fills the lake)
+		# (the rock shelf's target is gone once Torrent fills the lake)
 		for anchor in ["riverboat_captain", "river_lip"] if m.has("beached_hull") else ["riverboat_captain"]:
 			if not _beside(m, shore, m["anchors"][anchor]):
 				problems.append("no approach to " + anchor)
@@ -165,7 +165,7 @@ func _check(m: Dictionary) -> Array:
 				problems.append("counter phone at %s stands in front of %s" % [m["counter_phone"], n.get("name", n.get("kind", "npc"))])
 	for b in m["buildings"]:
 		var front: Vector2i = b["door"] + Vector2i(0, 1)
-		if not seen.has(front):
+		if b["shop"] != "decor" and not seen.has(front):
 			problems.append("door of %s unreachable" % b["name"])
 	for n in m["npcs"]:
 		if m["kind"] == "interior" and MapLoader.faces_wall(m, n["pos"], n.get("facing", Vector2i(0, 1))):

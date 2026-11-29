@@ -27,7 +27,10 @@ const SongDB = preload("res://scripts/data/song_db.gd")
 const MoveDB = preload("res://scripts/data/move_db.gd")
 const MapGen = preload("res://scripts/world/map_gen.gd")
 const MapLoader = preload("res://scripts/world/map_loader.gd")
+const Elev = preload("res://scripts/world/elevation.gd")
+const Shoreline = preload("res://scripts/world/shoreline.gd")
 const TidePuzzles = preload("res://scripts/data/tide_puzzles.gd")
+const VA = preload("res://scripts/gfx/voxel_assets.gd")
 const VP = preload("res://scripts/gfx/voxel_props.gd")
 const UIKit = preload("res://scripts/ui/ui_kit.gd")
 const Codex = preload("res://scripts/ui/codex.gd")
@@ -38,6 +41,7 @@ const Ring = preload("res://scripts/core/ring.gd")
 const Phone = preload("res://scripts/world/phone.gd")
 const DesertCrossing = preload("res://scripts/world/desert_crossing.gd")
 const DesertSights = preload("res://scripts/world/desert_sights.gd")
+const Sanctuary = preload("res://scripts/gfx/sanctuary.gd")
 const DesertCoinDraw = preload("res://scripts/world/desert_coin_draw.gd")
 const Rubywave = preload("res://scripts/story/rubywave.gd")
 const ScarabaTown = preload("res://scripts/story/scaraba_town.gd")
@@ -69,6 +73,8 @@ const SHAMAN_LOOK := {"skin": "#a8704a", "hair": "#e8e0d0", "shirt": "#3a8a4a", 
 const DIGGER_LOOK := {"skin": "#c8b8a8", "hair": "#7a7a7a", "shirt": "#4a4048", "pants": "#2a2830", "hat": "#2a2a2a", "outfit": "coat"}
 const GRUNT_LOOK := {"skin": "#d8b8a0", "hair": "#20182a", "shirt": "#2a2038", "pants": "#18121f", "hat": "#4a2a6a", "outfit": "armor"}
 const BUILDER_LOOK := {"skin": "#d8a880", "hair": "#c8c8d0", "shirt": "#c8803a", "pants": "#4a5a7a", "hat": "#e8c040", "outfit": "coat"}
+const MESA_BUILDER_LOOK := {"skin": "#aa7251", "hair": "#502e22", "shirt": "#df7f38", "trim": "#f4db6d",
+	"pants": "#424e5d", "hat": "#e9b538", "hat_style": "visor", "outfit": "uniform"}
 ## The egg Old Hal gives you for mending the footbridge (a Tadlet).
 const BUILDER_EGG := 27
 const VBld = preload("res://scripts/gfx/voxel_buildings.gd")
@@ -196,6 +202,9 @@ func extra_npcs(map: Dictionary) -> Array:
 			inside.append({"kind": "story", "id": "water_teacher", "name": "Keeper Nerine", "pos": map["anchors"]["water_teacher"],
 				"look": DALE_LOOK.merged({"shirt": "#276d76", "hair": "#ded8c6"}, true), "facing": Vector2i.DOWN, "still": true,
 				"story": not GameState.learned_spell("torrent")})
+			# the deep well the lesson pours from: the marker over it is the hero's turn (npc_has_news "torrent_well")
+			inside.append({"kind": "story", "id": "torrent_well", "name": "", "pos": _at(map, "torrent_well", Vector2i(2, 2)),
+				"scene": Node3D.new(), "still": true, "facing": Vector2i.DOWN, "blocking": true, "story": true, "mark_height": 1.3})
 		for d in 2:
 			if _has_anchor(map, "dancer_%d" % d):
 				inside.append({"kind": "story", "id": "cancan_dancer", "dancer": d, "name": ["Dancer Josie", "Dancer Belle"][d],
@@ -238,6 +247,9 @@ func extra_npcs(map: Dictionary) -> Array:
 			inside.append({"kind": "story", "id": "rod", "name": "", "pos": _at(map, "rod", Vector2i.ZERO), "mesh": _pole_mesh(), "still": true, "facing": Vector2i(0, 1)})
 		if _has_anchor(map, "builder"):
 			inside.append({"kind": "story", "id": "builder", "name": "Old Hal", "pos": _at(map, "builder", Vector2i.ZERO), "look": BUILDER_LOOK, "facing": Vector2i(0, 1), "story": true})
+		if _has_anchor(map, "scaraba_bever"):
+			inside.append({"kind": "story", "id": "scaraba_bever", "name": "Bever Tuck", "pos": map["anchors"]["scaraba_bever"],
+				"look": {"critter": "beaver"}, "facing": Vector2i.RIGHT, "still": true, "story": true})
 		if _has_anchor(map, "uncle"):
 			inside.append({"kind": "story", "id": "uncle", "name": "Uncle Rafe", "pos": _at(map, "uncle", Vector2i.ZERO), "look": UNCLE_LOOK, "facing": Vector2i(0, 1), "story": true})
 		inside.append_array(temple_objects(map))
@@ -247,6 +259,9 @@ func extra_npcs(map: Dictionary) -> Array:
 		return inside
 	var plaza: Vector2i = map.get("plaza", Vector2i(map["w"] / 2, map["h"] / 2))
 	out.append_array(fixtures(map))
+	if _has_anchor(map, "mesa_builder"):
+		out.append({"kind": "story", "id": "mesa_builder", "name": "Bridgeman Cal", "pos": map["anchors"]["mesa_builder"],
+			"look": MESA_BUILDER_LOOK, "facing": Vector2i.DOWN, "still": true, "story": true})
 	for obstacle in map.get("weapon_obstacles", []):
 		if not obstacle["solved"] and obstacle.has("coach_pos"):
 			out.append({"kind": "story", "id": "weapon_guide", "name": "Ranger Wren", "pos": obstacle["coach_pos"], "look": RANGER_LOOK,
@@ -424,6 +439,11 @@ func npc_has_news(n: Dictionary) -> bool:
 			return not GameState.flag("has_journal")
 		"weapon_guide":
 			return not GameState.flag(n["weapon_fixture"]["flag"])
+		"mesa_builder":
+			return not GameState.flag("mesa_bridge_repaired") and (not GameState.flag("mesa_builder_asked")
+				or GameState.item_count("mesa_bridge_tools") > 0)
+		"scaraba_bever":
+			return not GameState.flag("mesa_bridge_repaired") and GameState.item_count("mesa_bridge_tools") == 0
 		"elder":
 			return not GameState.flag("got_egg")
 		"inspector", "warden", "sentinel":
@@ -467,8 +487,11 @@ func npc_has_news(n: Dictionary) -> bool:
 		"tide_keeper":
 			return not GameState.flag("met_tide_keeper")
 		"water_target":
-			# (the lake's spring: the yellow marker shows where to cast Torrent once the well runs again)
-			return n.get("target", "") == "river_lip" and GameState.flag("well_restored")
+			# (the lake's rock shelf: a yellow marker shows where to cast Torrent once the hero knows it and the well runs again)
+			return n.get("target", "") == "river_lip" and GameState.learned_spell("torrent") and GameState.flag("well_restored")
+		"torrent_well":
+			# (the sanctuary's well: Nerine's demonstration done, and the water still waiting for the hero's own hand)
+			return GameState.flag("torrent_demoed") and not GameState.learned_spell("torrent")
 		"shaman":
 			return not GameState.flag("relic_quest") or (_relic_count() == 3 and not GameState.flag("ritual_done"))
 		"gravedigger":
@@ -560,11 +583,12 @@ func _rosa(world, n: Dictionary) -> void:
 		await say(["Yes, there's water in the well again. Until the lake fills, the far shore still needs my barrels.",
 			"As for the band, they owe me three summers of rent and water. I have it all down in the ledger."], n["name"])
 	elif GameState.item_count(Rubywave.DIAMOND) > 0:
-		await say(["The lake's full. I couldn't get two copper for a cup of water now.", "Is that a diamond? That would cover the band's whole debt."], n["name"])
+		await say(["The lake's full. I couldn't get two copper for a cup of water now.",
+			"The Rubywave Five still owe me three summers of rent and water. Every coin of it's in my ledger, and I don't forget a coin."], n["name"])
 		await Rubywave.pay_debt(world)
 	else:
 		await say(["Ever since the lake filled, people fetch their own water. My barrels can sit there and rot, I suppose.",
-			"The Rubywave Five still owe me three summers of rent and water. Bring me a diamond and I'll tear up their contract."], n["name"])
+			"The Rubywave Five still owe me three summers of rent and water. Settle that ledger and I'll tear up their contract."], n["name"])
 
 
 func _relic_count() -> int:
@@ -723,7 +747,7 @@ func can_enter(world, b: Dictionary) -> bool:
 				if GameState.flag("well_restored"):
 					return await ask("Cool, clear water is running in the well again. The beavers' rope ladder still hangs down the side. Climb down?")
 				return await ask("The well is bone dry. A rope ladder hangs down into the dark. Climb down?")
-			if not GameState.flag("met_sheriff"):
+			if not b.get("cliff_cave", false) and not GameState.flag("met_sheriff"):
 				await say(["A crude wooden door in the rock. Rough voices and laughter echo from inside...",
 					"Maybe you should talk to someone in Scaraba before barging in."])
 				return false
@@ -874,6 +898,42 @@ func _builder() -> void:
 		"Tell you what: the logs are stacked by my door. Lay them across the old posts in the creek, and I'll give you a beast egg I found."], who)
 
 
+## Cal works from the far bank. His tools open a shortcut after the player has walked around the canyon.
+func _mesa_builder(world, who: String) -> void:
+	var flag: String = world.map["rope_bridge"]["flag"]
+	if GameState.flag(flag):
+		await say(["The bridge is holding up. Saved me a long walk home last night."], who)
+	elif GameState.item_count("mesa_bridge_tools") > 0:
+		await say(["My tools! That's my hammer, all right. It didn't have teeth marks when I lost it.",
+			"Give me a moment to bolt the new anchors in. I've got the planks and rope right here.",
+			"Once I'm done, you'll be able to take the bridge straight across."], who)
+		GameState.remove_item("mesa_bridge_tools")
+		GameState.set_flag(flag)
+		Sfx.play("item")
+		await GameState.main.reload_map()
+	elif GameState.flag("mesa_builder_asked"):
+		await say(["I dropped my tool roll near the first mesa west of the desert entrance.",
+			"There's a cave at the foot of the cliff. Have a look there if you're passing."], who)
+	else:
+		await say(["You came all the way around? I'm Cal. I look after this bridge.",
+			"I've got the rope and planks, but my tool roll fell off the cart in the Scaraba Desert.",
+			"If you're headed that way, check the first mesa west of the entrance. There's a hole in the cliff at ground level."], who)
+		GameState.set_flag("mesa_builder_asked")
+		world.refresh_npc_marks()
+
+
+func _scaraba_bever(who: String) -> void:
+	if GameState.flag("mesa_bridge_repaired"):
+		await say(["Did the bridge man fix it? Good. Tell him to keep the saw sharp."], who)
+	elif GameState.item_count("mesa_bridge_tools") > 0:
+		await say(["I found the tool roll outside the cave. I tried the hammer once. Teeth are quicker."], who)
+	else:
+		await say(["Looking for something? I found this roll of tools outside my cave.",
+			"Go on, take it. I tried the hammer once. Teeth are quicker."], who)
+		_give({"mesa_bridge_tools": 1})
+		GameState.main.world.refresh_npc_marks()
+
+
 ## The stack of logs by the builder's door: his to lend, once he's asked you to mend the footbridge.
 func _logpile(world, n: Dictionary) -> void:
 	if not GameState.flag("builder_asked"):
@@ -1020,10 +1080,22 @@ func talk(world, n: Dictionary) -> void:
 
 
 func _talk_villager(world, n: Dictionary) -> void:
-	if world.map.get("room_key", "") in ["saloon", "saloon_stage"]:
-		await say(["The band packed up and went. Rosa put a record on, but you can still see the marks their fiddling wore into the floor."]
-			if GameState.flag("band_freed") else ["You hear that? That's Rosa's music, and that's the band playing it because she tells them to.",
-				"They've been on that stage since breakfast, and not one song of their own. You can see them watching the door."], n.get("name", "Guest"))
+	var room := String(world.map.get("room_key", ""))
+	if room in ["saloon", "saloon_stage"]:
+		# (the band's instruments are on the stage, but the band isn't: the room is hearing Rosa's record, and every
+		# set they do play is the same few songs over again)
+		var pool: Array = ChatterDB.SALOON_FREE if GameState.flag("band_freed") else ChatterDB.SALOON_CONTRACT
+		# each regular at their own table has their own opinion of it: the concert hall's two come after the bar's two,
+		# so no neighbour in either room repeats the other
+		var seats := []
+		for p in world.npcs:
+			var other: Dictionary = world.npcs[p]
+			if String(other.get("kind", "")) == "villager":
+				seats.append(other.get("pos", p))
+		seats.sort_custom(func(a, b): return a.y < b.y or (a.y == b.y and a.x < b.x))
+		var at: int = seats.find(n.get("pos", Vector2i.ZERO))
+		var first := 0 if room == "saloon" else 2
+		await say(pool[posmod(first + maxi(at, 0), pool.size())], n.get("name", "Guest"))
 		return
 	if n.has("lines"):
 		await say(n["lines"], n.get("name", "Guest"))
@@ -1268,9 +1340,11 @@ func _talk_story(world, n: Dictionary) -> void:
 		"dale":
 			await _dale(world, n)
 		"water_teacher":
-			await _water_teacher(n["name"])
+			await _water_teacher(world, n)
+		"torrent_well":
+			await _torrent_well(world, n)
 		"water_acolyte":
-			await say(["I heard our door move. I came running with a bucket. I thought the pool had sprung a leak!", "You opened it yourself? At your age I could barely make a ripple."], n["name"])
+			await say(["I heard our door move. I came running with a bucket. I thought the well had overflowed!", "You opened it yourself? At your age I could barely make a ripple."], n["name"])
 		"riverboat_captain":
 			await _riverboat(world, n["name"])
 		"sunwall_searcher":
@@ -1352,7 +1426,7 @@ func _talk_story(world, n: Dictionary) -> void:
 		"desert_coin_draw":
 			await DesertCoinDraw.talk(world)
 		"desert_star":
-			await Rubywave.tablet()
+			await Rubywave.hint()
 		"desert_musician":
 			await Rubywave.direct(world, n)
 		"air_point", "air_trap", "twin_guest", "wind_piece", "wind_curtain":
@@ -1371,6 +1445,10 @@ func _talk_story(world, n: Dictionary) -> void:
 			await _elder(world, n)
 		"builder":
 			await _builder()
+		"mesa_builder":
+			await _mesa_builder(world, n["name"])
+		"scaraba_bever":
+			await _scaraba_bever(n["name"])
 		"fisher":
 			await _fisher(world)
 		"park_feeder":
@@ -1560,9 +1638,8 @@ func _ferry(world) -> void:
 
 func _riverboat(world, captain: String) -> void:
 	if not GameState.flag("river_restored"):
-		var hint := "Try Torrent at the dry spring head, there on the shore by the ramp. The stone with the blue waves." if GameState.learned_spell("torrent") \
-			else "The river's been gone since the well went dry. Same water, I'd bet."
-		await say(["She's sitting in mud. I couldn't take you across if I wanted to.", hint], captain)
+		await say(["She's sitting in mud. I couldn't take you across if I wanted to.",
+			"The river's been gone since the well went dry. There'd have to be water in it again before she floats."], captain)
 		return
 	if BuildEdition.is_demo():
 		if await ask("Boarding rolls the demo credits. You can stay here and keep exploring instead. Ready to board?", captain, "Board", "Stay"):
@@ -1587,16 +1664,128 @@ func riverboat_shore(map_id: String, spawn) -> void:
 		GameState.set_flag("riverboat_west", spawn == "west")
 
 
-func _water_teacher(teacher: String) -> void:
+## The Torrent lesson (the Temple of Tides sanctuary): Nerine asks whether you want to learn it. If you do she shows you
+## at the well — water bursting out of it and running down the sunken channel — and then leaves the well to you: the
+## marker over it is your turn (_torrent_well). If you say no, she asks you to come back when you've changed your mind.
+func _water_teacher(world, n: Dictionary) -> void:
+	var teacher: String = n.get("name", "Keeper Nerine")
 	if GameState.learned_spell("torrent"):
-		await say(["Try Torrent at the dry spring head on the lake's east shore, north of Dustwell. Look for the blue carved waves."], teacher)
+		await say(["Try Torrent from the rock shelf at the lake's south end, north of Dustwell. It looks over the dry bed where the spring used to rise."], teacher)
 		return
 	if not GameState.has_stone("water"):
 		await say(["Dale sent you? Then you know every element needs its stone. Come back when you carry a water stone."], teacher)
 		return
+	if GameState.flag("torrent_demoed"):
+		await say(["The well's waiting. Set your feet at its rim and call the water up — you've seen how it's done."], teacher)
+		return
 	await say(["Dale sent you? We thought we'd lost him.", "You moved the stone yourself? Then the water already listens to you.",
 		"Torrent is for when a trickle won't do. Feel the weight of the water behind you, then give it room to rise."], teacher)
+	if not await ask("Would you like me to teach you Torrent?", teacher, "Yes", "No"):
+		await say(["Then come back when you've changed your mind. The well isn't going anywhere."], teacher)
+		return
+	if not _can_stage(world):
+		await _teach_field_spell("torrent")
+		return
+	await _torrent_demo(world, n)
+	GameState.set_flag("torrent_demoed")
+	world.refresh_npc_marks()
+	await say(["Now you. Set your feet at the rim, hold out your hands, and ask.", "It answers a hand that means it."], teacher)
+
+
+## Whether a world can stage the lesson's walk, camera and water (the checks use a bare stand-in for the sanctuary).
+static func _can_stage(world) -> bool:
+	if not is_instance_valid(world):
+		return false
+	return world.has_method("walk_npc_aside") and world.get("cam") != null and is_instance_valid(world.get("player"))
+
+
+## Nerine's demonstration: she walks to the well's east rim, calls the water up, lets it run down the channel and out of
+## the room, and puts it out again.
+func _torrent_demo(world, n: Dictionary) -> void:
+	var teacher: String = n.get("name", "Keeper Nerine")
+	var node: Node3D = n.get("node", null)
+	if is_instance_valid(node):
+		# (to the well over the floor, never through the hero: the walk stops at their tile)
+		var path := [Vector2i(6, 2), Vector2i(5, 2), Vector2i(4, 2)]
+		if path.has(world.player_pos):
+			path = [Vector2i(5, 3), Vector2i(4, 3), Vector2i(4, 2)]
+		var walk := []
+		for p in path:
+			if p == world.player_pos:
+				break
+			walk.append(p)
+		if not walk.is_empty():
+			await world.walk_npc_aside(n, walk, Vector2i(-1, 0))
+	var cam: Dictionary = await _torrent_look(world)
+	await say(["Keeper Nerine plants her feet at the well's rim and lifts both hands."], teacher)
+	await _torrent_pour(world, node, 4.4)
+	await say(["Every drop out of the well goes running down the sunken channel and off the room's edge.",
+		"That's Torrent. Not a trickle — the whole weight of the water, given room."], teacher)
+	await _tide_look_back(world, cam)
+
+
+## The hero's turn at the well (the sanctuary's story target): the water answers their own hands, and Torrent is theirs.
+func _torrent_well(world, n: Dictionary) -> void:
+	if GameState.learned_spell("torrent"):
+		await say(["The well's water lies still, far below. It knows your hands now."])
+		return
+	if not GameState.flag("torrent_demoed"):
+		await say(["A deep well cut through the floor, its water far below the rim. You can hear it moving down there."])
+		return
+	if n.has("story_mark") and is_instance_valid(n["story_mark"]):
+		n["story_mark"].visible = false
+	var cam: Dictionary = await _torrent_look(world)
+	await say(["You set your feet at the rim and hold out your hands the way she did."])
+	await _torrent_pour(world, world.player, 3.6)
+	await _tide_look_back(world, cam)
 	await _teach_field_spell("torrent")
+	world.refresh_npc_marks()
+	await say(["Ha! Straight up, and away down the channel. You've the water in you, %s." % GameState.player_name,
+		"Torrent is yours."], "Keeper Nerine")
+	await say(["At your age I could barely make a ripple.",
+		"The lake's spring north of Dustwell has been dry a long while. It'll want a hand like yours."], "Brother Shoal")
+
+
+## The lesson's water, poured: `caster` raises both hands and holds them while it bursts out of the well and runs down
+## the channel, then lowers them and the water goes still.
+func _torrent_pour(world, caster: Node3D, seconds: float) -> void:
+	var Person = preload("res://scripts/gfx/voxel_person.gd")
+	var water := Sanctuary.lesson_water(world, world.map)
+	Sfx.play("heal")
+	var holding := is_instance_valid(caster)
+	if holding:
+		Person.set_ready(caster, "rod")
+		Person.show_weapon(caster, false)
+	var t := 0.0
+	var since := 0.0
+	while t < seconds and is_instance_valid(world):
+		await world.get_tree().process_frame
+		var dt: float = world.get_process_delta_time()
+		t += dt
+		var amount := smoothstep(0.0, 0.8, t) * (1.0 - smoothstep(seconds - 0.8, seconds, t))
+		Sanctuary.pour(water, amount, dt)
+		since += dt
+		if since > 0.6 and amount > 0.25:
+			since = 0.0
+			Sfx.play("step_water", 0.4)
+	if holding and is_instance_valid(caster):
+		Person.set_ready(caster, "")
+		Person.show_weapon(caster, true)
+	if is_instance_valid(water["root"]):
+		water["root"].queue_free()
+
+
+## The lesson's shot: in over the well and its channel from the room's front-right (_tide_look_back turns it back).
+func _torrent_look(world) -> Dictionary:
+	var cam := {"saved": world.cam.transform, "free": world.cam_free}
+	world.cam_free = true
+	var focus: Vector3 = world.tile_pos(Vector2i(2, 3)) + Vector3(0.5, 0.3, 0.0)
+	var eye: Vector3 = focus + Vector3(1.7, 3.9, 6.4)
+	var view := Transform3D(Basis.looking_at(focus - eye), eye)
+	var pan = world.create_tween()
+	pan.tween_property(world.cam, "transform", view, 0.8).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	await pan.finished
+	return cam
 
 
 ## Elemental spells need no flute: the hero learns one once, with the element's stone in hand. Learning it for the
@@ -2834,10 +3023,10 @@ const WATER_TARGETS := {
 		"look": ["A smooth stone panel set into the wall, carved with waves. There's no handle, no keyhole. It's dry to the touch."],
 		"ask": "Use Water and ask the water to press on the panel?",
 		"done": ["Water beads on the carved waves, runs into the grooves... and the panel sinks into the wall with a long sigh."]},
-	"river_lip": {"spell": ["torrent"], "weaker": ["water"], "flag": "river_restored", "kind": "lip", "reload": true,
-		"look": ["The lake's old spring, a dry stone mouth carved with blue waves, over the cracked lakebed."],
-		"weak": ["You could coax a trickle over the lip with Water, but never a whole river.", "This needs something far stronger."],
-		"ask": "Hold up the water stone and call the river back with Torrent?",
+	"river_lip": {"spell": ["torrent"], "weaker": ["water"], "flag": "river_restored", "kind": "mark", "reload": true,
+		"look": ["A shelf of bare rock over the lake's south tip, dry as the cracked bed below it."],
+		"weak": ["You could coax a trickle over the rock with Water, but never a whole river.", "This needs something far stronger."],
+		"ask": "Cast Torrent from the ledge and call the river back?",
 		"done": ["The lake fills, and the river runs east again! Captain Reed can take you across to the road north."]},
 }
 
@@ -2853,7 +3042,7 @@ func _water_targets(map: Dictionary) -> Array:
 			var flush: bool = map.get("stone_doors", {}).has(anchors[key])
 			out.append({"kind": "story", "id": "water_target", "target": key, "name": "", "pos": anchors[key],
 				"scene": Node3D.new() if flush else _water_target_scene(String(t["kind"])), "still": true, "facing": Vector2i.DOWN,
-				"blocking": true, "story": key == "river_lip", "mark_height": 1.25})
+				"blocking": true, "story": key == "river_lip", "mark_height": 1.8})
 	return out
 
 
@@ -2876,41 +3065,62 @@ func _water_target(world, n: Dictionary) -> void:
 	await say(t["look"])
 	if not await field_cast(world, String(spells.back()), String(t["ask"])):
 		return
+	var film := {}
 	if key == "river_lip":
-		await _lake_fill_scene(world, n)
+		film = await _lake_fill_scene(world, n)
 	GameState.set_flag(String(t["flag"]))
 	world.remove_npc(n)
+	# (the film leaves the lake standing full, so it's still there to be seen while this is said; the reload behind it
+	# builds the map's own water)
 	await say(t["done"])
 	if t.get("reload", false):
 		await GameState.main.reload_map()
+	# (the rebuilt map brings its own lake and takes the film's stand-in with it; if nothing was queued after all, put
+	# the view back and take the stand-in away)
+	if not film.is_empty() and not GameState.main.map_change_pending():
+		_lake_fill_end(world, film)
 
 
-## A water target's look: a carved wall panel, or a low rock lip.
+## A water target's look: a carved wall panel, or a bare rock shelf (which needs nothing drawn under its marker).
 func _water_target_scene(kind: String) -> Node3D:
 	var root := Node3D.new()
+	if kind != "panel":
+		return root
 	var painter = load("res://scripts/story/prison_stage.gd").new()
 	match kind:
 		"panel":
 			painter.box(root, Vector3(-0.44, 0.70, 0), Vector3(0.14, 1.3, 0.90), "6a8a96")
 			for k in 3:
 				painter.box(root, Vector3(-0.36, 0.35 + k * 0.38, 0), Vector3(0.04, 0.06, 0.7), "3f7fa8")
-		_:
-			# the lake's dry spring on the shore: a low stone mouth with the panel's blue wave carvings and a spout
-			# over the lakebed (west). The yellow story marker floats over it (npc_has_news "water_target").
-			painter.box(root, Vector3(-0.05, 0.14, 0), Vector3(0.94, 0.28, 0.86), "9c9488")
-			painter.box(root, Vector3(-0.08, 0.285, 0), Vector3(0.7, 0.02, 0.62), "6b5a45")
-			painter.box(root, Vector3(0.3, 0.32, 0), Vector3(0.3, 0.64, 0.9), "c4beb2")
-			for k in 2:
-				painter.box(root, Vector3(0.14, 0.3 + k * 0.2, 0), Vector3(0.04, 0.08, 0.7), "3a8fd6")
-			painter.box(root, Vector3(-0.04, 0.5, 0), Vector3(0.42, 0.12, 0.2), "9c9488")
 	painter.free()
 	return root
 
 
-## Torrent at the lake's spring (WATER_TARGETS "river_lip"): the hero holds the water stone up in both hands and it
-## glows; the camera draws back over the lakebed, the spring pours over its lip and the lake rises to the banks. The
-## map is loaded again afterwards with the real water (and the riverboat afloat).
-func _lake_fill_scene(world, n: Dictionary) -> void:
+## A camera standing at `eye` and framed on `focus`.
+static func _eye_shot(eye: Vector3, focus: Vector3) -> Transform3D:
+	var dir := focus - eye
+	return Transform3D(Basis.looking_at(dir.normalized() if dir.length() > 0.01 else Vector3.FORWARD), eye)
+
+
+## Where a film's camera is `t` seconds in, from its takes ([start, end, from, to, fov from, fov to] in order, the
+## transforms where the take starts and ends): one slow eased move within each take, and a plain cut to the next.
+static func _take_at(takes: Array, t: float) -> Dictionary:
+	var take: Array = takes[0]
+	for k: Array in takes:
+		if t >= float(k[0]):
+			take = k
+	var w := smoothstep(float(take[0]), float(take[1]), t)
+	return {"transform": (take[2] as Transform3D).interpolate_with(take[3] as Transform3D, w), "fov": lerpf(float(take[4]), float(take[5]), w)}
+
+
+## Torrent at the lake's rock shelf (WATER_TARGETS "river_lip"): the hero holds the water stone up in both hands and
+## it glows. Four long takes, each one slow simple move, cut together: low under the stone against the sky; across the
+## bowl as the water bursts over the shelf's edge and spreads; down on the water as it lifts the riverboat, side on;
+## and high over the lake standing full, out to the far mesas (the open country round the map is the map's own,
+## world.gd _build_far_land, so nothing is put up for the film). It ends with the lake still there: _lake_fill_end
+## gives the camera back and the map's own water replaces the stand-in behind the next line, so the lake never drains
+## in between.
+func _lake_fill_scene(world, n: Dictionary) -> Dictionary:
 	var hero: Node3D = world.player
 	var Person = preload("res://scripts/gfx/voxel_person.gd")
 	if n.has("story_mark") and is_instance_valid(n["story_mark"]):
@@ -2930,54 +3140,74 @@ func _lake_fill_scene(world, n: Dictionary) -> void:
 	var gem: MeshInstance3D = stone.get_node("Gem")
 	var light: OmniLight3D = stone.get_node("Light")
 	var gem_mat: StandardMaterial3D = gem.material_override
-	# the lake rising over the bed (the bed's floor is level 0, the banks level 1), and the spring pouring over its lip
+	var lip: Vector3 = world.tile_pos(spring)
+	# which way the shelf opens: the low ground the water pours over (the bowl, north of the shelf)
+	var out := Vector2i.ZERO
+	var bed := Elev.surface(world.map, spring)
+	for d in [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]:
+		if Elev.surface(world.map, spring + d) < bed:
+			bed = Elev.surface(world.map, spring + d)
+			out = d
+	if out == Vector2i.ZERO:
+		out = Vector2i.UP
+	# The lake the map builds once it fills: its bed stands a level above the dry channel's floor (route_maps.gd
+	# dustwell_channel "height_states") and its water Shoreline.WATER_Y under that level, as every lake is drawn, so the
+	# film ends on exactly the surface the reloaded map has.
+	var full_y := bed + 1.0 + Shoreline.WATER_Y
+	var lake_y := bed - 0.25
+	# Nothing living is left in the bowl as it fills: every wild in the basin and on its rims is taken away as the spell
+	# takes hold, so none of them is left standing in the water or on the shore the closing shot looks across (the map
+	# built again afterwards brings them back, the lake now keeping them off its bed).
+	for w: Dictionary in world.wilds.duplicate():
+		if is_instance_valid(w.get("node")) and Vector2(w["pos"] - spring).length() <= 16.0:
+			world._remove_wild(w)
+	# the lake coming up over the bed: the map's own water on one sheet across the bowl, so it has the shore's colour
+	# and foam line (it shows only where it stands above the dry ground, the rest of it under the rock)
 	var lake := MeshInstance3D.new()
 	var plane := PlaneMesh.new()
 	plane.size = Vector2(float(world.map["w"]), float(world.map["h"]))
+	plane.subdivide_width = 24
+	plane.subdivide_depth = 24
 	lake.mesh = plane
-	# (plain blue: the pools' shader takes on the sand's colour under it here)
-	var lake_mat := StandardMaterial3D.new()
-	lake_mat.albedo_color = Color(0.17, 0.56, 0.8, 0.0)
-	lake_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	lake_mat.roughness = 0.15
-	lake_mat.metallic_specular = 0.7
-	lake_mat.emission_enabled = true
-	lake_mat.emission = Color("#1a6fa8")
-	lake_mat.emission_energy_multiplier = 0.25
+	# (deeper than the sheet over its dry bed would read on its own, so it's the same blue as the lake that replaces it)
+	var lake_mat: ShaderMaterial = world.water_sheet_mat()
+	lake_mat.set_shader_parameter("absorption_strength", 2.2)
 	lake.material_override = lake_mat
 	lake.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	lake.position = Vector3(world.map["w"] / 2.0, -0.1, world.map["h"] / 2.0)
+	lake.position = Vector3(world.map["w"] / 2.0, lake_y, world.map["h"] / 2.0)
 	world.add_child(lake)
-	var lip: Vector3 = world.tile_pos(spring)
+	# the water bursting over the shelf's edge: a curtain down its face in the map's own water, so it has the same
+	# falling stream lines as every waterfall in the terrain
 	var fall := MeshInstance3D.new()
-	var fall_box := BoxMesh.new()
-	fall_box.size = Vector3(0.14, 1.0, 0.5)
-	fall.mesh = fall_box
-	var fall_mat := StandardMaterial3D.new()
-	fall_mat.albedo_color = Color(0.55, 0.85, 1.0, 0.85)
-	fall_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	fall_mat.emission_enabled = true
-	fall_mat.emission = Color(0.3, 0.65, 0.95)
-	fall_mat.emission_energy_multiplier = 0.6
+	var curtain := QuadMesh.new()
+	# (the width of the shelf's face, so it reads as the water breaking over the whole edge)
+	curtain.size = Vector2(2.4, 1.0)
+	fall.mesh = curtain
+	# (its face outward, over the drop: the water shader's depth read needs the sheet's own normal pointing at the view;
+	# and whitewater, not the clear blue of standing water)
+	fall.rotation.y = atan2(float(out.x), float(out.y))
+	var fall_mat: ShaderMaterial = world.water_sheet_mat()
+	fall_mat.set_shader_parameter("opacity", 1.0)
+	fall_mat.set_shader_parameter("absorption_strength", 3.0)
+	fall_mat.set_shader_parameter("froth", 0.9)
 	fall.material_override = fall_mat
 	fall.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	fall.visible = false
 	world.add_child(fall)
-	# the camera: from where it is to high over the lake's south shore, looking north across the bed
+	# the boats moored here, lifted with the water as it reaches them (Story._build_boats keeps them)
+	var boats := []
+	for holder: Node3D in world.boat_nodes:
+		if is_instance_valid(holder):
+			boats.append([holder, holder.position.y, holder.rotation])
 	var saved_cam: Transform3D = world.cam.transform
 	var saved_free: bool = world.cam_free
+	var saved_fov: float = world.cam.fov
 	world.cam_free = true
-	# first in close, in front of the hero, on the stone in their hands; then wide, the spring on the right third
-	var held: Vector3 = hero.global_position + Vector3(world.facing.x, 0, world.facing.y) * 0.35 + Vector3(0, 1.05, 0)
-	var ahead := Vector3(world.facing.x, 0, world.facing.y)
-	var close_at: Vector3 = held + ahead * 2.1 + ahead.cross(Vector3.UP) * -0.9 + Vector3(0, 0.55, 0)
-	var close := Transform3D(Basis.looking_at(held - close_at), close_at)
-	var middle := Vector3(lip.x - 4.5, 0.0, 9.5)
-	var wide := Transform3D(Basis.looking_at(Vector3(0, -10.0, -12.0)), middle + Vector3(0, 10.0, 12.0))
 	var t := 0.0
 	var chimed := false
 	var poured := false
-	var length := 9.0
+	var surface := lake_y
+	var length := 14.0
 	while t < length and is_instance_valid(world) and is_instance_valid(hero):
 		await world.get_tree().process_frame
 		t += world.get_process_delta_time()
@@ -2993,30 +3223,82 @@ func _lake_fill_scene(world, n: Dictionary) -> void:
 		if t >= 1.8 and not chimed:
 			chimed = true
 			Sfx.play("heal")
-		world.cam.transform = saved_cam.interpolate_with(close, smoothstep(0.0, 1.2, t)).interpolate_with(wide, smoothstep(2.6, 4.6, t))
-		if t >= 4.0 and not poured:
+		if t >= 3.9 and not poured:
 			poured = true
 			fall.visible = true
 			Sfx.play("step_water")
-		# (rising, it deepens from a sheen on the mud to the lake's blue)
-		var rise := smoothstep(4.2, 8.4, t)
-		lake.position.y = lerpf(-0.1, 0.86, rise)
-		lake_mat.albedo_color.a = lerpf(0.15, 0.95, smoothstep(4.2, 7.4, t))
-		# the fall over the spring's lip, from its spout down to the water
-		var top := lip.y + 0.5
-		var bottom := maxf(lake.position.y, 0.0)
-		fall.scale.y = maxf(0.05, top - bottom) * smoothstep(4.0, 4.4, t)
-		fall.position = Vector3(lip.x - 0.45, (top + bottom) / 2.0, lip.z)
+		# the lake rising over the bed, and the fall shortening as it comes up under it
+		surface = lerpf(lake_y, full_y, smoothstep(5.0, 10.6, t))
+		lake.position.y = surface
+		# (a clear film over the sand at first, deepening to the lake's blue as the water comes up)
+		lake_mat.set_shader_parameter("absorption_strength", lerpf(0.7, 2.6, smoothstep(5.0, 10.6, t)))
+		var top := lip.y - 0.02
+		# (its foot a little into the ground, so it doesn't end on a line in the air)
+		var bottom := maxf(surface, bed) - 0.06
+		fall.scale.y = maxf(0.05, top - bottom)
+		# (just off the shelf's face, not inside it: the rock's edge is the tile's boundary)
+		fall.position = Vector3(lip.x + out.x * 0.72, (top + bottom) / 2.0, lip.z + out.y * 0.72)
+		# the riverboat lifting off the mud as the water reaches her, then rocking on it
+		for b in boats:
+			var holder: Node3D = b[0]
+			if not is_instance_valid(holder):
+				continue
+			var dry: float = b[1]
+			var afloat := surface > dry
+			var phase := (b[2] as Vector3).y
+			holder.position.y = maxf(dry, surface) + (0.03 * sin(t * 1.6 + phase) if afloat else 0.0)
+			holder.rotation.x = 0.014 * sin(t * 1.15 + phase) if afloat else 0.0
+		# the film, in four long takes
+		var fwd := Vector3(world.facing.x, 0.0, world.facing.y)
+		var side := Vector3(-fwd.z, 0.0, fwd.x)
+		var held: Vector3 = hero.global_position + fwd * 0.35 + Vector3(0, 1.05, 0)
+		var boat := Vector3(lip.x + 8.5, bed, lip.z - 8.0)
+		for b in boats:
+			if is_instance_valid(b[0]):
+				boat = (b[0] as Node3D).global_position
+				break
+		var water := maxf(surface, bed)
+		var takes := [
+			# low in front of the hero, out over the drop, looking up past the stone at the sky: easing in as it lights
+			[0.0, 3.6, _eye_shot(held + fwd * 4.4 + side * 1.9 + Vector3(0, -0.95, 0), held + Vector3(0, -0.3, 0)),
+				_eye_shot(held + fwd * 3.5 + side * 1.1 + Vector3(0, -0.8, 0), held + Vector3(0, -0.15, 0)), 40.0, 35.0],
+			# from across the bowl, high on its far side: the hero small on the shelf, the water bursting over its edge
+			# and spreading over the bed, the desert running on behind; drifting slowly east
+			[3.6, 7.6, _eye_shot(Vector3(lip.x - 7.5, bed + 4.3, lip.z - 10.5), Vector3(lip.x + 0.5, bed + 1.9, lip.z - 0.5)),
+				_eye_shot(Vector3(lip.x - 5.0, bed + 3.9, lip.z - 11.2), Vector3(lip.x + 1.0, bed + 1.8, lip.z - 0.5)), 46.0, 46.0],
+			# down on the water north of the riverboat, riding up with it as it lifts her off the bed, her side to us
+			[7.6, 10.8, _eye_shot(Vector3(boat.x - 3.0, water + 0.45, boat.z - 6.0), Vector3(boat.x - 0.3, water + 0.9, boat.z)),
+				_eye_shot(Vector3(boat.x + 0.2, water + 0.7, boat.z - 5.4), Vector3(boat.x + 0.3, water + 1.0, boat.z)), 44.0, 44.0],
+			# and high over the lake's south-west shore, looking out across it standing full to the mesas; rising
+			[10.8, 14.0, _eye_shot(Vector3(lip.x - 9.0, full_y + 6.5, lip.z + 1.0), Vector3(lip.x + 4.0, full_y + 0.5, lip.z - 11.0)),
+				_eye_shot(Vector3(lip.x - 10.5, full_y + 9.0, lip.z + 3.0), Vector3(lip.x + 4.5, full_y + 0.2, lip.z - 11.5)), 50.0, 52.0],
+		]
+		var lens := _take_at(takes, t)
+		world.cam.transform = lens["transform"]
+		world.cam.fov = lens["fov"]
 	Sfx.secret_chime()
-	await say(["The water stone blazes in your hands. Deep in the rock something answers, and water pours from the old spring and keeps coming."])
+	await say(["The water stone blazes in your hands. Deep under the rock something answers, and water bursts over the shelf's edge and keeps coming."])
 	Person.set_ready(hero, "")
 	Person.show_weapon(hero, true)
-	for node in [stone, lake, fall]:
+	return {"cam": saved_cam, "free": saved_free, "fov": saved_fov, "nodes": [stone, lake, fall], "boats": boats}
+
+
+## After the lake film: the camera back where it was, and the stand-in water and the lifted boats taken away. Skipped
+## when the map is about to be rebuilt, since the reload takes the stand-in with it and puts its own lake in its place.
+func _lake_fill_end(world, film: Dictionary) -> void:
+	if not is_instance_valid(world):
+		return
+	for node in film.get("nodes", []):
 		if is_instance_valid(node):
 			node.queue_free()
-	if is_instance_valid(world):
-		world.cam.transform = saved_cam
-		world.cam_free = saved_free
+	for b in film.get("boats", []):
+		if is_instance_valid(b[0]):
+			(b[0] as Node3D).position.y = float(b[1])
+			(b[0] as Node3D).rotation = b[2]
+	if is_instance_valid(world.cam):
+		world.cam.transform = film["cam"]
+		world.cam.fov = float(film["fov"])
+	world.cam_free = film["free"]
 
 
 ## Dale's water stone, held up to call the lake back: a faceted blue gem with its own light.

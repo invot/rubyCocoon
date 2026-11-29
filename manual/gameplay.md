@@ -518,7 +518,7 @@ Wild beasts roam the routes in plain sight; there are no random encounters (the 
 
 ### Fast travel
 
-- **Sky Tower.** Climb a Sky Tower: Skykeeper Aria's ticket desk is in the lobby, and the stairs lead up to an open-air platform on the roof, where the Hoobertus flies you to any town you've visited, for a fee.
+- **Sky Tower.** Hoobertus flies you to any town you’ve visited for a fee. In Kelpwick, take the wooded ramp behind the village. The door opens into the cargo workroom, where Skykeeper Aria runs the locker service. Walk into the foot of the spiral stair beside the door or tap it to climb to the lookout. Use the opening in the deck railing to come back down.
 - **Fly.** Once you own an air beast of **Lv 40+** (in your ring, not storage), pick a town you've visited on the Start book's Map page and choose **Fly here** (or press A) to travel there from anywhere outdoors. It asks first: A: Yes flies, B: No stays.
 
 Leave a push puzzle and come back to reset it; once solved, the blocks stay where you left them. Smaller elemental obstacles (driftwood, sand drifts, boulders, dust storms, ravines) still turn up off the main road.

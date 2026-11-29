@@ -212,6 +212,11 @@ static func _arena(node: Node3D, k: VB.Kit, b: Dictionary, dx: float, face: floa
 	return mi.mesh.get_aabb().end.y + HUT_LIFT
 
 static func build(b: Dictionary, style: String) -> Node3D:
+	if b.get("exterior_spiral", false):
+		var tower = load("res://scripts/gfx/skytower_hut.gd")
+		b["door_sill"] = tower.QUAY
+		b["height"] = tower.ROOF_Y
+		return tower.kelpwick()
 	var node := Node3D.new()
 	var k := VB.Kit.new()
 	var hb := HB.new()

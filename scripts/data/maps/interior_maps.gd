@@ -121,6 +121,23 @@ const ROOMS := {
 			"4444444444444444444444444444444444444444444444444",
 		],
 	},
+	"scaraba_bever_cave": {
+		"wall": "#b08a68", "zone": "stone", "dark": true, "cavern": true,
+		"anchor_tiles": {"scaraba_bever": Vector2i(5, 4)},
+		"fixtures": [[4, 3, "bones"], [6, 3, "boulder"], [4, 5, "trunk"]],
+		"rows": [
+			"############",
+			"####/....\\##",
+			"###/.......#",
+			"##/........#",
+			"##.........#",
+			"##.........#",
+			"##.........#",
+			"##.........D",
+			"##.........#",
+			"############",
+		],
+	},
 	## Beaver Pebble's chamber, far to the west: beating Pebble earns the planks for bridge 1.
 	"well_bever1": {
 		"wall": "#726777", "rug": "#887b72", "zone": "stone", "dark": true, "cavern": true, "well": true,
@@ -1255,21 +1272,27 @@ const ROOMS := {
 			"0000000000000000000000000000000",
 		],
 	},
-	# One path, along the back wall. Three waterfalls run down that wall into their sunken basins (_), open to the pool at
-	# the front of the room where a stretch of the path (a .. c) has sunk under the water while its fall runs (it rises
-	# again when the fall stops: tide_water.gd), with four levers against the wall between them. The treasure lies on the
-	# pool's floor, and two flights of steps lead down to it once it's drained.
+	# The water mages' sanctuary, lived in behind the hall: bookshelves along the back wall (F, a bookcase), chairs round
+	# a table laid for a meal (y), and a locked red door in the back wall (L) behind Keeper Nerine, barred from the far side.
+	# Their old spring pool is a deep well now ("well_rect": its tiles are IVOID in the rows, so the floor is open there),
+	# with water far below, and a shallow channel sunk into the floor along the west wall ("recess_rects") that widens at
+	# the front edge and spills out of the room. sanctuary.gd builds the stone round both; Story._water_teacher stages the
+	# Torrent lesson at the well (the marker over it is the hero's turn: anchor_tiles torrent_well).
 	"temple_tides_sanctuary": {
 		"wall": "#648da3", "rug": "#247082", "zone": "stone",
 		"doors": {"[": "temple_tides_hall"},
+		"locked": ["A red door, barred from the far side. Cold water seeps out from under it."],
+		"well_rect": [2, 1, 2, 2], "recess_rects": [[1, 2, 1, 4], [2, 5, 1, 1]], "well_tint": "#1d6b86",
+		"anchor_tiles": {"torrent_well": Vector2i(2, 2)},
 		"anchors": {"1": "water_teacher", "2": "water_acolyte"},
+		"furniture_kinds": {"F": "bookshelf", "y": "feast_table"},
 		"rows": [
-			"#############",
-			"#o::_____::o#",
-			"#:::_____:::#",
-			"#::2::1:::::#",
-			"#:::::::::::[",
-			"#o:::::::::o#",
+			"#####L#######",
+			"#F  ::::FFF:#",
+			"#   ::::::::#",
+			"# :2::1:::::#",
+			"# ::::cyc:::[",
+			"#  :::::::::#",
 			"#############",
 		],
 	},
@@ -1903,6 +1926,38 @@ static func kelpwick_room(key: String) -> Dictionary:
 	return KELPWICK_ROOMS.get(key, ROOMS[key])
 
 const KELPWICK_ROOMS := {
+	"skytower": {
+		"stage": true, "wall": "#e8bb93", "zone": "wood", "counter_display": false, "counter_goods": [],
+		"npcs": {"1": "keeper"},
+		"rows": [
+			"##w#####w##",
+			"#.........#",
+			"#.1.......#",
+			"#CCC......#",
+			"#.........#",
+			"#.........#",
+			"#........PD",
+			"###########",
+		],
+		"fixtures": [
+			[1, 1, "crate_stack"], [4, 1, "crate"], [6, 1, "big_crate"],
+			[8, 1, "crate_stack"], [9, 2, "crate"], [6, 3, "crate"],
+			[1, 5, "big_crate"], [3, 6, "crate"], [6, 6, "crate_stack"],
+		],
+	},
+	# Walkable tiles fit inside the circular deck, with the stair opening at the front.
+	"skytower_top": {
+		"open": true, "npcs": {"1": "thunderhawk"},
+		"rows": [
+			"#######",
+			"###.###",
+			"#...1.#",
+			"##....#",
+			"###P..#",
+			"###.###",
+			"#######",
+		],
+	},
 	"studio_a": {"stage": true, "wall": "#dfbd8d", "zone": "wood", "home": true, "npcs": {"1": "resident"}, "rows": ["  ###w#  ", " /Nbb..\\ ", "#..bb...#", "#@......#", "#...1..PD", "#.[).yS.#", " \\...../ ", "  #####  "]},
 
 	"outfitter": {"stage": true, "wall": "#dfbd8d", "zone": "wood", "npcs": {"1": "keeper", "2": "patron"},

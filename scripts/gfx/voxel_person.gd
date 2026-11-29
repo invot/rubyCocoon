@@ -223,8 +223,11 @@ static func _badge(shop: String) -> Mesh:
 ## Turns a person to look along `dir` (any of the eight ways); smooth: over a moment, as they're animated (see
 ## animate), rather than at once.
 static func face(rig: Node3D, dir: Vector2i, smooth := false) -> void:
+	face_yaw(rig, atan2(float(dir.x), float(dir.y)) if dir != Vector2i.ZERO else 0.0, smooth)
+
+
+static func face_yaw(rig: Node3D, ang: float, smooth := false) -> void:
 	var body: Node3D = rig.get_node("Body")
-	var ang := atan2(float(dir.x), float(dir.y)) if dir != Vector2i.ZERO else 0.0
 	body.set_meta("yaw_to", ang)
 	if not smooth:
 		body.rotation.y = ang

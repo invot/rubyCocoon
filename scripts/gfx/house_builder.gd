@@ -76,8 +76,8 @@ static func _paint_door(source: Mesh, locked: bool) -> Mesh:
 
 ## A wall finish: one of the game's PSX surface textures, tinted, mapped in world space so it runs on unbroken across
 ## every piece of a front (and lines up with the gable ends the roof builder draws).
-static func wall_material(kind: String, col: Color) -> StandardMaterial3D:
-	var key := "%s:%s" % [kind, col.to_html()]
+static func wall_material(kind: String, col: Color, uv_scale := Vector3.ONE / VT.PSX_SPAN) -> StandardMaterial3D:
+	var key := "%s:%s:%s" % [kind, col.to_html(), uv_scale]
 	if _wall_mats.has(key):
 		return _wall_mats[key]
 	var m := StandardMaterial3D.new()
@@ -87,7 +87,7 @@ static func wall_material(kind: String, col: Color) -> StandardMaterial3D:
 	m.uv1_triplanar = true
 	m.uv1_world_triplanar = true
 	m.uv1_triplanar_sharpness = 8.0
-	m.uv1_scale = Vector3.ONE / VT.PSX_SPAN
+	m.uv1_scale = uv_scale
 	m.roughness = 0.95
 	_wall_mats[key] = m
 	return m
@@ -101,6 +101,7 @@ var walls: Array = []
 var wall_mat: Material
 var upper_mat: Material
 var stone_windows := false
+var trim_mat: Material
 var _mm := {}
 
 
@@ -162,10 +163,12 @@ func finish() -> void:
 			var mi := MeshInstance3D.new()
 			mi.mesh = e["mesh"]
 			mi.transform = xf
-			if e["mat"] != null:
-				for s in (e["mesh"] as Mesh).get_surface_count():
-					if (e["mesh"] as Mesh).surface_get_name(s) == "wall":
-						mi.set_surface_override_material(s, e["mat"])
+			for s in mi.mesh.get_surface_count():
+				var role: String = mi.mesh.surface_get_name(s)
+				if role == "wall" and e["mat"] != null:
+					mi.set_surface_override_material(s, e["mat"])
+				elif trim_mat != null and role in ["trim", "window_frame"]:
+					mi.set_surface_override_material(s, trim_mat)
 			node.add_child(mi)
 
 
@@ -214,11 +217,11 @@ func _shutters(side: Vector2i, along: float, share: float, y0: float, small: boo
 
 ## A corner post at each corner of a storey, hiding where the walls meet: boxes in the trim colour, into `k`
 ## (a voxel_buildings Kit).
-func corners(k, y0: float, h: float, trim: Color) -> void:
+func corners(k, y0: float, h: float, trim: Color, kind := "planks", uv_axis := Vector3.ZERO) -> void:
 	for sx in [-1.0, 1.0]:
 		for sz in [-1.0, 1.0]:
 			var p := Vector3(sx * (w / 2.0 - INSET - THICK / 2.0), y0 + h / 2.0, sz * (d / 2.0 - INSET - THICK / 2.0))
-			k.box("planks", p, Vector3(THICK + 0.1, h, THICK + 0.1), trim)
+			k.box(kind, p, Vector3(THICK + 0.1, h, THICK + 0.1), trim, false, uv_axis)
 
 
 ## One storey's four walls. `front`: true lays out the front with the door (ground floor) or windows; the spans either

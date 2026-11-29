@@ -120,7 +120,7 @@ func drive(done: Array) -> void:
 
 
 ## Captures the lake filling (Story._lake_fill_scene) while it plays: the stone glowing in the hero's hands, the camera
-## drawn back with the spring pouring, and the lake nearly full.
+## drawn back with the water pouring off the shelf, and the lake nearly full.
 func _lake_fill_shots() -> void:
 	var start := Time.get_ticks_msec()
 	for step in [["lake_stone", 2.0], ["lake_pouring", 6.0], ["lake_full", 8.6]]:
@@ -224,16 +224,26 @@ func dance() -> void:
 	main.world.frozen = true
 	check(main.world.map["room_key"] == "temple_tides_sanctuary" and not npc("water_acolyte").is_empty(), "the panel leads into the mages' sanctuary")
 	await shot("sanctuary")
+	UI.auto_answers = [1]
 	await Story.talk(main.world, npc("water_teacher"))
-	check(GameState.learned_spell("torrent"), "Nerine teaches Torrent in the sanctuary")
-	# the spring head on the lake's east shore (river_lip), which only answers once the Dustwell Well runs again
+	check(not GameState.flag("torrent_demoed") and not GameState.learned_spell("torrent"), "declining Torrent leaves the lesson for another visit")
+	UI.auto_answers = [0, 0]
+	await Story.talk(main.world, npc("water_teacher"))
+	check(GameState.flag("torrent_demoed") and not GameState.learned_spell("torrent"), "Nerine demonstrates Torrent at the sanctuary's well")
+	var well: Dictionary = npc("torrent_well")
+	check(not well.is_empty() and well.has("story_mark") and well["story_mark"].visible, "a yellow marker shows by the well for the hero's turn")
+	await shot("torrent_well")
+	UI.auto_answers = [0, 0]
+	await Story.talk(main.world, well)
+	check(GameState.learned_spell("torrent"), "calling the water up yourself teaches Torrent in the sanctuary")
+	# the rock shelf at the lake's south end (river_lip), which only answers once the Dustwell Well runs again
 	GameState.set_flag("well_restored")
-	await main._go("dustwell_channel", Vector2i(26, 13))
+	await main._go("dustwell_channel", Vector2i(15, 19))
 	main.world.frozen = true
 	UI.auto_answers = [0]
 	UI.auto_flute = [{"acc": 0.9, "mistakes": 0}]
-	main.world.facing = Vector2i.LEFT
-	var spring: Dictionary = main.world.npcs.get(Vector2i(25, 13), {})
+	main.world.facing = Vector2i.UP
+	var spring: Dictionary = main.world.npcs.get(Vector2i(15, 18), {})
 	check(spring.get("id", "") == "water_target" and spring.has("story_mark") and spring["story_mark"].visible, "a yellow marker shows where to cast Torrent")
 	await shot("spring_marker")
 	_lake_fill_shots()
@@ -242,7 +252,7 @@ func dance() -> void:
 		if not main._transitioning and main._pending_goto.is_empty():
 			break
 		await main._wait(0.025)
-	check(GameState.flag("river_restored") and main.world._walkable(Vector2i(25, 13)) and main.world._walkable(Vector2i(27, 11)), "Torrent leaves a dry route back to the landing")
+	check(GameState.flag("river_restored") and main.world._walkable(Vector2i(15, 19)) and main.world._walkable(Vector2i(27, 11)), "Torrent leaves a dry route back to the landing")
 	check(MG.get_t(main.world.map, 12, 8) == MG.WATER and not main.world._walkable(Vector2i(12, 8)), "the restored channel is deep water")
 	check(not GameState.flag("band_freed"), "restoring the river leaves the band's debt in place")
 	await main._go("dustwell_channel", Vector2i(18, 10))

@@ -1,13 +1,13 @@
 extends RefCounted
 ## Dustwell Oasis's old western main street (the "frontier" style: a town map's "style"), built of the house pack's
 ## wall sections (assets/exteriors, as house_builder.gd) and VBld.Kit boxes, after the western packs in CREDITS.md:
-##   every building is painted plank siding in a warm, bright colour (red, orange, yellow, pink) with cream trim, and
+##   every timber building uses the church's vertical plank siding in a warm, bright colour (red, orange, yellow,
+##   pink), with dark church timber on its trim, and
 ##   stands back from its plot's front behind a plank boardwalk under a porch roof on posts, all within the plot (no
 ##   porch over a path; the roof sits on the posts' tops). Shops wear a tall false front with a sign board carrying
 ##   their icon, and a porch roof striped in their colour; houses a tin gable roof.
-##   The saloon (building_looks "frontier": "saloon") is two storeys with a balcony on posts across its front, batwing
-##   doors and SALOON on its false front; the jail ("jail") one storey with barred windows, a sheriff's star and JAIL.
-##   The old church ("church") is the supplied whitewashed plank church with its steeple (_church).
+##   The saloon (building_looks "frontier": "saloon") has batwing doors, a balcony and a blinking porch marquee.
+##   The jail ("jail") has barred windows and a sheriff's star. The old church has baby-blue planks and a steeple.
 ##   The Beast Center is a little temple (voxel_buildings.gd's shrine pieces: pale stone, a stepped tiled roof with a
 ##   crystal at its peak, the pawprint on a stepped pediment) behind a colonnade where the other buildings have porches.
 ## Missing-trainer posters are pinned to the porch posts (Story's poster boards are the ones you can read).
@@ -15,14 +15,23 @@ extends RefCounted
 
 const VBld = preload("res://scripts/gfx/voxel_buildings.gd")
 const HouseBuilder = preload("res://scripts/gfx/house_builder.gd")
+const VT = preload("res://scripts/gfx/voxel_textures.gd")
 const VP = preload("res://scripts/gfx/voxel_props.gd")
 const TrainerCell = preload("res://scripts/story/trainer_cell.gd")
 
 ## siding paints: a sunset street
 const PAINTS := {"red": "#d9544a", "orange": "#ec8a3a", "yellow": "#f2c14e", "pink": "#ef8fb0", "coral": "#f27866",
-	"gold": "#f5a93c", "rose": "#e2708e"}
+	"gold": "#f5a93c", "rose": "#e2708e", "mint": "#64b49e", "lavender": "#b99acc"}
 const ORDER := ["red", "yellow", "pink", "orange", "coral", "gold", "rose"]
 const TRIM := Color("#fbf1dc")
+const SIDING := "dustwell_siding"
+const TIMBER := "dustwell_trim"
+const TIMBER_TINT := Color("#bfad9f")
+## The siding tile repeats seven boards across 2.3 world units, with height mirrored along the grain.
+const SIDING_UV := Vector3(1.0 / 2.3, 1.0 / 8.5, 1.0 / 2.3)
+const TIMBER_UV := Vector3(1.0 / 4.0, 1.0 / 0.8, 1.0)
+static var _timber_material: StandardMaterial3D
+static var _garden_bed: ArrayMesh
 const WOOD := Color("#8a5a36")
 const DECK := Color("#b9844f")
 const TIN := Color("#b4aca6")
@@ -39,6 +48,7 @@ const POST_TOP := 2.45
 const FALSE_FRONT := 1.3
 const UIKit = preload("res://scripts/ui/ui_kit.gd")
 const SeeThrough = preload("res://scripts/gfx/see_through.gd")
+const CHURCH_PAINT_PATH := "res://assets/exteriors/dustwell_church_blue.png"
 
 
 ## Whether this style builds that building (the others are voxel_buildings.gd's, in the western style).
@@ -57,11 +67,13 @@ static func build(b: Dictionary) -> Node3D:
 	var kind := String(b.get("frontier", shop))
 	var paint := Color(PAINTS.get(String(b.get("paint", "")), PAINTS[ORDER[absi(int(b["x"]) * 7 + int(b["y"])) % ORDER.size()]]))
 	var o := {"paint": paint, "locked": bool(b.get("locked", false)), "door_lx": door_lx, "shop": shop}
+	if b.has("frontier_roof"):
+		o["roof_tint"] = Color(b["frontier_roof"])
 	match kind:
 		"center":
 			b["height"] = _beast_center(node, w, d, door_lx)
 		"saloon":
-			o.merge({"floors": 2, "front": "step", "balcony": true, "words": "SALOON", "batwings": true, "ground": "wide", "upper": "door"})
+			o.merge({"floors": 2, "front": "step", "balcony": true, "marquee": true, "batwings": true, "ground": "wide", "upper": "door"})
 			b["height"] = _facade(node, w, d, rng, o)
 		"jail":
 			o.merge({"floors": 1, "front": "flat", "words": "JAIL", "star": true, "ground": "barred", "door": "door_2", "plinth": "stone"})
@@ -71,6 +83,15 @@ static func build(b: Dictionary) -> Node3D:
 			b["height"] = _facade(node, w, d, rng, o)
 		"church":
 			b["height"] = _church(node, w, d)
+		"cottage":
+			o.merge({"floors": 1, "front": b.get("frontier_gable", "front_gable"), "ground": "cottage", "window_boxes": true, "posters": false})
+			b["height"] = _facade(node, w, d, rng, o)
+		"depot":
+			o.merge({"floors": 2, "front": "step", "ground": "wide", "words": "FREIGHT", "posters": false, "plinth": "stone", "roof_tint": Color("#716b64")})
+			b["height"] = _facade(node, w, d, rng, o)
+		"yard_shed":
+			o.merge({"floors": 1, "front": "gable", "ground": "cottage", "posters": false})
+			b["height"] = _facade(node, w, d, rng, o)
 		"house", "home", "decor":
 			o.merge({"floors": 2 if w >= 5 and rng.randf() < 0.5 else 1, "front": "gable", "ground": "house", "upper": "house"})
 			b["height"] = _facade(node, w, d, rng, o)
@@ -101,7 +122,7 @@ const CHURCH_RIDGE := [[52.5, 204.2], [49.6, 207.7], [45.2, 211.5], [37.9, 215.9
 
 
 ## The old church the elemental mages kept, the bandits' now (Story's church bandits stand guard at its door): the
-## supplied whitewashed plank church with its belfry and steeple, one storey (assets/exteriors/western_church.res,
+## supplied plank church with its belfry and steeple, one storey (assets/exteriors/western_church.res,
 ## baked by tools/import_dustwell_church.gd without its second storey and balcony, to fill its plot), its door in the
 ## middle of its front; its doors are barred (building_looks "knockable"). It stands south of Main Street and its
 ## steeple rises over it, so whatever of it stands between the camera and the hero dissolves around them, and all of
@@ -116,7 +137,8 @@ static func _church(node: Node3D, w: float, d: float) -> float:
 	var mi := SeeThrough.new()
 	mi.mesh = model
 	var baked := model.surface_get_material(0) as BaseMaterial3D
-	mi.material_override = _see_through(baked.albedo_texture if baked != null else null)
+	var paint: Texture2D = load(CHURCH_PAINT_PATH) if ResourceLoader.exists(CHURCH_PAINT_PATH) else null
+	mi.material_override = _see_through(paint if paint != null else baked.albedo_texture if baked != null else null)
 	mi.see_materials.append(mi.material_override)
 	# (its corner lamps at the plot's front)
 	var box := model.get_aabb()
@@ -141,7 +163,7 @@ static func _church(node: Node3D, w: float, d: float) -> float:
 	for corners in boxes:
 		var a := _on_church(model, corners[0])
 		var b := _on_church(model, corners[1])
-		k.box("planks", (a + b) / 2.0, b - a, Color("#cfc4b0"))
+		k.box("planks", (a + b) / 2.0, b - a, Color("#a4cae0"))
 	var seal := MeshInstance3D.new()
 	seal.mesh = k.mesh()
 	# (it thins away with the church)
@@ -208,7 +230,15 @@ static func _facade(node: Node3D, w: float, d: float, rng: RandomNumberGenerator
 	hb.rng.seed = rng.randi()
 	var k := VBld.Kit.new()
 	var paint: Color = o["paint"]
-	var mat: Material = HouseBuilder.wall_material("planks_v", paint)
+	var roof_colour: Color = o.get("roof_tint", Color("#b0584a") if paint.h > 0.9 or paint.h < 0.05 else Color("#a65a3e"))
+	var mat := HouseBuilder.wall_material(SIDING, paint, SIDING_UV)
+	if _timber_material == null:
+		_timber_material = VT.kit_material(TIMBER).duplicate()
+		_timber_material.uv1_scale = TIMBER_UV
+		_timber_material.albedo_color = TIMBER_TINT
+	k.material_overrides[SIDING] = mat
+	k.material_overrides[TIMBER] = _timber_material
+	hb.trim_mat = HouseBuilder.wall_material(TIMBER, TIMBER_TINT, Vector3(TIMBER_UV.x, TIMBER_UV.y, TIMBER_UV.x))
 	var door_lx: float = o["door_lx"]
 	var floors := int(o["floors"])
 	# (in the body's space: its front wall's face, the porch's posts and the plot's front edge)
@@ -236,7 +266,7 @@ static func _facade(node: Node3D, w: float, d: float, rng: RandomNumberGenerator
 	if o.get("batwings", false):
 		for sx in [-1.0, 1.0]:
 			k.box("planks", Vector3(door_lx + sx * 0.2, y + 1.05, zf + 0.14), Vector3(0.36, 0.8, 0.05), WOOD.lightened(0.15))
-			k.box("color", Vector3(door_lx + sx * 0.2, y + 1.47, zf + 0.17), Vector3(0.38, 0.06, 0.03), TRIM)
+			_trim_box(k, Vector3(door_lx + sx * 0.2, y + 1.47, zf + 0.17), Vector3(0.38, 0.06, 0.03))
 	var ground := String(o.get("ground", "house"))
 	var spots := []
 	spots.append_array(_openings(hb, x0, door_lx - dw / 2.0, y, mat, ground))
@@ -244,12 +274,15 @@ static func _facade(node: Node3D, w: float, d: float, rng: RandomNumberGenerator
 	if ground == "barred":
 		for sp in spots:
 			_bars(k, sp[0], sp[1] * 0.5, y + 1.12, y + 2.05, zf + 0.12)
+	if o.get("window_boxes", false):
+		for i in spots.size():
+			_window_box(body, k, Vector3(spots[i][0], y + 0.78, zf + 0.12), minf(spots[i][1] * 0.64, 0.96), i)
 	_walls(hb, x0, x1, bd, y, mat)
-	hb.corners(k, y, S, TRIM)
+	hb.corners(k, y, S, Color.WHITE, TIMBER, Vector3.UP)
 	y += S
 	# ---- the floor above
 	if floors == 2:
-		k.box("planks", Vector3(0, y + 0.06, 0), Vector3(w - 0.12, 0.12, bd - 0.12), TRIM)
+		_trim_box(k, Vector3(0, y + 0.06, 0), Vector3(w - 0.12, 0.12, bd - 0.12))
 		y += 0.12
 		if String(o.get("upper", "")) == "door":
 			# a door out onto the balcony
@@ -259,23 +292,23 @@ static func _facade(node: Node3D, w: float, d: float, rng: RandomNumberGenerator
 		else:
 			_openings(hb, x0, x1, y, mat, "house")
 		_walls(hb, x0, x1, bd, y, mat)
-		hb.corners(k, y, S, TRIM)
+		hb.corners(k, y, S, Color.WHITE, TIMBER, Vector3.UP)
 		y += S
 	var top := y
 	# ---- the porch: a boardwalk roof on posts, or the saloon's balcony
 	var post_top := PLINTH + (S if o.get("balcony", false) else POST_TOP)
 	var posts := _posts(w, door_lx)
 	for px in posts:
-		k.box("planks", Vector3(px, (PLINTH + post_top) / 2.0, zp), Vector3(0.14, post_top - PLINTH, 0.14), TRIM)
+		_trim_box(k, Vector3(px, (PLINTH + post_top) / 2.0, zp), Vector3(0.14, post_top - PLINTH, 0.14), Vector3.UP)
 	# hitching rails between the posts (not across the door)
 	for i in posts.size() - 1:
 		var a: float = posts[i]
 		var bx: float = posts[i + 1]
 		if door_lx > a and door_lx < bx:
 			continue
-		k.box("planks", Vector3((a + bx) / 2.0, PLINTH + 0.78, zp), Vector3(bx - a, 0.08, 0.07), WOOD.lightened(0.1))
+		_trim_box(k, Vector3((a + bx) / 2.0, PLINTH + 0.78, zp), Vector3(bx - a, 0.08, 0.07))
 	# the beam along the posts' tops
-	k.box("planks", Vector3(0, post_top + 0.07, zp), Vector3(w - 0.04, 0.14, 0.18), TRIM)
+	_trim_box(k, Vector3(0, post_top + 0.07, zp), Vector3(w - 0.04, 0.14, 0.18))
 	if o.get("balcony", false):
 		# the balcony: its deck on the beam, a railing round it
 		var bz := (zf + zp + 0.1) / 2.0
@@ -283,30 +316,48 @@ static func _facade(node: Node3D, w: float, d: float, rng: RandomNumberGenerator
 		_railing(k, Vector3(-w / 2.0 + 0.05, post_top + 0.26, zp), Vector3(w / 2.0 - 0.05, post_top + 0.26, zp))
 		for sx in [-1.0, 1.0]:
 			_railing(k, Vector3(sx * (w / 2.0 - 0.05), post_top + 0.26, zf + 0.05), Vector3(sx * (w / 2.0 - 0.05), post_top + 0.26, zp))
+		if o.get("marquee", false):
+			_saloon_marquee(body, w - 1.6, Vector3(0.0, post_top + 0.63, zp + 0.052))
 	else:
 		# a shed roof from under the eave down onto the beam: striped in a shop's colour, else tin
 		var yw := minf(PLINTH + S - 0.04, post_top + 0.55)
 		var yb := post_top + 0.14
 		var awning: Variant = o.get("awning", null)
+		var porch_tin := TIN.lerp(roof_colour, 0.44) if o.has("roof_tint") else TIN
 		var x := -w / 2.0
 		var i := 0
 		while x < w / 2.0 - 0.01:
 			var x2 := minf(x + (0.45 if awning != null else w), w / 2.0)
-			var col: Color = (awning if i % 2 == 0 else Color("#f4f0e4")) if awning != null else TIN
+			var col: Color = (awning if i % 2 == 0 else Color("#f4f0e4")) if awning != null else porch_tin
 			k.poly("color" if awning != null else "tin", [Vector3(x, yw, zf), Vector3(x2, yw, zf), Vector3(x2, yb, zp + 0.12), Vector3(x, yb, zp + 0.12)],
 				Vector3(0, 0.95, 0.3), col)
 			x = x2
 			i += 1
-	_posters(k, posts, door_lx, zp + 0.08, rng)
+	if o.get("posters", true):
+		_posters(k, posts, door_lx, zp + 0.08, rng)
 	# ---- the roof
 	var ridge := top
 	var front := String(o.get("front", "flat"))
 	if front == "gable":
-		ridge = VBld._gable(k, w, bd - 0.1, top + 0.04, 0.55, 0.22, "tin", Color("#b0584a") if paint.h > 0.9 or paint.h < 0.05 else Color("#a65a3e"), "planks_v", paint, TRIM)
+		ridge = VBld._gable(k, w, bd - 0.1, top + 0.04, 0.55, 0.22, "tin", roof_colour, SIDING, Color.WHITE, Color.WHITE, TIMBER)
+	elif front == "front_gable":
+		# Turn the shared gable so its ridge runs back from the porch and its framed end faces the lane.
+		var roof := VBld.Kit.new()
+		roof.material_overrides = k.material_overrides
+		ridge = VBld._gable(roof, bd, w - 0.1, top + 0.04, 0.67, 0.17, "tin", roof_colour, SIDING, Color.WHITE, Color.WHITE, TIMBER)
+		var roof_instance := MeshInstance3D.new()
+		roof_instance.mesh = roof.mesh()
+		roof_instance.rotation.y = PI / 2.0
+		body.add_child(roof_instance)
+		var vent := Vector3(0, top + 0.55, zf + 0.03)
+		_trim_box(k, vent, Vector3(0.55, 0.34, 0.08))
+		k.box("color", vent + Vector3(0, 0, 0.04), Vector3(0.43, 0.23, 0.02), Color("#442d24"))
+		for offset in [-0.07, 0.0, 0.07]:
+			_trim_box(k, vent + Vector3(0, offset, 0.05), Vector3(0.41, 0.03, 0.025))
 	else:
 		# a tin roof behind a false front
-		k.box("tin", Vector3(0, top + 0.08, -0.1), Vector3(w - 0.16, 0.12, bd - 0.3), TIN)
-		ridge = _false_front(node, k, w, zf, top, front, paint, o)
+		k.box("tin", Vector3(0, top + 0.08, -0.1), Vector3(w - 0.16, 0.12, bd - 0.3), o.get("roof_tint", TIN))
+		ridge = _false_front(node, k, w, zf, top, front, o)
 	# lanterns either side of the door
 	for sx in [-1.0, 1.0]:
 		var lx: float = door_lx + sx * 1.0
@@ -320,14 +371,111 @@ static func _facade(node: Node3D, w: float, d: float, rng: RandomNumberGenerator
 	return ridge
 
 
+static func _trim_box(k: VBld.Kit, centre: Vector3, size: Vector3, grain := Vector3.RIGHT) -> void:
+	k.box(TIMBER, centre, size, Color.WHITE, false, grain)
+
+
+static func _window_box(parent: Node3D, k: VBld.Kit, centre: Vector3, width: float, variant: int) -> void:
+	_trim_box(k, centre, Vector3(width, 0.19, 0.29))
+	k.box("color", centre + Vector3.UP * 0.095, Vector3(width - 0.08, 0.015, 0.22), Color("#48362c"))
+	var blooms := MeshInstance3D.new()
+	blooms.mesh = VP.flowers(variant)
+	blooms.scale = Vector3(width / 0.7, 0.65, 0.31)
+	blooms.position = centre + Vector3.UP * 0.11
+	blooms.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(blooms)
+
+
+## A two-tile timber planter with small flowering agaves for Dustwell's fenced gardens.
+static func garden_bed() -> ArrayMesh:
+	if _garden_bed != null:
+		return _garden_bed
+	var k := VBld.Kit.new()
+	k.box("planks", Vector3(0, 0.14, 0), Vector3(1.78, 0.28, 0.80), Color("#a36b46"))
+	k.box("ground_path", Vector3(0, 0.14, 0), Vector3(1.64, 0.29, 0.66), Color("#72503b"))
+	for side in [-1, 1]:
+		k.box("planks", Vector3(0, 0.29, side * 0.36), Vector3(1.81, 0.10, 0.09), WOOD)
+		k.box("planks", Vector3(side * 0.86, 0.29, 0), Vector3(0.09, 0.10, 0.73), WOOD)
+	for i in 4:
+		var root := Vector3(-0.60 + i * 0.40, 0.29, 0.05 if i % 2 == 0 else -0.05)
+		for j in 6:
+			var angle := float(j) * TAU / 6.0 + i * 0.71
+			var direction := Vector3(cos(angle), 0.0, sin(angle))
+			var side := direction.cross(Vector3.UP) * 0.055
+			var rise := 0.22 + 0.055 * float(j % 3)
+			var ridge := root + direction * 0.085 + Vector3.UP * rise * 0.60
+			var tip := root + direction * 0.19 + Vector3.UP * rise
+			k.poly("color", [root, ridge + side, tip, ridge], Vector3.UP, Color("#719750"))
+			k.poly("color", [root, ridge, tip, ridge - side], Vector3.UP, Color("#465f36"))
+		if i % 2 == 0:
+			k.box("color", root + Vector3.UP * 0.21, Vector3(0.035, 0.42, 0.035), Color("#6a7940"))
+			k.box("color", root + Vector3.UP * 0.43, Vector3(0.14, 0.13, 0.14), Color("#d77465"))
+			k.box("color", root + Vector3.UP * 0.50, Vector3(0.075, 0.06, 0.075), Color("#f2bc70"))
+	_garden_bed = k.mesh()
+	return _garden_bed
+
+
+## The balcony rail carries a wide burgundy sign with two banks of warm marquee bulbs.
+static func _saloon_marquee(parent: Node3D, width: float, centre: Vector3) -> void:
+	var sign := MeshInstance3D.new()
+	sign.name = "SaloonMarquee"
+	sign.position = centre
+	var k := VBld.Kit.new()
+	var gold := Color("#f4b869")
+	k.box("color", Vector3.ZERO, Vector3(width, 1.16, 0.13), Color("#752934"), true)
+	k.box("color", Vector3(0, 0, 0.066), Vector3(width - 0.12, 1.04, 0.03), gold, true)
+	k.box("color", Vector3(0, 0, 0.082), Vector3(width - 0.22, 0.94, 0.03), Color("#451c2d"), true)
+	var lamps: Array[StandardMaterial3D] = []
+	var keys := ["saloon_bulbs_a", "saloon_bulbs_b"]
+	for phase in keys.size():
+		var mat := StandardMaterial3D.new()
+		mat.albedo_color = Color("#d59150")
+		mat.emission_enabled = true
+		mat.emission = Color("#ffce75")
+		mat.emission_energy_multiplier = 1.55 if phase == 0 else 0.12
+		mat.roughness = 0.6
+		k.material_overrides[keys[phase]] = mat
+		lamps.append(mat)
+	var edge := width / 2.0 - 0.18
+	for i in 17:
+		var x := lerpf(-edge, edge, float(i) / 16.0)
+		_marquee_bulb(k, keys[i % 2], Vector3(x, 0.42, 0.102))
+		_marquee_bulb(k, keys[(i + 1) % 2], Vector3(x, -0.42, 0.102))
+	for side in [-1, 1]:
+		for i in 3:
+			_marquee_bulb(k, keys[i % 2], Vector3(edge * side, (i - 1) * 0.21, 0.102))
+		_star(k, Vector3(side * (edge - 0.31), -0.04, 0.100), 0.15, gold)
+	sign.mesh = k.mesh()
+	_words(sign, "OASIS", Vector3(0, 0.27, 0.106), gold.lightened(0.32), 0.0058)
+	_words(sign, "SALOON", Vector3(0, -0.06, 0.106), Color("#fff0bb"), 0.0115)
+	sign.ready.connect(func() -> void:
+		var blink := sign.create_tween().set_loops()
+		blink.tween_interval(0.52)
+		blink.tween_property(lamps[0], "emission_energy_multiplier", 0.12, 0.12)
+		blink.parallel().tween_property(lamps[1], "emission_energy_multiplier", 1.55, 0.12)
+		blink.tween_interval(0.52)
+		blink.tween_property(lamps[0], "emission_energy_multiplier", 1.55, 0.12)
+		blink.parallel().tween_property(lamps[1], "emission_energy_multiplier", 0.12, 0.12)
+	)
+	parent.add_child(sign)
+
+
+static func _marquee_bulb(k: VBld.Kit, key: String, centre: Vector3) -> void:
+	for i in 8:
+		var a := Vector2.from_angle(float(i) * TAU / 8.0) * 0.054
+		var b := Vector2.from_angle(float(i + 1) * TAU / 8.0) * 0.054
+		k.poly(key, [centre + Vector3(0, 0, 0.012), centre + Vector3(a.x, a.y, 0), centre + Vector3(b.x, b.y, 0)], Vector3.BACK)
+
+
 ## Fills a span of a front with windows (wide: shop windows; house; barred: small ones for the bars), or plain wall
 ## where none fit; returns each window's [centre, share of the wall].
 static func _openings(hb, a: float, b: float, y: float, mat: Material, kind: String) -> Array:
 	var span := b - a
 	if span < 0.05:
 		return []
-	var list: Array = {"wide": VBld.PACK_WIDE, "house": VBld.PACK_WINDOWS, "barred": ["win_small_1"]}.get(kind, VBld.PACK_WINDOWS)
-	var unit := 2.6 if kind == "wide" else 1.7
+	var list: Array = {"wide": VBld.PACK_WIDE, "house": VBld.PACK_WINDOWS,
+		"barred": ["win_small_1"], "cottage": ["win_small_1"]}.get(kind, VBld.PACK_WINDOWS)
+	var unit := 2.6 if kind == "wide" else (1.3 if kind == "cottage" else 1.7)
 	var n := int(span / unit)
 	if n < 1 and kind == "wide" and span >= 1.5:
 		list = VBld.PACK_WINDOWS
@@ -383,28 +531,28 @@ static func _railing(k: VBld.Kit, p0: Vector3, p1: Vector3) -> void:
 	var len := p0.distance_to(p1)
 	var mid := (p0 + p1) / 2.0
 	var along_x := absf(p1.x - p0.x) > absf(p1.z - p0.z)
-	k.box("planks", mid + Vector3(0, 0.82, 0), Vector3(len if along_x else 0.08, 0.08, 0.08 if along_x else len), TRIM)
+	_trim_box(k, mid + Vector3(0, 0.82, 0), Vector3(len if along_x else 0.08, 0.08, 0.08 if along_x else len),
+		Vector3.RIGHT if along_x else Vector3.BACK)
 	var n := maxi(2, int(len / 0.28))
 	for i in n + 1:
 		var p := p0.lerp(p1, float(i) / n)
-		k.box("planks", p + Vector3(0, 0.4, 0), Vector3(0.05, 0.8, 0.05), TRIM)
+		_trim_box(k, p + Vector3(0, 0.4, 0), Vector3(0.05, 0.8, 0.05), Vector3.UP)
 
 
 ## The false front over a store: a tall board across the street side, stepped up in the middle, arched or flat, with a
 ## cornice, a sign board (the shop's icon, or words), and for the jail a sheriff's star. Returns its top.
-static func _false_front(node: Node3D, k: VBld.Kit, w: float, zf: float, top: float, shape: String, paint: Color, o: Dictionary) -> float:
-	var face := paint.lightened(0.06)
+static func _false_front(node: Node3D, k: VBld.Kit, w: float, zf: float, top: float, shape: String, o: Dictionary) -> float:
 	var z := zf + 0.08
 	var base := top - 0.25
 	var hi := top + FALSE_FRONT
 	var side_hi := hi - (0.42 if shape in ["step", "arch"] else 0.0)
-	k.box("planks_v", Vector3(0, (base + side_hi) / 2.0, z), Vector3(w + 0.08, side_hi - base, 0.16), face)
-	k.box("planks", Vector3(0, side_hi + 0.05, z + 0.02), Vector3(w + 0.2, 0.1, 0.24), TRIM)
+	k.box(SIDING, Vector3(0, (base + side_hi) / 2.0, z), Vector3(w + 0.08, side_hi - base, 0.16))
+	_trim_box(k, Vector3(0, side_hi + 0.05, z + 0.02), Vector3(w + 0.2, 0.1, 0.24))
 	var peak := side_hi + 0.1
 	if shape == "step":
 		var sw := minf(w * 0.5, 2.6)
-		k.box("planks_v", Vector3(0, (side_hi + hi) / 2.0, z), Vector3(sw, hi - side_hi, 0.16), face)
-		k.box("planks", Vector3(0, hi + 0.05, z + 0.02), Vector3(sw + 0.14, 0.1, 0.24), TRIM)
+		k.box(SIDING, Vector3(0, (side_hi + hi) / 2.0, z), Vector3(sw, hi - side_hi, 0.16))
+		_trim_box(k, Vector3(0, hi + 0.05, z + 0.02), Vector3(sw + 0.14, 0.1, 0.24))
 		peak = hi + 0.1
 	elif shape == "arch":
 		var r := minf(w * 0.24, 1.2)
@@ -412,8 +560,8 @@ static func _false_front(node: Node3D, k: VBld.Kit, w: float, zf: float, top: fl
 		for i in seg:
 			var a0 := PI * float(i) / seg
 			var a1 := PI * float(i + 1) / seg
-			k.poly("planks_v", [Vector3(0, side_hi, z + 0.08), Vector3(cos(a0) * r, side_hi + sin(a0) * r * 0.5, z + 0.08), Vector3(cos(a1) * r, side_hi + sin(a1) * r * 0.5, z + 0.08)], Vector3.BACK, face)
-			k.box("planks", Vector3(cos((a0 + a1) / 2.0) * r, side_hi + sin((a0 + a1) / 2.0) * r * 0.5 + 0.04, z + 0.1), Vector3(0.36, 0.08, 0.1), TRIM)
+			k.poly(SIDING, [Vector3(0, side_hi, z + 0.08), Vector3(cos(a0) * r, side_hi + sin(a0) * r * 0.5, z + 0.08), Vector3(cos(a1) * r, side_hi + sin(a1) * r * 0.5, z + 0.08)], Vector3.BACK)
+			_trim_box(k, Vector3(cos((a0 + a1) / 2.0) * r, side_hi + sin((a0 + a1) / 2.0) * r * 0.5 + 0.04, z + 0.1), Vector3(0.36, 0.08, 0.1))
 		peak = side_hi + r * 0.5 + 0.1
 	# the sign board, centred on the front
 	var sy := base + (side_hi - base) * 0.55
@@ -421,11 +569,11 @@ static func _false_front(node: Node3D, k: VBld.Kit, w: float, zf: float, top: fl
 	if o.has("words"):
 		var text := String(o["words"])
 		var bw := minf(w - 0.5, 0.42 * text.length() + 0.5)
-		k.box("planks", Vector3(0, sy, z + 0.1), Vector3(bw, 0.62, 0.06), TRIM)
+		_trim_box(k, Vector3(0, sy, z + 0.1), Vector3(bw, 0.62, 0.06))
 		k.box("color", Vector3(0, sy, z + 0.135), Vector3(bw - 0.14, 0.5, 0.02), Color("#5a3424") if not o.has("icon") else brand.darkened(0.25))
 		_words(node, text, Vector3(0, sy, z + 0.15 - PORCH / 2.0), Color("#ffe7a8"))
 	elif o.has("icon"):
-		k.box("planks", Vector3(0, sy, z + 0.1), Vector3(1.7, 0.56, 0.06), TRIM)
+		_trim_box(k, Vector3(0, sy, z + 0.1), Vector3(1.7, 0.56, 0.06))
 		k.box("color", Vector3(0, sy, z + 0.135), Vector3(1.5, 0.42, 0.02), brand.darkened(0.25))
 		var icon := MeshInstance3D.new()
 		icon.mesh = VP.icon(String(o["icon"]))
@@ -433,15 +581,17 @@ static func _false_front(node: Node3D, k: VBld.Kit, w: float, zf: float, top: fl
 		node.add_child(icon)
 	if o.get("star", false):
 		_star(k, Vector3(0, minf(peak - 0.5, sy + 0.75), z + 0.1), 0.34, BRASS)
+	elif o.get("marquee", false):
+		_star(k, Vector3(0, peak - 0.31, z + 0.1), 0.20, BRASS)
 	return peak
 
 
 ## Big painted letters on a sign board, in the shared semibold heading font.
-static func _words(node: Node3D, text: String, p: Vector3, col: Color) -> void:
+static func _words(node: Node3D, text: String, p: Vector3, col: Color, pixel_size := 0.0068) -> void:
 	var l := Label3D.new()
 	load("res://scripts/gfx/world_lettering.gd").apply(l, text)
 	l.font_size = 64
-	l.pixel_size = 0.0068
+	l.pixel_size = pixel_size
 	l.outline_size = 0
 	l.modulate = col
 	l.position = p

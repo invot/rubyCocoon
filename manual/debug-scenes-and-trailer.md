@@ -52,6 +52,8 @@ godot --headless --path . -- --scene=exteriors --town=caccoon --verbose=1  # no 
 - `--scene=flow` is a scripted run through the whole story; `--scene=sim --n=10` runs simulated auto battles.
 - `--scene=tutorial --lesson=attack|defend|potions|sling` plays one Coastal Path teacher's guided battle.
 - `--scene=puzzles` solves every road puzzle; `--scene=wilds` covers roaming wild beasts, sneak attacks, chases, ambushes and fleeing.
+- `--scene=lake-fill` calls Dustwell Channel's lake back with Torrent on an isolated save, taking the film's shots and the lake after the reload (`--shots=dir`).
+- `--scene=kelpwick-tower` walks from the high street to the forest terrace, checks the cargo workroom and exercises the exterior spiral in both directions. Add `--touch` to tap the stairs, or `--shots=res://build/shots/kelpwick-tower` to capture the tower, workroom and stair transitions in a real window.
 - `--scene=skytower` rides the Hoobertus; `--scene=knock` knocks on locked doors.
 
 ```sh
@@ -72,7 +74,8 @@ godot --headless --path . -- --scene=flutelesson                        # the gu
 godot --headless --path . -- --scene=mascot                             # mascots' signature moves: the rules, teaching at Lv 39 / 40, another line, a merge
 godot --path . -- --scene=mascot --plaque=1 --pages=2 --shot=C:/tmp/q.png   # read Cocoon Cove's statue plaque
 godot --headless --path . -- --scene=capture                            # eggs-only rules: Uncle Rafe's lesson, the arena's flute rule, no capture songs, egg chance with gear
-godot --headless --path . -- --scene=puzzles                            # solves every road puzzle (bridge, cliff, rockslide, ice, checkpoint, warden, sentinel)
+godot --headless --path . -- --scene=puzzles                            # solves the footbridge, cliff, ice, checkpoint, warden, sentinel
+godot --headless --path . -- --scene=mesa-trail --save_dir=res://build/mesa_trail_test/saves/ --prefs_path=res://build/mesa_trail_test/settings.cfg  # canyon detour, cave, repair, and old save
 godot --headless --path . -- --scene=wilds                              # roaming wild beasts: sneak attack, chase, ambush, flee
 godot --path . -- --scene=marks --shot=C:/tmp/k.png                     # the !, blue ! and ? marks
 godot --path . -- --scene=spiral --kind=ambush --wait=0.6 --shot=C:/tmp/s.png   # the battle spiral (sneak / wild / ambush)

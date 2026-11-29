@@ -8,13 +8,41 @@ extends RefCounted
 ##   statue        one of the Three Sleeping Statues ("beast": its likeness); they don't wake yet
 ##   star_mark     a star cut on one of Valkoog's landings ("size" 1-6)
 ##   conduit       the gear-iron pipe the wind bared once the air guardian was calmed at Valkoog
+##   guide         the person in the hat a size too big beside every pool (scaraba_desert.gd OASES): a silly line,
+##                 then a useful one that follows the chapter (the band's debt, the star, the trail, the town)
 ## The "desert_pyramid" spec: the sandstone dressing of its terraces (valkoog_pyramid.gd), as one silent
 ## story object on a tile nobody can stand beside.
 const Pyramid = preload("res://scripts/gfx/valkoog_pyramid.gd")
 const StarLocks = preload("res://scripts/world/star_locks.gd")
 const VA = preload("res://scripts/gfx/voxel_assets.gd")
 const ItemDB = preload("res://scripts/data/item_db.gd")
+const Desert = preload("res://scripts/world/scaraba_desert.gd")
+const Person = preload("res://scripts/gfx/voxel_person.gd")
 const STATUES := {"owl": "an owl", "snake": "a coiled serpent", "cat": "a long-eared cat"}
+## One for each pool in scaraba_desert.gd OASES, in its order: a big straw hat each, a silly line each.
+const GUIDES := [
+	{"name": "Hat Lady Oona", "model": "tf10", "shirt": "#c2683f", "pants": "#3c4554", "hair": "#493227",
+		"skin": "#d2a579", "shoes": "#603e31", "straw": "#e2c489", "band": "#b9583e",
+		"line": "This hat keeps the sun off my face. All of it. I haven't seen my own face since spring."},
+	{"name": "Brim Bob", "model": "tf2", "shirt": "#477e78", "pants": "#494255", "hair": "#292620",
+		"skin": "#b47850", "shoes": "#49392f", "straw": "#d8b875", "band": "#30766a",
+		"line": "The hat's for the heat. The second hat under it is for the heat that gets past the first hat."},
+	{"name": "Shade Sam", "model": "tf30", "shirt": "#87629b", "pants": "#3b504f", "hair": "#684531",
+		"skin": "#e2b784", "shoes": "#513b36", "straw": "#e6cd94", "band": "#78569b",
+		"line": "I've been out here so long the sand thinks I'm a rock. A very fashionable rock."},
+	{"name": "Parasol Pip", "model": "tf13", "shirt": "#b93646", "pants": "#3a3040", "hair": "#241d18",
+		"skin": "#d8a880", "shoes": "#4a3a2a", "straw": "#dcc07e", "band": "#b8863a",
+		"line": "My hat's so wide the birds use it as a landing strip. I charge them in crumbs."},
+	{"name": "Sunhat Sil", "model": "tf29", "shirt": "#3a6ab8", "pants": "#2a2a3a", "hair": "#5a3a24",
+		"skin": "#e8c0a0", "shoes": "#3a3020", "straw": "#cfae63", "band": "#3a6ab8",
+		"line": "I walked out here to find myself. Found the hat instead. Honestly, better trade."},
+	{"name": "Umbrella Moss", "model": "tf62", "shirt": "#3a8a4a", "pants": "#3a4030", "hair": "#2a2418",
+		"skin": "#c89870", "shoes": "#40382c", "straw": "#d6bb78", "band": "#6a8a3a",
+		"line": "They say you can't fold a desert. I've been trying all week. This hat's the only thing holding me together."},
+	{"name": "Wide-Brim Wen", "model": "tf74", "shirt": "#7a4aa8", "pants": "#2e2a3a", "hair": "#3a2a1a",
+		"skin": "#b98a62", "shoes": "#463428", "straw": "#e0c68a", "band": "#a82a3a",
+		"line": "Water! Wonderful stuff. My hat can't swim, so I do the drinking for both of us."},
+]
 
 
 static func objects(map: Dictionary) -> Array:
@@ -43,6 +71,11 @@ static func objects(map: Dictionary) -> Array:
 			_:
 				continue
 		out.append(o)
+	# A person in a large hat at every pool (something silly, then something that helps with the way on).
+	if map.get("streamed_desert", false):
+		for i in Desert.OASES.size():
+			out.append({"kind": "story", "id": "desert_sight", "sight": "guide", "guide": i, "name": GUIDES[i]["name"],
+				"pos": Desert.OASES[i] + Desert.OASIS_GUIDE, "facing": Vector2i.DOWN, "still": true, "scene": _guide(i)})
 	# the pyramid's dressing: blocking, so it stays on its own tile (inside the temple's footprint) and nobody walks there
 	var spec: Dictionary = map.get("desert_pyramid", {})
 	if not spec.is_empty() and map.has("elev"):
@@ -67,6 +100,9 @@ static func talk(world, n: Dictionary) -> void:
 		"reeds":
 			GameState.set_flag("oasis_reed_pool")
 			await Story.say(["Reeds rattle round a pool of clear water. Dragonflies skim it. It's the quietest place for miles."])
+		"guide":
+			var guide: Dictionary = GUIDES[int(n.get("guide", 0)) % GUIDES.size()]
+			await Story.say([String(guide["line"]), _guide_tip()], String(n.get("name", "")))
 		"cactus":
 			await Story.say(["A tall old cactus. It seems to be holding its breath while you look at it."
 				if not GameState.flag("cactus_heard") else "The cactus keeps quiet while you watch it. It only sings with your back turned."])
@@ -96,6 +132,61 @@ static func talk(world, n: Dictionary) -> void:
 			GameState.set_flag("valkoog_landings")
 			await Story.say(["A star is cut into the landing, wider than the one below it. Its points are numbered from the top, going round clockwise."
 				if int(n.get("size", 1)) > 1 else "A small star is cut into the first landing, its points numbered from the top, going round clockwise."])
+
+
+## What the person in the hat tells you, after the silly line: the next thing the desert asks of you.
+static func _guide_tip() -> String:
+	if not GameState.flag("band_freed"):
+		return "The pale track from the Mesa Trail ends at five stone plates. Five folk must stand on them at once. Four musicians would just do it, if someone settled their tab at the Oasis Saloon."
+	if not Desert.open(GameState.flags):
+		return "Now ask each of the Rubywave Five for a different plate, then take the one left over. The way north opens from there."
+	if not GameState.flag("desert_crossed"):
+		return "The trail to Scaraba is the pale sand. Stick to it. Out in the open dunes, the desert walks you in circles."
+	return "Scaraba's gate is north of here. Rosa's saloon in town pours the coldest drink in the desert."
+
+
+## The person in the hat: a townsperson under a straw hat deliberately a size too large for them.
+static func _guide(i: int) -> Node3D:
+	var g: Dictionary = GUIDES[i]
+	var actor := Person.build({"model": g["model"], "shirt": g["shirt"], "pants": g["pants"], "hair": g["hair"],
+		"skin": g["skin"], "shoes": g["shoes"]})
+	var straw := _mat(Color(g["straw"]))
+	var band := _mat(Color(g["band"]))
+	var skeleton: Skeleton3D = actor.get_meta("skeleton")
+	var head := skeleton.find_bone("head")
+	var mount := BoneAttachment3D.new()
+	mount.bone_idx = head
+	skeleton.add_child(mount)
+	var hat := Node3D.new()
+	hat.name = "Hat"
+	mount.add_child(hat)
+	# (it sits on the head's bone, so the crown clears the hair and tips with a nod, as the Brimwheel brothers' do)
+	var head_scale := Person.SCALE * Person.HEAD_SCALE
+	var head_y := skeleton.get_bone_global_rest(head).origin.y * Person.SCALE
+	hat.position.y = (Person.height() - 0.01 - head_y) / head_scale
+	hat.scale = Vector3.ONE / head_scale
+	# (worn tipped back, so the face is still in the shade under it)
+	hat.rotation = Vector3(-0.30, -0.28 + 0.19 * i, 0)
+	var brim := CylinderMesh.new()
+	brim.top_radius = 0.40
+	brim.bottom_radius = 0.46
+	brim.height = 0.055
+	brim.radial_segments = 24
+	_mesh(hat, brim, Vector3(0, 0.02, 0), straw)
+	var crown := CylinderMesh.new()
+	crown.top_radius = 0.17
+	crown.bottom_radius = 0.27
+	crown.height = 0.32
+	crown.radial_segments = 20
+	_mesh(hat, crown, Vector3(0, 0.185, 0), straw)
+	var ribbon := CylinderMesh.new()
+	ribbon.top_radius = 0.272
+	ribbon.bottom_radius = 0.279
+	ribbon.height = 0.07
+	ribbon.radial_segments = 20
+	_mesh(hat, ribbon, Vector3(0, 0.08, 0), band)
+	Person.face(actor, Vector2i.DOWN)
+	return actor
 
 
 static func _mat(c: Color, rough := 1.0) -> StandardMaterial3D:

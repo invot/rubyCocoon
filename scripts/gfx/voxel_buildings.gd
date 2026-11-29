@@ -72,8 +72,10 @@ static func shop_height(style_name: String) -> float:
 
 class Kit:
 	var surf := {}
+	var material_overrides := {}
 
-	func box(mat: String, c: Vector3, s: Vector3, col := Color.WHITE, bottom := false) -> void:
+	## World-unit UVs, optionally running U along the beam instead of the default planar projection.
+	func box(mat: String, c: Vector3, s: Vector3, col := Color.WHITE, bottom := false, uv_axis := Vector3.ZERO) -> void:
 		var h := s * 0.5
 		var faces := [
 			[Vector3(0, 1, 0), [Vector3(-h.x, h.y, -h.z), Vector3(h.x, h.y, -h.z), Vector3(h.x, h.y, h.z), Vector3(-h.x, h.y, h.z)]],
@@ -87,6 +89,7 @@ class Kit:
 		var arr := _arrays(mat)
 		for f in faces:
 			var n: Vector3 = f[0]
+			var across := n.cross(uv_axis)
 			var q: Array = f[1]
 			var sh: float = SHADE[n] if mat != "glow" else 1.0
 			var cc := Color(col.r * sh, col.g * sh, col.b * sh, col.a)
@@ -99,7 +102,7 @@ class Kit:
 				arr[0].append(v)
 				arr[1].append(n)
 				arr[2].append(cc)
-				arr[3].append(Kit.planar_uv(v, n))
+				arr[3].append(Kit.planar_uv(v, n) if across == Vector3.ZERO else Vector2(v.dot(uv_axis), (v - c).dot(across)))
 
 	## A flat polygon (3 or 4 corners, any order around its edge) facing `n`: roof slopes, gable ends, eaves.
 	## `uv_axis` runs along the texture's rows (roof tiles run along the ridge); world units, like the boxes.
@@ -155,7 +158,9 @@ class Kit:
 			arrays[Mesh.ARRAY_TEX_UV] = arr[3]
 			m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 			var mat: Material
-			if key == "color":
+			if material_overrides.has(key):
+				mat = material_overrides[key]
+			elif key == "color":
 				mat = VT.color_material()
 			elif key == "glow":
 				mat = VT.glow_material()
@@ -265,6 +270,8 @@ static func build(b: Dictionary, style_name: String) -> Node3D:
 		"hideout" when b.get("well", false):
 			# Dustwell's well (docs/dustwell-water-arc.md): its way in is the climb down into the beavers' cave
 			_well(node, w, d, bool(b.get("well_full", false)))
+		"hideout" when b.get("cliff_cave", false):
+			_cliff_cave_recess(node, door_lx, -d * 0.5)
 		"hideout":
 			# a rocky outcrop, tall enough to tunnel into, with a timbered mine entrance in its face
 			var rock := VA.instance_footprint("mountain_4", d + 0.4, w + 0.6)
@@ -1589,6 +1596,19 @@ static func _mine_entrance(node: Node3D, door_lx: float, fz: float) -> void:
 		node.add_child(mi)
 
 
+## The terrain meshes form the mouth. This recess sits entirely behind the cliff face.
+static func _cliff_cave_recess(node: Node3D, x: float, z: float) -> void:
+	var stone := Kit.new()
+	var rock := Color("#614237")
+	stone.box("ground_rock", Vector3(x, -0.054, z - 0.84), Vector3(2.5, 0.1, 1.68), rock)
+	for side in [-1, 1]:
+		stone.box("cliff_sandstone", Vector3(x + side * 1.25, 1.18, z - 0.88), Vector3(0.1, 2.5, 1.75), rock)
+	stone.box("color", Vector3(x, 1.17, z - 1.72), Vector3(2.6, 2.5, 0.1), Color("#1b1412"))
+	var recess := MeshInstance3D.new()
+	recess.mesh = stone.mesh()
+	node.add_child(recess)
+
+
 # ---------------------------------------------------------------- shops
 static func _shop(k: Kit, w: float, d: float, st: Dictionary, look: Dictionary, shop: String, door_lx: float, rng: RandomNumberGenerator) -> void:
 	var trim := Color(look.get("trim", st["trim"]))
@@ -2064,7 +2084,7 @@ static func _slope(k: Kit, tex: String, pts: Array, col: Color, along: Vector3) 
 
 ## A pitched roof whose ridge runs along x: two slopes, gable-end walls under them, a ridge cap and thin eaves.
 ## `slope` is rise over run; the roof hangs `ov` past the walls.
-static func _gable(k: Kit, w: float, d: float, top: float, slope: float, ov: float, tex: String, col: Color, wall_tex: String, wall_col: Color, trim: Color) -> float:
+static func _gable(k: Kit, w: float, d: float, top: float, slope: float, ov: float, tex: String, col: Color, wall_tex: String, wall_col: Color, trim: Color, trim_tex := "color") -> float:
 	var hw := w / 2.0 + 0.15
 	var hd := d / 2.0 + ov
 	var rh := hd * slope
@@ -2073,7 +2093,7 @@ static func _gable(k: Kit, w: float, d: float, top: float, slope: float, ov: flo
 	for sz in [-1.0, 1.0]:
 		_slope(k, tex, [Vector3(-hw, y0, hd * sz), Vector3(hw, y0, hd * sz), Vector3(hw, ridge, 0), Vector3(-hw, ridge, 0)], col if sz > 0 else col.darkened(0.06), Vector3.RIGHT)
 		# the eaves' edge, so the roof has some thickness from below
-		k.box("color", Vector3(0, y0 - 0.03, hd * sz), Vector3(hw * 2.0, 0.07, 0.07), trim)
+		k.box(trim_tex, Vector3(0, y0 - 0.03, hd * sz), Vector3(hw * 2.0, 0.07, 0.07), trim, false, Vector3.RIGHT if trim_tex != "color" else Vector3.ZERO)
 	# gable ends: the wall carries on up to the roof's underside, and the front and back walls rise to meet the slopes,
 	# so the space under the roof is closed (no wedge between the walls and the eaves to see in through)
 	var gw := (w - 0.2) / 2.0

@@ -9,6 +9,7 @@ const MapLoader = preload("res://scripts/world/map_loader.gd")
 const DesertCrossing = preload("res://scripts/world/desert_crossing.gd")
 const Rubywave = preload("res://scripts/story/rubywave.gd")
 const Terrain = preload("res://scripts/world/terrain_mesh.gd")
+const RopeBridge = preload("res://scripts/gfx/rope_bridge.gd")
 const DesertTerrain = preload("res://scripts/world/terrain_stream.gd")
 const ScarabaDesert = preload("res://scripts/world/scaraba_desert.gd")
 const Elev = preload("res://scripts/world/elevation.gd")
@@ -55,12 +56,15 @@ const TempleProps = preload("res://scripts/gfx/temple_props.gd")
 const HouseBuilder = preload("res://scripts/gfx/house_builder.gd")
 const WaterShader = preload("res://scripts/gfx/water.gdshader")
 const TideWater = preload("res://scripts/gfx/tide_water.gd")
+## the water mages' sanctuary's deep well and sunken channel (sanctuary.gd)
+const Sanctuary = preload("res://scripts/gfx/sanctuary.gd")
 const Shoreline = preload("res://scripts/world/shoreline.gd")
 const UIKit = preload("res://scripts/ui/ui_kit.gd")
 const CompanyBrand = preload("res://scripts/gfx/company_brand.gd")
 
 ## The camera sits behind and above the player, looking down at about 32 degrees outdoors and 29 indoors (lower and
 ## closer than a top-down view, so walls and buildings are seen from the front, as in the PS2 games).
+const SkyTower = preload("res://scripts/gfx/skytower_hut.gd")
 const CAM_OFFSET := Vector3(0, 7.0, 11.0)
 const CAM_OFFSET_ROOM := Vector3(0, 4.6, 8.2)
 ## the point the camera looks at, above the player's feet
@@ -172,6 +176,9 @@ var fishing: Node3D = null
 ## the people fishing (npc "rod"), each with their "Line"
 var rod_lines: Array = []
 var bobbers: Array = []
+## The boats moored in the water (see _build_boats), for a scene that has to lift one with a rising lake
+## (Story._lake_fill_scene).
+var boat_nodes: Array = []
 ## Beast Center relics: "healer" / "incubator" -> {"node", "glass", "slots", "light", "ring", "egg"}
 var machines := {}
 ## the healing chamber's glow
@@ -202,6 +209,9 @@ static var _scenery_cache := {}
 var _scenery_root: Node3D
 var _scenery_key := ""
 var _scenery_state := {}
+var _roof_ground := {}
+var _roof_bird: Node3D
+var _roof_environment: Environment
 
 
 func build(id: String, cooperative := false) -> void:
@@ -221,58 +231,18 @@ func build(id: String, cooperative := false) -> void:
 		# a town of its own look among its biome's (Dustwell's western main street: frontier_builder.gd)
 		biome["style"] = map["style"]
 	interior = map["kind"] == "interior"
-	if bare:
-		map["npcs"] = []
-		map["items"] = []
-	if not set_without.is_empty():
-		var furniture: Dictionary = map.get("furniture", {})
-		for t in furniture.keys():
-			if furniture[t] in set_without:
-				furniture.erase(t)
-				MapGen.set_t(map, t.x, t.y, MapGen.IFLOOR)
-	else:
-		for n in Story.extra_npcs(map):
-			map["npcs"].append(n)
-	if map_id.get_slice("#", 0) == "kelpwick":
-		for n in map["npcs"]:
-			if n.has("look"):
-				n["look"] = n["look"].duplicate()
-				n["look"]["islander"] = true
-				n["look"]["glasses"] = false
-				n["look"].erase("hat")
+	_add_map_people()
 	if interior:
-		await _build_room()
-		refresh_kennel()
+		if map.has("spiral_building"):
+			await _build_spiral_roof()
+		else:
+			await _build_room()
+			refresh_kennel()
 	else:
-		# Fingerprint the fresh story-adjusted layout and door paint. Unrelated
-		# inventory/phone flags must not throw away an otherwise unchanged town.
-		for b in map["buildings"]:
-			b["locked"] = Places.door_locked(b)
-		_scenery_key = map_id + ":" + str(hash(map))
-		if map.has("streamed_desert") or not _restore_scenery():
-			_build_environment()
-			await _build_terrain()
-			build_progress.emit(0.3)
-			await _build_checkpoint()
-			await _plan_round_huts()
-			await _plan_houses()
-			build_progress.emit(0.45)
-			await _build_checkpoint()
-			await _build_scatter()
-			build_progress.emit(0.6)
-			await _build_checkpoint()
-			await _build_backdrop()
-			build_progress.emit(0.7)
-			await _build_checkpoint()
-			_build_buildings()
-			if map["kind"] == "town":
-				await _build_street_props()
-			await _build_checkpoint()
-			_build_statue()
-			_build_payphone()
-			_capture_scenery()
+		await _build_outdoor_scenery()
 		if map.has("streamed_desert"):
 			Rubywave.build(self)
+			_build_edge_veil()
 		_build_obstacles()
 		weapon_obstacles = WeaponObstacles.new()
 		add_child(weapon_obstacles)
@@ -300,6 +270,99 @@ func build(id: String, cooperative := false) -> void:
 	if not cooperative:
 		_spawn_wilds.call_deferred()
 		set_process(true)
+
+
+func _add_map_people() -> void:
+	if bare:
+		map["npcs"] = []
+		map["items"] = []
+	if not set_without.is_empty():
+		var furniture: Dictionary = map.get("furniture", {})
+		for t in furniture.keys():
+			if furniture[t] in set_without:
+				furniture.erase(t)
+				MapGen.set_t(map, t.x, t.y, MapGen.IFLOOR)
+	else:
+		for n in Story.extra_npcs(map):
+			map["npcs"].append(n)
+	if map_id.get_slice("#", 0) == "kelpwick":
+		for n in map["npcs"]:
+			if n.has("look"):
+				n["look"] = n["look"].duplicate()
+				n["look"]["islander"] = true
+				n["look"]["glasses"] = false
+				n["look"].erase("hat")
+
+
+func _build_outdoor_scenery() -> void:
+	# Fingerprint the fresh story-adjusted layout and door paint. Unrelated
+	# inventory/phone flags must not throw away an otherwise unchanged town.
+	for b in map["buildings"]:
+		b["locked"] = Places.door_locked(b)
+	_scenery_key = map_id + ":" + str(hash(map))
+	if map.has("streamed_desert") or not _restore_scenery():
+		_build_environment()
+		await _build_terrain()
+		build_progress.emit(0.3)
+		await _build_checkpoint()
+		await _plan_round_huts()
+		await _plan_houses()
+		build_progress.emit(0.45)
+		await _build_checkpoint()
+		await _build_scatter()
+		build_progress.emit(0.6)
+		await _build_checkpoint()
+		await _build_backdrop()
+		build_progress.emit(0.7)
+		await _build_checkpoint()
+		_build_buildings()
+		if map["kind"] == "town":
+			await _build_street_props()
+		await _build_checkpoint()
+		_build_statue()
+		_build_payphone()
+		_capture_scenery()
+
+
+## Use the actual outdoor map for the roof view and return its scenery to the street cache.
+func _build_spiral_roof() -> void:
+	var roof := map
+	var roof_id := map_id
+	map_id = roof["parent"]
+	map = MapLoader.load_map(map_id, GameState.flags)
+	interior = false
+	_add_map_people()
+	await _build_outdoor_scenery()
+	var street_origin := _spiral_origin()
+	for f in building_fades:
+		_load_building(f)
+		_set_building_opacity(f, 1.0)
+		var node: Node3D = f["node"]
+		node.show()
+		node.process_mode = Node.PROCESS_MODE_INHERIT
+		f["opacity"] = 1.0
+		if f["b"].get("exterior_spiral", false):
+			_roof_bird = node.get_node_or_null("Bird")
+			if _roof_bird != null:
+				_roof_bird.hide()
+		await _build_checkpoint()
+	_roof_ground = {"ground_h": ground_h, "_lifts": _lifts}
+	map = roof
+	map_id = roof_id
+	interior = true
+	doors.clear()
+	ground_h = {}
+	_lifts = PackedByteArray()
+	_scenery_root.position = _spiral_origin() - street_origin
+	var outdoor: WorldEnvironment = _scenery_root.get_node("OutdoorEnvironment")
+	_roof_environment = outdoor.environment
+	var vista := _roof_environment.duplicate() as Environment
+	vista.sky = SkyTower.rooftop_sky()
+	vista.fog_light_color = Color("#bcdce4")
+	outdoor.environment = vista
+	var cays := SkyTower.offshore_cays()
+	cays.position = Vector3(0, _scenery_root.position.y, 0)
+	add_child(cays)
 
 
 func _capture_scenery() -> void:
@@ -344,6 +407,12 @@ func retain_scenery() -> void:
 	var state := {"root": _scenery_root}
 	for field in SCENERY_FIELDS:
 		state[field] = _scenery_state["map"] if field == "map" else get(field)
+	if not _roof_ground.is_empty():
+		state.merge(_roof_ground, true)
+		_scenery_root.position = Vector3.ZERO
+		(_scenery_root.get_node("OutdoorEnvironment") as WorldEnvironment).environment = _roof_environment
+		if is_instance_valid(_roof_bird):
+			_roof_bird.show()
 	state["spinners"] = spinners.filter(func(n): return is_instance_valid(n) and _scenery_root.is_ancestor_of(n))
 	state["bobbers"] = bobbers.filter(func(b): return is_instance_valid(b[0]) and _scenery_root.is_ancestor_of(b[0]))
 	remove_child(_scenery_root)
@@ -538,8 +607,8 @@ func spawn_at(key, face := Vector2i.ZERO) -> void:
 		p = key
 	elif map["spawns"].has(key):
 		p = map["spawns"][key]
-	# An older desert save might be standing where a mesa, cactus or performer now is.
-	if map.has("streamed_desert") and Rect2i(0, 0, map["w"], map["h"]).has_point(p) and not _walkable(p):
+	# Older saves can land on a cliff or prop after a Mesa Trail or desert layout change.
+	if (map_id == "route4" or map.has("streamed_desert")) and Rect2i(0, 0, map["w"], map["h"]).has_point(p) and not _walkable(p):
 		p = _free_tile_near(p, false)
 	if p.x < 0 or not _walkable(p):
 		p = map["spawns"].get("start", map["spawns"].values()[0] if map["spawns"].size() > 0 else Vector2i(map["w"] / 2, map["h"] / 2))
@@ -573,6 +642,15 @@ func spawn_at(key, face := Vector2i.ZERO) -> void:
 		(_ground_mesh as DesertTerrain).stream_at(self, player_pos, true)
 		_update_desert_haze()
 	_place_camera(true)
+	# Set the arrival pose before the viewport wakes. Main releases the walk with the fade-in.
+	if typeof(key) == TYPE_STRING and key == "from_spiral" and map.has("spiral_building"):
+		busy = true
+		var points := _spiral_points(false)
+		player.position = points[0]
+		var heading: Vector3 = points[1] - points[0]
+		VPer.face_yaw(player, atan2(heading.x, heading.z))
+		cam_target = player.position
+		_place_camera(true)
 	# come in by a door, it swings shut behind you as the room fades in
 	if room_walls != null and typeof(key) == TYPE_STRING and (key == "entry" or String(key).begins_with("from_")):
 		for d in [-facing, Vector2i(0, -1), Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1)]:
@@ -747,6 +825,18 @@ func _multimesh_one(mesh: Mesh, xforms: Array, mat: Material, shadows: bool, cul
 	return mi
 
 
+## The columns of row y that are built tile by tile: all of them, except on the streamed desert, where only its set
+## pieces' "detail_rects" are; the open sand between them is laid section by section (terrain_stream.gd).
+func _span_cols(y: int) -> Array:
+	if not map.has("detail_rects"):
+		return range(map["w"])
+	var cols := []
+	for r: Rect2i in map["detail_rects"]:
+		if y >= r.position.y and y < r.end.y:
+			cols.append_array(range(r.position.x, r.end.x))
+	return cols
+
+
 func _xf(pos: Vector3, rot_y := 0.0, s := 1.0) -> Transform3D:
 	return Transform3D(Basis(Vector3.UP, rot_y).scaled(Vector3(s, s, s)), pos)
 
@@ -787,6 +877,23 @@ func _build_environment() -> void:
 	env.fog_light_color = Color(biome["sky_hz"])
 	env.fog_density = float(biome.get("fog", 0.0015))
 	env.fog_sky_affect = 0.0
+	if map.get("natural_edges", false):
+		# (a map that runs on into open country, _build_far_land: past everything the play camera reaches, the land
+		# fades into the sky behind it, so the ground and the far mesas meet the horizon without a line; thin enough
+		# that the mesas still stand out in it)
+		env.fog_mode = Environment.FOG_MODE_DEPTH
+		env.fog_density = 0.85
+		env.fog_aerial_perspective = 0.7
+		env.fog_depth_begin = 50.0
+		env.fog_depth_end = 260.0
+		env.fog_depth_curve = 1.4
+		# and the sky over open country its own clear blue, carried well down towards the horizon, rather than the
+		# warm grey mixed into it elsewhere (it is in view behind the hero in the Torrent film, story.gd)
+		var sm := env.sky.sky_material as ProceduralSkyMaterial
+		if sm != null:
+			sm.sky_top_color = Color(biome["sky_top"])
+			sm.sky_horizon_color = Color(biome["sky_hz"]).lerp(Color("#8cbcdf"), 0.7)
+			sm.sky_curve = 0.6
 	if map.get("sandstorm", false):
 		# the Dune Road's sandstorm (story.gd): thick, sand-coloured air, the road fading out a few tiles off
 		env.fog_light_color = STORM_SAND
@@ -802,6 +909,7 @@ func _build_environment() -> void:
 		env.ambient_light_color = Color(biome["sun"]).lerp(STORM_SAND, 0.35)
 		env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	var we := WorldEnvironment.new()
+	we.name = "OutdoorEnvironment"
 	we.environment = env
 	add_child(we)
 	var sun := DirectionalLight3D.new()
@@ -904,6 +1012,76 @@ func _puff_texture() -> Texture2D:
 	return t
 
 
+# ================================================================ the desert's rim
+## Walking out of the Scaraba Desert's open sand, away from its two gates: the map's rim is blank sand, and as the hero
+## nears it a wash of warm yellow and drifting sand texture folds in over the screen, a little at EDGE_VEIL_FAR tiles
+## out and all the way at the rim, so the sand's end is never a bare cut. Step through and the map fades out and sets
+## them down where they came in (desert_crossing.gd use_exit).
+const EDGE_VEIL_FAR := 9.0
+## the wash's yellow: the desert's own pale sand, warmer
+const EDGE_VEIL_TINT := Color("#e8d28f")
+## 0..1: how strongly the veil is drawn now (eased towards the rim's nearness each frame)
+var _edge_veil_amount := 0.0
+var _edge_veil: CanvasLayer
+var _edge_veil_tint: ColorRect
+var _edge_veil_sand: TextureRect
+
+
+## The veil over the desert's rim: a warm yellow wash with the sand's own texture tiled over it, drawn over the ground
+## and under every window and control.
+func _build_edge_veil() -> void:
+	_edge_veil = CanvasLayer.new()
+	_edge_veil.name = "EdgeVeil"
+	_edge_veil.layer = 1
+	add_child(_edge_veil)
+	_edge_veil_tint = ColorRect.new()
+	_edge_veil_tint.color = Color(EDGE_VEIL_TINT, 0.0)
+	_edge_veil_tint.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_edge_veil_tint.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_edge_veil.add_child(_edge_veil_tint)
+	_edge_veil_sand = TextureRect.new()
+	_edge_veil_sand.texture = VT.terrain("top_sand", String(biome["sand"]))
+	_edge_veil_sand.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
+	_edge_veil_sand.stretch_mode = TextureRect.STRETCH_TILE
+	_edge_veil_sand.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_edge_veil_sand.modulate = Color(1, 1, 1, 0)
+	_edge_veil_sand.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_edge_veil_sand.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_edge_veil.add_child(_edge_veil_sand)
+	_edge_veil.visible = false
+
+
+## How near the hero is to a way out of the desert's open sand: 0 on the sand, 1 at the rim. The two gates (the Mesa
+## Trail's, south, and Scaraba's, north) are the path, so the veil keeps clear of them.
+func _desert_edge_nearness() -> float:
+	var p := player_pos
+	var w: int = map["w"]
+	var h: int = map["h"]
+	var nearest := INF
+	if absi(p.x - ScarabaDesert.NORTH.x) > 3:
+		nearest = minf(nearest, float(p.y))
+	if absi(p.x - ScarabaDesert.SOUTH.x) > 3:
+		nearest = minf(nearest, float(h - 1 - p.y))
+	nearest = minf(nearest, float(p.x))
+	nearest = minf(nearest, float(w - 1 - p.x))
+	return clampf(1.0 - nearest / EDGE_VEIL_FAR, 0.0, 1.0)
+
+
+func _update_edge_veil(delta: float) -> void:
+	if _edge_veil == null:
+		return
+	var want := 0.0
+	if not interior and not demo and (GameState.main == null or not GameState.main.in_battle):
+		want = _desert_edge_nearness()
+	# (folds in as you walk up to the rim, and back out as you turn away)
+	_edge_veil_amount = move_toward(_edge_veil_amount, want, delta * 0.9)
+	_edge_veil.visible = _edge_veil_amount > 0.002
+	if not _edge_veil.visible:
+		return
+	_edge_veil_tint.color.a = _edge_veil_amount * 0.8
+	_edge_veil_sand.modulate.a = _edge_veil_amount * 0.6
+
+
 # ================================================================ terrain
 ## The ground is one low-poly height field (terrain_mesh.gd): flat where people walk, sloping down into river beds
 ## and lava, rising into faceted rock. Town walls and push-puzzle rocks stand on it as stone blocks.
@@ -911,7 +1089,11 @@ func _build_terrain() -> void:
 	var w: int = map["w"]
 	var h: int = map["h"]
 	var t: Terrain = DesertTerrain.new() if map.has("streamed_desert") else Terrain.new()
-	t.setup(w, h, map_id.hash(), map)
+	var terrain_map := map
+	if map.has("terrain_elevation"):
+		terrain_map = map.duplicate()
+		terrain_map["elev"] = map["terrain_elevation"]
+	t.setup(w, h, map_id.hash(), terrain_map)
 	var planks := []
 	var walls := []
 	var puzzle_rocks := []
@@ -928,8 +1110,11 @@ func _build_terrain() -> void:
 	rng.seed = map_id.hash()
 	var lifts := PackedByteArray()
 	lifts.resize(w * h)
+	if map.has("detail_rects"):
+		# the streamed desert: plain sand between its set pieces, laid all at once (terrain_mesh.gd "regions")
+		t.layer.fill(maxi(0, VT.GROUND_LAYERS.find("sand")))
 	for y in h:
-		for x in w:
+		for x: int in _span_cols(y):
 			var c := MapGen.get_t(map, x, y)
 			var center := Vector3(x + 0.5, _lift(Vector2i(x, y)), y + 0.5)
 			var top := 0.0
@@ -1083,12 +1268,29 @@ func _build_terrain() -> void:
 	if biome.get("style", "") == "pirate_cove":
 		add_child(CoveBuildings.docks(map))
 	_build_bridges()
+	if map.has("rope_bridge"):
+		var data: Dictionary = map["rope_bridge"]
+		var start: Vector2i = data["start"]
+		var bridge := RopeBridge.new(data["span"], RopeBridge.State.MENDED if data["mended"] else RopeBridge.State.SNAPPED)
+		bridge.position = Vector3(start.x, data["level"], start.y + 0.5)
+		add_child(bridge)
 
 
 ## The map's ornate stone bridges ("ornate_bridges": [x, y, width, depth] each, running east-west), and, on a map with
 ## "bridge_rails", rails along both sides of each plank bridge (a run of bridge tiles across water).
+## A map with "bridge_rise" stands an ornate bridge's deck that far above its ends, clear of the water with open air
+## under its arch, and gives it a flight of stone steps up at either end: whoever walks onto them steps up a tile at a
+## time (ground_h, tile_pos). A map's "bridge_camber" arches the deck that far at its crown. With neither, the bridge
+## lies flat in the ground as it did.
 func _build_bridges() -> void:
+	# an end flight stands this many tiles out from the deck, with this many shallow treads to a tile
+	const BRIDGE_RUN := 1
+	const BRIDGE_TREADS := 2
 	var ornate := {}
+	var rise := float(map.get("bridge_rise", 0.0))
+	var camber := float(map.get("bridge_camber", 0.0))
+	# pale cut stone, the temple's own, with a little moss on its rails and none climbing from the water
+	var stone := VBld.ruin_stone("stone", Color("#f2ead8"), 0.15, 0.0, -10.0)
 	for r in map.get("ornate_bridges", []):
 		var x0 := int(r[0])
 		var y0 := int(r[1])
@@ -1097,12 +1299,30 @@ func _build_bridges() -> void:
 		for y in range(y0, y0 + bd):
 			for x in range(x0, x0 + bw):
 				ornate[Vector2i(x, y)] = true
+		var ground := _lift(Vector2i(x0, y0))
 		var mi := MeshInstance3D.new()
-		mi.mesh = TempleProps.ornate_bridge(bw, bd)
-		# pale cut stone, the temple's own, with a little moss on its rails and none climbing from the water
-		mi.material_override = VBld.ruin_stone("stone", Color("#f2ead8"), 0.15, 0.0, -10.0)
-		mi.position = Vector3(x0 + bw / 2.0, _lift(Vector2i(x0, y0)) + 0.03, y0 + bd / 2.0)
+		mi.mesh = TempleProps.ornate_bridge(bw, bd, camber, rise)
+		mi.material_override = stone
+		mi.position = Vector3(x0 + bw / 2.0, ground + 0.03 + rise, y0 + bd / 2.0)
 		add_child(mi)
+		if rise <= 0.0:
+			continue
+		# its deck, walked over its arch
+		for y in range(y0, y0 + bd):
+			for x in range(x0, x0 + bw):
+				ground_h[Vector2i(x, y)] = rise + TempleProps.bridge_deck_height(camber, (x - x0 + 0.5) / bw)
+		# its steps, the lowest of each flight furthest from the deck
+		for e: int in [-1, 1]:
+			var flight := MeshInstance3D.new()
+			flight.mesh = TempleProps.ornate_bridge_steps(bd, rise, BRIDGE_RUN, BRIDGE_TREADS)
+			flight.material_override = stone
+			flight.position = Vector3(x0 if e < 0 else x0 + bw, ground + 0.03, y0 + bd / 2.0)
+			flight.rotation.y = PI if e < 0 else 0.0
+			add_child(flight)
+			for i in BRIDGE_RUN:
+				for y in range(y0, y0 + bd):
+					ground_h[Vector2i(x0 - 1 - i if e < 0 else x0 + bw + i, y)] = \
+						TempleProps.bridge_step_height(rise, BRIDGE_RUN, BRIDGE_TREADS, i)
 	if not map.get("bridge_rails", false):
 		return
 	var seen := {}
@@ -1162,6 +1382,8 @@ func _build_backdrop() -> void:
 	# The terrain itself carries on MARGIN tiles past the edge.
 	ground.position = Vector3(w / 2.0, -4.0, h / 2.0)
 	add_child(ground)
+	if map.get("natural_edges", false):
+		_build_far_land(gm, rng)
 	_build_open_sea(gm if _sandy() else _tex_mat(VT.terrain("top_sand", String(biome.get("sand", biome["ground"]))), true))
 	var trees: Array = biome["trees"]
 	var shrubs: Array = biome["shrubs"]
@@ -1170,13 +1392,19 @@ func _build_backdrop() -> void:
 	var taken := {}
 	# where the ring's trees stand: none beside another (see _tree_near)
 	var stood := {}
+	# the open desert's ring: dry grass tufts only (see the sand branch below)
+	var ring_dry := [[], []]
+	var dry_h := [1.0, 1.0]
+	if map.has("streamed_desert"):
+		dry_h = [maxf(0.01, VA.dry_grass(0).get_aabb().size.y), maxf(0.01, VA.dry_grass(1).get_aabb().size.y)]
 	if map["kind"] == "town":
 		await _outskirt_houses(rng, taken)
 	var iw := int(w)
 	var ih := int(h)
 	for tz in range(-RING, ih + RING):
 		await _build_checkpoint()
-		for tx in range(-RING, iw + RING):
+		# (beside the map, only the ring's two ends of the row)
+		for tx: int in range(-RING, iw + RING) if tz < 0 or tz >= ih else range(-RING, 0) + range(iw, iw + RING):
 			if tx >= 0 and tz >= 0 and tx < iw and tz < ih:
 				continue
 			if taken.has(Vector2i(tx, tz)):
@@ -1193,7 +1421,13 @@ func _build_backdrop() -> void:
 			var south := tz >= ih or _side_road_behind(tx, tz) or edge == MapGen.BUSH
 			var c := Vector3(tx + 0.5 + rng.randf_range(-0.3, 0.3), _lift(Vector2i(tx, tz)), tz + 0.5 + rng.randf_range(-0.3, 0.3))
 			var shadow := depth <= 1
-			if edge == MapGen.SAND:
+			if map.has("streamed_desert") and edge == MapGen.SAND:
+				# the open desert runs on past the map's edge: blank sand, a tuft of dry grass here and there
+				if depth <= 12 and rng.randf() < 0.06:
+					var tuft := (tx + tz) % 2
+					ring_dry[tuft].append(_xf(c, rng.randf() * TAU, rng.randf_range(0.30, 0.56) / float(dry_h[tuft])))
+				continue
+			if edge == MapGen.SAND and not map.get("natural_edges", false):
 				# a beach running on: a palm or a rock here and there
 				if rng.randf() < 0.1:
 					_ring_rock(by_asset, rocks, c, rng, 0.5, 0.9)
@@ -1202,7 +1436,8 @@ func _build_backdrop() -> void:
 				continue
 			if biome.has("boulders"):
 				# the desert: boulders and the odd cactus, low rocks only to the south
-				_ring_desert(by_asset, c, rng, depth, south, shadow)
+				if map.get("backdrop_boulders", true):
+					_ring_desert(by_asset, c, rng, depth, south, shadow)
 				continue
 			if south:
 				# between the camera and the map: low things only
@@ -1246,8 +1481,13 @@ func _build_backdrop() -> void:
 			if not overlaps:
 				clear.append(xf)
 		_multimesh(VA.mesh(String(name).trim_suffix(SHADOWLESS)), clear, null, not String(name).ends_with(SHADOWLESS), VA.WIND_CULL_MARGIN)
-	# hills on the horizon
-	var hills := ["mountain_0", "mountain_2", "mountain_4", "mountain_6", "mountain_8"]
+	for variant in 2:
+		if not ring_dry[variant].is_empty():
+			_multimesh(VA.dry_grass(variant), ring_dry[variant], null, false, VA.WIND_CULL_MARGIN)
+	# hills on the horizon (open country has its far mesas instead: _build_far_land)
+	if map.get("natural_edges", false):
+		return
+	var hills :=["mountain_0", "mountain_2", "mountain_4", "mountain_6", "mountain_8"]
 	var hx := -20.0
 	while hx < w + 20.0:
 		var name: String = hills[rng.randi_range(0, hills.size() - 1)]
@@ -1358,6 +1598,11 @@ func _build_open_sea(bed_mat: Material) -> void:
 		add_child(mi)
 
 
+## A sheet of the map's own water, for a stand-in lake drawn before the map is rebuilt (Story._lake_fill_scene).
+func water_sheet_mat() -> ShaderMaterial:
+	return _open_sea_mat()
+
+
 ## The map's own sea water (terrain_mesh.gd _liquid), for the open sea past the margin.
 func _open_sea_mat() -> ShaderMaterial:
 	var mat := ShaderMaterial.new()
@@ -1456,6 +1701,9 @@ func _ring_shrub(by_asset: Dictionary, shrubs: Array, c: Vector3, rng: RandomNum
 
 ## The desert's ring: tumbled boulders, bigger further out, a cactus here and there; to the south, low rocks only.
 func _ring_desert(by_asset: Dictionary, c: Vector3, rng: RandomNumberGenerator, depth: int, south: bool, shadow: bool) -> void:
+	if map.get("natural_edges", false):
+		_ring_open_desert(by_asset, c, rng, depth, south, shadow)
+		return
 	if south:
 		if depth <= 6 and rng.randf() < 0.12:
 			_low_rock(by_asset, c, rng)
@@ -1466,6 +1714,239 @@ func _ring_desert(by_asset: Dictionary, c: Vector3, rng: RandomNumberGenerator, 
 		_boulder(by_asset, c, rng, 1.2 + depth * 0.08, 1.6 + depth * 0.15, shadow)
 	elif roll < rocky + 0.015:
 		_ring_tree(by_asset, biome["trees"], c, rng, 2.0, 3.0, shadow)
+
+
+## The open desert's ring ("natural_edges"): rocks of every size gathered in loose clumps with bare sand between,
+## scrub, cacti and the odd dead tree among them; to the south, between the camera and the map, only low things.
+func _ring_open_desert(by_asset: Dictionary, c: Vector3, rng: RandomNumberGenerator, depth: int, south: bool, shadow: bool) -> void:
+	var roll := rng.randf()
+	if south:
+		if depth > 9:
+			return
+		# (thickest just past the edge, so the map's last row melts into it rather than reading as a line)
+		var near := 1.0 if depth <= 3 else 0.6
+		if roll < (0.1 + 0.2 * _clump(c)) * near:
+			_low_rock(by_asset, c, rng)
+		elif roll < 0.42 * near:
+			_pebbles(by_asset, c, rng)
+		elif roll < 0.54 * near:
+			_ring_shrub(by_asset, ["bush_2"], c, rng, 0.4, 0.7)
+		elif roll < 0.58 * near and depth >= 3:
+			_cactus(by_asset, c, rng, 0.7, 1.2, false)
+		return
+	_open_desert_thing(by_asset, c, rng, depth, shadow)
+
+
+## One spot of open desert past a map's edge, at `depth` tiles out: a boulder where the rocks clump, else now and then
+## a cactus, a bush, a dead tree, or pebbles; often nothing.
+func _open_desert_thing(by_asset: Dictionary, c: Vector3, rng: RandomNumberGenerator, depth: int, shadow: bool) -> void:
+	var roll := rng.randf()
+	var rocky := (0.03 + 0.3 * _clump(c)) * (1.0 if depth <= 6 else 0.75)
+	if roll < rocky:
+		_boulder(by_asset, c, rng, 0.7 + minf(depth, 20) * 0.05, 1.4 + minf(depth, 20) * 0.1, shadow)
+	elif roll < rocky + 0.06:
+		_cactus(by_asset, c, rng, 1.2, 2.6, shadow)
+	elif roll < rocky + 0.11:
+		_ring_shrub(by_asset, ["bush_2"], c, rng, 0.5, 0.9)
+	elif roll < rocky + 0.125:
+		_ring_tree(by_asset, [["dead_tree", 1]], c, rng, 1.8, 2.8, shadow)
+	elif roll < rocky + 0.2:
+		_pebbles(by_asset, c, rng)
+
+
+## Where open desert's rocks gather (0..1): a slow wobble over the ground, so they lie in clumps and spills with bare
+## sand between rather than evenly.
+func _clump(c: Vector3) -> float:
+	var v := sin(c.x * 0.55 + 1.3) * cos(c.z * 0.47 - 0.4) + 0.6 * sin((c.x + c.z) * 0.31 + 2.0)
+	# (squared, so the clumps are tight and the open sand between them wide)
+	return pow(clampf(0.5 + v * 0.35, 0.0, 1.0), 2.0)
+
+
+## A cactus of any of the three kinds, lo..hi tall, standing on the ground at c.
+func _cactus(by_asset: Dictionary, c: Vector3, rng: RandomNumberGenerator, lo: float, hi: float, shadow: bool) -> void:
+	var name := "cactus_%d" % rng.randi_range(1, 3)
+	var s := VA.fit_scale(name, rng.randf_range(lo, hi))
+	_add_plant(by_asset, name if shadow else name + SHADOWLESS, _xf(c - Vector3.UP * VA.aabb(name).position.y * s, rng.randf() * TAU, s))
+
+
+## Two or three small stones lying together on the ground at c.
+const PEBBLES := ["stone_1", "stone_2", "stone_3", "stone_4", "field_rock"]
+
+
+func _pebbles(by_asset: Dictionary, c: Vector3, rng: RandomNumberGenerator) -> void:
+	for k in rng.randi_range(2, 3):
+		var name: String = PEBBLES[rng.randi_range(0, PEBBLES.size() - 1)]
+		var s := minf(VA.fit_scale(name, -1.0, rng.randf_range(0.12, 0.3)), VA.fit_scale(name, 0.14))
+		var at := c + Vector3(rng.randf_range(-0.25, 0.25), 0, rng.randf_range(-0.25, 0.25))
+		_add_asset(by_asset, name + SHADOWLESS, _xf(at - Vector3(0, VA.aabb(name).position.y * s + 0.02, 0), rng.randf() * TAU, s))
+
+
+## A rock tile in open country ("natural_edges"): a rock of any size, turned any way and set anywhere in its tile, not
+## one block per tile in a row. Inside the map it is always a rock you can see you can't walk through, with pebbles
+## spilled round it now and then; along the map's own edge it may be a low clump, scrub or a cactus instead (only low
+## things in the last rows, which the camera looks over).
+func _natural_rock(by_asset: Dictionary, rocks: Array, p: Vector2i, center: Vector3, rng: RandomNumberGenerator) -> void:
+	var w: int = map["w"]
+	var h: int = map["h"]
+	var edge := p.x == 0 or p.y == 0 or p.x == w - 1 or p.y == h - 1
+	var low := p.y >= h - 2
+	var off := Vector3(rng.randf_range(-0.2, 0.2), 0, rng.randf_range(-0.2, 0.2))
+	if edge:
+		off *= 1.9
+	var roll := rng.randf() if edge else 0.0
+	# (the map's own edge, at the front: some of it only stones on the sand, so its rocks don't stand in a row)
+	if edge and p.y == h - 1 and rng.randf() < 0.35:
+		_pebbles(by_asset, center + off, rng)
+		return
+	if roll < 0.55:
+		var rn: String = rocks[rng.randi_range(0, rocks.size() - 1)]
+		var s := VA.fit_scale(rn, -1.0, rng.randf_range(0.7, 1.25) if not edge else rng.randf_range(0.55, 1.2))
+		if low:
+			s = minf(s, VA.fit_scale(rn, 0.7))
+		_add_asset(by_asset, rn, _xf(center + off - Vector3(0, 0.035 + VA.aabb(rn).position.y * s, 0), rng.randf() * TAU, s))
+		if rng.randf() < 0.4:
+			_pebbles(by_asset, center - off * 1.6, rng)
+	elif roll < 0.78:
+		_low_rock(by_asset, center + off, rng)
+		_pebbles(by_asset, center - off, rng)
+	elif roll < 0.9 or low:
+		_ring_shrub(by_asset, ["bush_2"], center + off, rng, 0.45, 0.75)
+		if rng.randf() < 0.5:
+			_pebbles(by_asset, center - off, rng)
+	else:
+		_cactus(by_asset, center + off * 0.5, rng, 1.0, 1.9, true)
+
+
+## A map that runs on into open country ("natural_edges"): past the terrain's margin the land carries on at the
+## map's own rim level, rather than dropping to the backdrop's low plain, out to where the fog has taken it. It is
+## strewn with rocks, scrub and cacti like the ring nearer in, and ringed by far mesas standing in the haze
+## (_build_environment's depth fog fades all of it into the sky behind). A skirt runs down from its inner edge where
+## the margin runs out lower (a road or a river's way out).
+const FAR_LAND := 420.0
+
+
+func _build_far_land(ground_mat: Material, rng: RandomNumberGenerator) -> void:
+	var w: int = map["w"]
+	var h: int = map["h"]
+	# the commonest level along the map's own edge
+	var counts := {}
+	for x in w:
+		for p: Vector2i in [Vector2i(x, 0), Vector2i(x, h - 1)]:
+			var s := snappedf(Elev.surface(map, p), 0.5)
+			counts[s] = int(counts.get(s, 0)) + 1
+	for z in h:
+		for p: Vector2i in [Vector2i(0, z), Vector2i(w - 1, z)]:
+			var s := snappedf(Elev.surface(map, p), 0.5)
+			counts[s] = int(counts.get(s, 0)) + 1
+	var level := 0.0
+	var best := -1
+	for s in counts:
+		if int(counts[s]) > best:
+			best = counts[s]
+			level = s
+	var m := float(Terrain.MARGIN) - 0.5
+	var inner := Rect2(-m, -m, w + 2.0 * m, h + 2.0 * m)
+	var outer := inner.grow(FAR_LAND)
+	var y := level - 0.03
+	var verts := PackedVector3Array()
+	var normals := PackedVector3Array()
+	for r: Rect2 in [Rect2(outer.position.x, outer.position.y, outer.size.x, inner.position.y - outer.position.y),
+			Rect2(outer.position.x, inner.end.y, outer.size.x, outer.end.y - inner.end.y),
+			Rect2(outer.position.x, inner.position.y, inner.position.x - outer.position.x, inner.size.y),
+			Rect2(inner.end.x, inner.position.y, outer.end.x - inner.end.x, inner.size.y)]:
+		var q := [Vector3(r.position.x, y, r.position.y), Vector3(r.end.x, y, r.position.y), Vector3(r.end.x, y, r.end.y), Vector3(r.position.x, y, r.end.y)]
+		for k: int in [0, 1, 2, 0, 2, 3]:
+			verts.append(q[k])
+			normals.append(Vector3.UP)
+	var ring := [Vector2(inner.position.x, inner.position.y), Vector2(inner.end.x, inner.position.y), Vector2(inner.end.x, inner.end.y), Vector2(inner.position.x, inner.end.y)]
+	for k in 4:
+		var a: Vector2 = ring[k]
+		var b: Vector2 = ring[(k + 1) % 4]
+		# (facing in, towards the map)
+		var n := Vector3(-(b - a).normalized().y, 0, (b - a).normalized().x)
+		var q := [Vector3(a.x, y, a.y), Vector3(b.x, y, b.y), Vector3(b.x, -4.0, b.y), Vector3(a.x, -4.0, a.y)]
+		for j: int in [0, 1, 2, 0, 2, 3]:
+			verts.append(q[j])
+			normals.append(n)
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = verts
+	arrays[Mesh.ARRAY_NORMAL] = normals
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	var land := MeshInstance3D.new()
+	land.name = "FarLand"
+	land.mesh = mesh
+	var mat: StandardMaterial3D = ground_mat.duplicate()
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	land.material_override = mat
+	land.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(land)
+	# strewn like the ring nearer in, thinning out, the ways out kept clear
+	var by_asset := {}
+	var reach := Terrain.MARGIN + 30
+	for tz in range(-reach, h + reach):
+		for tx in range(-reach, w + reach):
+			var depth := maxi(maxi(-tx, tx - w + 1), maxi(-tz, tz - h + 1))
+			if depth < Terrain.MARGIN:
+				continue
+			var edge := MapGen.get_t(map, clampi(tx, 0, w - 1), clampi(tz, 0, h - 1))
+			if edge in [MapGen.WATER, MapGen.LAVA, MapGen.BRIDGE] or (MapGen.walkable(edge) and edge != MapGen.SAND):
+				continue
+			# (sparser as it goes: the fog has most of it by then)
+			if rng.randf() > 0.32:
+				continue
+			var c := Vector3(tx + 0.5 + rng.randf_range(-0.4, 0.4), level, tz + 0.5 + rng.randf_range(-0.4, 0.4))
+			_open_desert_thing(by_asset, c, rng, depth, false)
+	for name in by_asset:
+		_multimesh(VA.mesh(String(name).trim_suffix(SHADOWLESS)), by_asset[name], null, false, VA.WIND_CULL_MARGIN)
+	_far_mesas(level, rng)
+
+
+## Flat-topped mesas and buttes in the haze all round, far beyond anything you can reach: banded rock in the cliffs'
+## own sandstone, one or two tiers each.
+func _far_mesas(level: float, rng: RandomNumberGenerator) -> void:
+	var look: Dictionary = WorldDB.CLIFF_LOOKS.get(biome["id"], WorldDB.CLIFF_LOOKS["coast"])
+	var mat := StandardMaterial3D.new()
+	mat.albedo_texture = VT.texture("cliff_" + String(look.get("tex", "rock")))
+	mat.albedo_color = Color(look.get("tint", "#a08a70")).lightened(0.28)
+	mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	mat.roughness = 1.0
+	mat.uv1_triplanar = true
+	mat.uv1_world_triplanar = true
+	mat.uv1_scale = Vector3(0.09, 0.09, 0.09)
+	var mid := Vector2(float(map["w"]) / 2.0, float(map["h"]) / 2.0)
+	var count := 16
+	for i in count:
+		var ang := TAU * (float(i) + rng.randf_range(-0.3, 0.3)) / count
+		var dist := rng.randf_range(95.0, 170.0)
+		# a broad flat mesa or a narrow butte
+		var butte := rng.randf() < 0.45
+		var r := rng.randf_range(4.5, 8.0) if butte else rng.randf_range(13.0, 26.0)
+		var tall := rng.randf_range(9.0, 15.0) if butte else rng.randf_range(4.5, 9.0)
+		var at := Vector3(mid.x + cos(ang) * dist, level - 0.8, mid.y + sin(ang) * dist)
+		var turn := rng.randf() * TAU
+		var stretch := Vector3(rng.randf_range(1.0, 1.7), 1.0, rng.randf_range(0.8, 1.1))
+		var base := 0.0
+		for tier in (2 if rng.randf() < 0.5 else 1):
+			var cyl := CylinderMesh.new()
+			cyl.radial_segments = rng.randi_range(6, 8)
+			cyl.rings = 1
+			cyl.cap_bottom = false
+			# (a second tier steps back from the first, off its middle)
+			cyl.bottom_radius = r if tier == 0 else r * rng.randf_range(0.45, 0.65)
+			cyl.top_radius = cyl.bottom_radius * rng.randf_range(0.8, 0.92)
+			cyl.height = tall if tier == 0 else tall * rng.randf_range(0.35, 0.6)
+			var mi := MeshInstance3D.new()
+			mi.mesh = cyl
+			mi.material_override = mat
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			var shift := Vector3(rng.randf_range(-0.25, 0.25) * r, 0, rng.randf_range(-0.25, 0.25) * r) if tier > 0 else Vector3.ZERO
+			mi.position = at + shift + Vector3(0, base + cyl.height / 2.0, 0)
+			mi.rotation.y = turn + rng.randf_range(-0.3, 0.3)
+			mi.scale = stretch
+			add_child(mi)
+			base += cyl.height
 
 
 ## A boulder from the biome's "boulders", lo..hi tiles across, sitting on the ground at c.
@@ -1607,11 +2088,16 @@ func _on_quay(p: Vector2i) -> bool:
 
 ## The ground actually drawn under a tile; planted beds retain soil/grass, even in a stone town.
 func _ground_tile(p: Vector2i) -> int:
+	if map.get("rope_bridge_tiles", {}).has(p):
+		return MapGen.ROCK
 	var c := MapGen.get_t(map, p.x, p.y)
 	# A beach-edge rock sits in the lawn; it must not bring a separate bare rock pad into the sand transition.
 	# Its authored rock tile continues to block movement.
 	if c == MapGen.ROCK and _beach_verge(p.x, p.y) and not map.has("puzzle_area"):
 		return MapGen.GRASS
+	# (open country's rocks lie on the sand round them, with no bare pad of their own: _natural_rock)
+	if c == MapGen.ROCK and map.get("natural_edges", false):
+		return MapGen.SAND
 	if c == MapGen.LEDGE:
 		return map["ledges"][p]
 	if c in [MapGen.LAMP, MapGen.SIGN]:
@@ -1808,7 +2294,7 @@ func _cliff_rocks() -> void:
 				clear[Vector2i(x, y)] = true
 	var by_name := {}
 	for y in map["h"]:
-		for x in map["w"]:
+		for x: int in _span_cols(y):
 			var p := Vector2i(x, y)
 			if MapGen.get_t(map, x, y) != MapGen.WATER or Elev.diagonal(map, p) != 0 or clear.has(p) \
 					or map.get("fish_spots", {}).has(p) or map.get("over_water", {}).has(p) or Shoreline.contains(map, x + 0.5, y + 0.5):
@@ -1873,7 +2359,7 @@ func _cliff_rocks() -> void:
 func _hedge_lines() -> Dictionary:
 	var edge := {}
 	for y in map["h"]:
-		for x in map["w"]:
+		for x: int in _span_cols(y):
 			if MapGen.get_t(map, x, y) != MapGen.BUSH:
 				continue
 			for d in [Vector2i.UP, Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT]:
@@ -1920,7 +2406,7 @@ func _build_scatter() -> void:
 		groves.append(Rect2i(int(r[0]), int(r[1]), int(r[2]), int(r[3])))
 	for y in h:
 		await _build_checkpoint()
-		for x in w:
+		for x: int in _span_cols(y):
 			var c := MapGen.get_t(map, x, y)
 			var center := Vector3(x + 0.5, _lift(Vector2i(x, y)), y + 0.5)
 			if house_cover.has(Vector2i(x, y)):
@@ -2026,6 +2512,11 @@ func _build_scatter() -> void:
 				MapGen.ROCK:
 					if map.has("streamed_desert") and center.y > 0.0:
 						continue # The mesa is the rock, with no mesh on each tile.
+					if map.has("rock_scatter") and rng.randf() >= float(map["rock_scatter"]):
+						continue
+					if map.get("natural_edges", false):
+						_natural_rock(by_asset, rocks, Vector2i(x, y), center, rng)
+						continue
 					if not (map.has("puzzle_area") and (map["puzzle_area"] as Rect2i).has_point(Vector2i(x, y))):
 						var rn: String = rocks[rng.randi_range(0, rocks.size() - 1)]
 						var top := -0.035
@@ -2033,6 +2524,10 @@ func _build_scatter() -> void:
 						var yaw := _voxel_rot(rng)
 						var xf := _beach_rock_transform(rn, Vector2i(x, y), s2, yaw) if _beach_verge(x, y) else _xf(center + Vector3(0, top - VA.aabb(rn).position.y * s2, 0), yaw, s2)
 						_add_asset(by_asset, rn, xf)
+				MapGen.SAND when map.get("natural_edges", false):
+					# open country: a few pebbles lying about on the sand (off the ramps), only to look at
+					if rng.randf() < 0.08 and Elev.ramp_dir(map, Vector2i(x, y)) == Vector2i.ZERO:
+						_pebbles(by_asset, center + Vector3(rng.randf_range(-0.3, 0.3), 0, rng.randf_range(-0.3, 0.3)), rng)
 				MapGen.GRASS:
 					if _lush(x, y) and not _sandy():
 						# a lush patch: tufts of long grass sprouting from the darker ground, lower and thinner than
@@ -2153,6 +2648,8 @@ func _plan_round_huts() -> void:
 		return
 	for b in map["buildings"]:
 		await _build_checkpoint()
+		if b.get("exterior_spiral", false):
+			continue
 		var w := float(b["w"])
 		var d := float(b["d"])
 		var dx := float(b["door"].x) + 0.5 - float(b["x"]) - w / 2.0
@@ -2395,10 +2892,12 @@ const STREET_FRONT_HOUSE := ["planter", "barrel", "bench", "crate", "planter"]
 const STREET_SIDE := ["barrel", "crate", "crate_open", "keg", "barrel"]
 ## street furniture longer than a tile: how many tiles east from its own it takes (Dustwell's wagon and trough, and a
 ## bench, which seats two)
-const STREET_WIDE := {"wagon": 2, "water_trough": 2, "bench": 2}
+const STREET_WIDE := {"wagon": 2, "water_trough": 2, "bench": 2, "frontier_garden_bed": 2}
 
 
 func _street_mesh(name: String) -> Mesh:
+	if name == "frontier_garden_bed":
+		return Frontier.garden_bed()
 	if name.begins_with("adobe_"):
 		# Scaraba's market: stalls, clay jars, the well (adobe_town.gd)
 		return AdobeTown.prop(name)
@@ -3174,6 +3673,12 @@ func _build_npcs() -> void:
 		elif n.get("beast_genes", null) != null:
 			node = _beast_node(n["beast_genes"], 1.7 if n.get("big", false) else 1.0)
 			node.rotation.y = -PI / 2.0
+			if n.get("id", "") == "thunderhawk" and not _roof_ground.is_empty():
+				node.rotation.y = PI * 0.70
+				n["visual_offset"] = Vector3.UP * 0.09
+				var bird := node.get_node("Model") as BeastRig
+				if bird != null:
+					bird.perch()
 			# a town's mascot rests on the ground if it has wings (a swimmer still floats)
 			if n.get("id", "") == "mascot" and node.get_node("Model") is BeastRig:
 				(node.get_node("Model") as BeastRig).perch()
@@ -3370,6 +3875,11 @@ func _place_camera(instant := false) -> void:
 	var w: float = map["w"]
 	var h: float = map["h"]
 	var t := cam_target
+	if interior and map.has("spiral_building"):
+		var off := Vector3(-3.8, 4.4, -10.4)
+		t = t.lerp(Vector3(map["w"] * 0.5, 0.0, map["h"] * 0.5), 0.65)
+		_aim_camera(t + off, off, 0.14, instant)
+		return
 	if interior:
 		# a stage room stands still, all of it in view; elsewhere the camera follows the player round the room, but
 		# stops short of showing much beyond its walls
@@ -3651,6 +4161,7 @@ func _process(delta: float) -> void:
 	if map.has("streamed_desert"):
 		(_ground_mesh as DesertTerrain).stream_at(self, player_pos)
 		_update_desert_haze()
+		_update_edge_veil(delta)
 	_courier_tick(delta)
 	_animate_npcs(delta)
 	if interior and room_walls != null:
@@ -3788,6 +4299,8 @@ func _update_hole() -> void:
 ## Buildings enter the scene only when their ground footprint reaches the viewport.
 ## Testing the base prevents tall roofs south of the player appearing before their street does.
 func _building_base_visible(b: Dictionary) -> bool:
+	if b.get("exterior_spiral", false) and player_pos.distance_to(b["door"]) <= 4.0:
+		return true
 	var y := _lift(b["door"])
 	var x0 := float(b["x"])
 	var z0 := float(b["y"])
@@ -3969,6 +4482,11 @@ func _step(d: Vector2i, run: bool) -> bool:
 		return false
 	if _locked_exit(target) and Elev.joined(map, player_pos, target):
 		_try_locked_door(target)
+		return false
+	var spiral: Dictionary = _spiral_exit(target)
+	if not spiral.is_empty():
+		if player_pos == spiral["approach"]:
+			_take_spiral(spiral)
 		return false
 	if stair_ways.has(target) and map["exits"].has(target) and _can_step(player_pos, target):
 		_take_stairs(target)
@@ -4193,6 +4711,7 @@ func _shaft_landed() -> void:
 ## takes to go dark as you start up or down them (and to come back on the other floor).
 const STAIR_SPEED := 2.6
 const STAIR_FADE := 0.6
+const SPIRAL_FADE := 0.42
 ## A walk on a house's stairs (see _climb_on): {"points": where you pass, in order; "i": the last one reached;
 ## "on": point index -> what to do on reaching it}.
 var _climb := {}
@@ -4219,6 +4738,57 @@ func _take_stairs(t: Vector2i) -> void:
 	else:
 		# down onto the top step (the fade starts as you step down), and on down
 		_walk_stairs([tile_pos(player_pos), _on_flight(f, n - 0.5), _on_flight(f, 0.5)], {0: go})
+
+
+## The exterior's stair flights are the same mesh on street and roof.
+func _spiral_origin() -> Vector3:
+	if interior:
+		return Vector3(map["w"] * 0.5, -SkyTower.ROOF_Y, map["h"] * 0.5)
+	var b: Dictionary = map["spiral_building"]
+	return Vector3(b["x"] + b["w"] * 0.5, _lift(b["door"]), b["y"] + b["d"] * 0.5)
+
+
+func _spiral_exit(tile: Vector2i) -> Dictionary:
+	var ex: Dictionary = map["exits"].get(tile, {})
+	return ex if ex.get("spiral", false) else {}
+
+
+func _spiral_points(leaving: bool) -> Array:
+	var origin := _spiral_origin()
+	var clip := SkyTower.stair_clip(interior)
+	var points := clip.map(func(p: Vector3) -> Vector3: return origin + p)
+	var landing := tile_pos(player_pos)
+	if interior:
+		points.append(landing)
+	else:
+		points.push_front(landing)
+	if interior == leaving:
+		points.reverse()
+	return points
+
+
+func _take_spiral(ex: Dictionary) -> void:
+	_clear_path()
+	busy = true
+	if not await Story.can_use_exit(self, ex):
+		busy = false
+		return
+	var points := _spiral_points(true)
+	# Keep moving on the last few treads as the screen goes dark.
+	var cut := points.size() - 4
+	var go := func() -> void:
+		busy = false
+		GameState.main.goto_map(ex["to"], ex["spawn"], Vector2i.ZERO, SPIRAL_FADE)
+	_walk_stairs(points, {cut: go}, true)
+
+
+func begin_spiral_arrival() -> void:
+	busy = true
+	var done := func() -> void:
+		facing = Vector2i.UP if interior else Vector2i.DOWN
+		VPer.face(player, facing, true)
+		busy = false
+	_walk_stairs(_spiral_points(false), {}, true, done)
 
 
 ## Arriving at `p` from the other floor by a house's stairs (spawn key "from_above": at the foot of a flight; "entry":
@@ -4256,8 +4826,8 @@ func _on_flight(f: Dictionary, s: float) -> Vector3:
 
 
 ## Starts a walk on the stairs through `points` (see _climb_on), doing on[i] as you reach point i.
-func _walk_stairs(points: Array, on := {}) -> void:
-	_climb = {"points": points, "i": 0, "on": on}
+func _walk_stairs(points: Array, on := {}, curve := false, done := Callable()) -> void:
+	_climb = {"points": points, "i": 0, "on": on, "curve": curve, "done": done}
 	player.position = points[0]
 
 
@@ -4275,12 +4845,17 @@ func _climb_on(delta: float) -> void:
 			_climb["on"].erase(i)
 			(act as Callable).call()
 		if i >= pts.size() - 1:
+			var done: Callable = _climb["done"]
 			_climb = {}
+			if done.is_valid():
+				done.call()
 			return
 		var to: Vector3 = pts[i + 1] - player.position
 		var flat := Vector2(to.x, to.z).length()
 		var way := Vector2i(int(signf(to.x)) if absf(to.x) > 0.01 else 0, int(signf(to.z)) if absf(to.z) > 0.01 else 0)
-		if way != Vector2i.ZERO and way != facing:
+		if _climb["curve"] and flat > 0.001:
+			VPer.face_yaw(player, atan2(to.x, to.z), true)
+		elif way != Vector2i.ZERO and way != facing:
 			facing = way
 			VPer.face(player, facing, true)
 		if left < flat:
@@ -4313,10 +4888,11 @@ func _on_step_done() -> void:
 			if _walkable(back):
 				player_pos = back
 				player.position = tile_pos(back)
-			facing = -facing
-			VPer.face(player, facing)
+				facing = -facing
+				VPer.face(player, facing)
 			return
-		GameState.main.goto_map(ex["to"], ex["spawn"], ex.get("face", Vector2i.ZERO))
+		# (out past the open sand at the desert's rim: a longer fade, so the step through the edge is seen)
+		GameState.main.goto_map(ex["to"], ex["spawn"], ex.get("face", Vector2i.ZERO), 0.7 if ex.get("desert_edge", false) else 0.25)
 		return
 	if map.get("sandstorm", false):
 		# a step into the Dune Road's sandstorm is as far as you get
@@ -4437,6 +5013,10 @@ func _interact() -> void:
 			busy = false
 			return
 	var t := _facing_tile()
+	var spiral: Dictionary = _spiral_exit(t)
+	if not spiral.is_empty() and player_pos == spiral["approach"]:
+		_take_spiral(spiral)
+		return
 	if _locked_exit(t) and Elev.joined(map, player_pos, t):
 		await _try_locked_door(t)
 		return
@@ -4586,12 +5166,14 @@ func _build_boats() -> void:
 		# on the water's surface (terrain_mesh.gd _liquid)
 		var at := Vector2i(floori(float(bt[0])), floori(float(bt[1])))
 		var beached := map.has("beached_hull")
+		holder.name = "Boat"
 		holder.position = Vector3(float(bt[0]), _lift(at) - (0.0 if beached else 0.12), float(bt[1]))
 		holder.rotation.y = deg_to_rad(float(bt[2]))
 		# (the harbour's own boats are drawn with their waterline at 0)
 		mi.position.y = 0.0 if own else -float(BOAT_DEPTH.get(name, 0.0)) - bb.position.y * s
 		holder.add_child(mi)
 		add_child(holder)
+		boat_nodes.append(holder)
 		if not beached:
 			bobbers.append([holder, holder.position.y, 1.3 + float(bt[0]) * 0.01, BOAT_BOB])
 
@@ -4761,7 +5343,14 @@ func _enter_building(b: Dictionary) -> void:
 	if not await Story.can_enter(self, b):
 		busy = was_busy
 		return
-	if biome.get("style", "") == "roundwood":
+	if b.get("exterior_spiral", false):
+		_clear_path()
+		var origin := _spiral_origin()
+		_walk_stairs([player.position, origin + Vector3(0, SkyTower.QUAY, 2.10),
+			origin + Vector3(0, SkyTower.QUAY, SkyTower.ENTRY_Z + 0.15)])
+		while not _climb.is_empty():
+			await get_tree().process_frame
+	elif biome.get("style", "") == "roundwood":
 		_clear_path()
 		var stairs: Array = load("res://scripts/gfx/island_buildings.gd").hut_stairs(b, _lift(b["door"]))
 		stairs[0] = player.position
@@ -5283,6 +5872,9 @@ var _walk_dir := Vector2i.ZERO
 func _note_keys() -> void:
 	for a in DIR_ACTIONS:
 		var d: Vector2i = DIR_ACTIONS[a]
+		# The lookout faces back over the village, so screen-up is south there.
+		if not _roof_ground.is_empty():
+			d = -d
 		if not Input.is_action_pressed(a):
 			_held.erase(d)
 		elif not d in _held:
@@ -5292,7 +5884,8 @@ func _note_keys() -> void:
 ## Held directions combine only with the option on; off retains cardinal priority.
 func _key_dir() -> Vector2i:
 	if _held.is_empty():
-		return _stick_dir()
+		var stick := _stick_dir()
+		return stick if _roof_ground.is_empty() else -stick
 	if Prefs.diagonal_movement:
 		var combined := Vector2i.ZERO
 		for d: Vector2i in _held:
@@ -5348,6 +5941,8 @@ func _floats(t: Vector2i) -> bool:
 
 ## Is there something to use on this tile? Returns "npc", "beast", "door", "item", "thing" or "".
 func _usable(t: Vector2i) -> String:
+	if not _spiral_exit(t).is_empty():
+		return "spiral"
 	if room_walls != null and room_walls.shelf_doors.has(t):
 		return "thing"
 	if npc_footprints.has(t):
@@ -5437,6 +6032,13 @@ func _pick(screen: Vector2) -> Dictionary:
 		boxes.append([AABB(Vector3(p.x + 0.2, _lift(p), p.y + 0.2), Vector3(0.6, 0.7, 0.6)), p, "item"])
 	for p in shards:
 		boxes.append([AABB(Vector3(p.x + 0.2, _lift(p), p.y + 0.2), Vector3(0.6, 0.9, 0.6)), p, "item"])
+	if map.has("spiral_building"):
+		var approach: Vector2i = map["spawns"]["from_spiral"]
+		var tile := approach + (Vector2i.DOWN if interior else Vector2i.UP)
+		var origin := _spiral_origin()
+		var offset := Vector3(-0.56, SkyTower.ROOF_Y, 1.72) if interior else Vector3(SkyTower.RUN_RADIUS - 0.5, 0, 0.0)
+		var size := Vector3(1.12, 0.95, 0.77) if interior else Vector3(1.0, 1.0, 2.58)
+		boxes.append([AABB(origin + offset, size), tile, "spiral"])
 	for f in building_fades:
 		var b: Dictionary = f["b"]
 		# Hidden buildings must not steal a tap through an invisible roof's bounds.
@@ -5501,6 +6103,8 @@ func _go_use(t: Vector2i, kind: String, run: bool) -> void:
 					var q := Vector2i(x, y) + d
 					if _well_at(q).is_empty() and Elev.joined(map, q, Vector2i(x, y)):
 						spots.append(q)
+	elif kind == "spiral":
+		spots = [_spiral_exit(t)["approach"]]
 	elif kind == "weapon":
 		spots = [weapon_obstacles.approach(map["weapon_targets"][t])]
 	elif kind == "door":
@@ -6629,6 +7233,9 @@ func _build_room() -> void:
 		company_sign.position = Vector3(7.5, 1.8, 0.63)
 		add_child(company_sign)
 	stair_ways = RoomBuilder.stair_ways_in(map)
+	if room.has("well_rect"):
+		# the sanctuary's well and sunken channel, open in the floor's IVOID tiles
+		Sanctuary.build(self, map, _pool_water_mat(Color(str(room.get("well_tint", "#2aa0d0")))))
 	if room.has("round") and room_walls != null:
 		RoundChamber.build(self, map, _pool_water_mat(), room_walls.stone, room_walls._inlay_colour())
 	var k := VBld.Kit.new()

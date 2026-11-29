@@ -101,7 +101,8 @@ func run(main, opts: Dictionary) -> void:
 	for n in Story.extra_npcs(sanctuary):
 		if n.get("id", "") == "water_teacher":
 			teacher = true
-			await Story._water_teacher(n["name"])
+			UI.auto_answers = [0]
+			await Story._water_teacher(fake_world, n)
 		if n.has("scene"):
 			n["scene"].free()
 	_check(teacher and GameState.learned_spell("torrent"), "the teacher appears after the panel opens and teaches Torrent")

@@ -252,7 +252,7 @@ func new_game(pname: String, look := {}) -> void:
 	song_mastery = {}
 	crests = []
 	# Missing in older saves means the map remains available, as it was before the library.
-	flags = {"world_map": false, "kelpwick_hut": true, "shellhaven_west_marina": true, "scaraba_route": true, "codex_off": false, "has_journal": false}
+	flags = {"world_map": false, "kelpwick_hut": true, "kelpwick_tower_grove": true, "shellhaven_west_marina": true, "scaraba_route": true, "desert_sections": true, "codex_off": false, "has_journal": false}
 	flags["nightmare_tool"] = randi_range(0, NIGHTMARE_TOOLS.size() - 1)
 	codex_veteran = false
 	visited = ["caccoon"]
@@ -1149,6 +1149,11 @@ func _continuous_desert() -> void:
 		var migrated := desert.migrate(flags, map_id, pos)
 		map_id = migrated["map"]
 		pos = migrated["pos"]
+	# The desert was laid out again in sections (a bigger map): a hero out on its sand goes back to their gate.
+	if not flags.has(desert.LAYOUT_FLAG):
+		if map_id == "route5":
+			pos = desert.gate_spawn(flags)
+		flags[desert.LAYOUT_FLAG] = true
 	if flags.has("continuous_desert"):
 		return
 	if map_id.get_slice("#", 0) == "route5" and not flags.has(desert.ENTRY):
@@ -1304,6 +1309,9 @@ func load_game(slot := -2) -> bool:
 	var fc: Array = d.get("facing", [0, 1])
 	facing = Vector2i(int(fc[0]), int(fc[1]))
 	_kelpwick_hut_rooms()
+	if map_id == "kelpwick" and pos.x >= 0 and not flags.has("kelpwick_tower_grove"):
+		pos.y += WorldDB.KELPWICK_NORTH_PADDING
+	flags["kelpwick_tower_grove"] = true
 	last_center = d.get("last_center", "caccoon")
 	if BuildEdition.is_demo():
 		visited = visited.filter(func(id): return BuildEdition.allows_map(String(id)))

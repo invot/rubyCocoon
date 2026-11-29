@@ -29,15 +29,7 @@ static func entry() -> String:
 static func on_step(world) -> bool:
 	if not world.map.get("streamed_desert", false):
 		return false
-	if await Rubywave.solve_on_step(world):
-		return true
-	if Desert.open(GameState.flags):
-		var points := Desert.route_from(entry())
-		var progress := int(GameState.flags.get(Desert.PROGRESS, 0))
-		var next := Desert.advance(world.player_pos, points, progress)
-		if next != progress:
-			GameState.set_flag(Desert.PROGRESS, next)
-	return false
+	return await Rubywave.solve_on_step(world)
 
 
 static func use_exit(world, ex: Dictionary) -> bool:
@@ -47,7 +39,8 @@ static func use_exit(world, ex: Dictionary) -> bool:
 	var gate := String(ex.get("desert_gate", ""))
 	if not gate.is_empty() and ex["to"] == origin:
 		return true
-	if not gate.is_empty() and Desert.open(GameState.flags) and int(GameState.flags.get(Desert.PROGRESS, 0)) == Desert.ROUTE.size():
+	# (the far gate only once the plates have opened the trail to it: until then the dunes walk you back)
+	if not gate.is_empty() and Desert.open(GameState.flags):
 		if ex["to"] == "sundown":
 			GameState.set_flag("desert_crossed")
 		return true

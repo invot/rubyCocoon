@@ -134,6 +134,32 @@ const GRAVENMOOR_PEACE := [
 	["That ghost's back at my fence. I think it likes the lamplight.", "I'll ask Old Mort what to feed it."],
 ]
 
+## The Oasis Saloon's regulars, by whether the Rubywave Five are still held to Rosa's contract (band_freed). The stage
+## keeps their instruments, not the band: what the room hears is Rosa's record, and every set they play is the same
+## few songs over again. Story._talk_villager gives each regular at their table a different one.
+const SALOON_CONTRACT := [
+	["That's Rosa's record, not the band. They're backstage between sets. Again.",
+		"Every set it's the same handful of songs. I can hum the whole show before they've started it."],
+	["I've been coming here since spring. The Rubywave Five play four songs, then they play them again.",
+		"Rosa calls it the setlist. I call it Tuesday."],
+	["You can set your watch by the saloon band. Same songs, same order, every night.",
+		"I asked for something different once. Rosa charged me for the request and played the same song."],
+	["Don't let the empty stage fool you. Rosa's record is on, and it's the same few songs the band does.",
+		"I know them better than the band does, and I'm not even in it."],
+	["They're a good band. They've played the same few songs so long they could do it in their sleep.",
+		"Some nights I think they do. You can see them watching the door."],
+]
+const SALOON_FREE := [
+	["The band packed up and went. Rosa put their record on instead.",
+		"Same few songs, but at least the record doesn't keep looking at the door."],
+	["You can still see the marks their fiddling wore into the floor.",
+		"Four songs, over and over. I could draw that setlist from memory."],
+	["Rosa's record is still on. It's the same few songs the band played, so nobody's noticed they've gone.",
+		"I noticed. I asked for an encore and the record just started over."],
+	["They left their instruments up on the stage. Rosa says it's atmosphere.",
+		"Same songs every time they played. I'm going to miss complaining about it."],
+]
+
 ## Residents in houses.
 const RESIDENTS := [
 	["Oh! A visitor! Quick, everyone act natural!", "...I live alone. I panicked."],
@@ -278,10 +304,10 @@ const MASCOT := [
 ## talk about moves on as soon as you've done it.
 const HINTS := {
 	"dustwell_arrival": ["Follow the Dune Road north from Bellerive to Dustwell Oasis."],
-	"desert_diamond": ["Look west of the five stone platforms for a lone palm. A caravan buried a chest there."],
+	"desert_diamond": ["Look a long way west of the five stone plates for a lone palm. A caravan buried a chest there."],
 	"desert_debt": ["Take the diamond to Rosa's office at the Oasis Saloon. It can pay the Rubywave Five's debt."],
-	"desert_band": ["Meet the Rubywave Five at the platforms. Ask each musician to take a point, then stand on the fifth yourself."],
-	"desert_trail": ["Follow the stone-lined trail at every bend to reach Scaraba."],
+	"desert_band": ["Meet the Rubywave Five at the stone pentagon. Ask each musician to take a plate, then stand on the fifth yourself."],
+	"desert_trail": ["Follow the pale track north from the stone plates to reach Scaraba."],
 	"visit_rosa": ["Rosa sells water at the Oasis Saloon. Ask her where the well water went."],
 	"well_planks": ["Pebble's planks should mend the broken rope bridge east of the well's great chamber."],
 	"well_nub": ["A beaver called Nub lives past the mended bridge, up on a ledge. Climb the ladder."],
@@ -303,7 +329,7 @@ const HINTS := {
 	"well": ["Dustwell's well went dry years back, and the river with it. Folk say there's something living down that well. Something with teeth.",
 		"Nobody can get north of Dustwell till the river's back. Have a look down the old well in the middle of town."],
 	"torrent": ["Folk say water mages once hid in the Temple of Tides, back past Kelpwick. Try Water on the stone panel in its drained great hall."],
-	"river": ["Captain Reed's boat needs the lake back. Cast Torrent at the dry spring head on the lake's east shore, the stone with the blue waves."],
+	"river": ["Captain Reed's boat needs the lake back. Cast Torrent from the rock shelf at the lake's south end."],
 	"demo_freeplay": ["The river's back! Captain Reed can show you the credits, or you can stay and keep exploring."],
 	"egg": ["Elder Rowan's waiting in the plaza with a beast egg for you. She's been polishing it all morning. It's very shiny now.",
 		"Big day, huh? Go and see Elder Rowan in the plaza. She's got something round and important for you.",
@@ -377,14 +403,14 @@ const HINTS := {
 const MOM_TIPS := {
 	"dustwell_arrival": [["Follow the Dune Road north from Bellerive to Dustwell Oasis."],
 		["Grandma packed a second canteen the last time she took the Dune Road. That was before the drought, too."]],
-	"desert_diamond": [["A caravan left a chest next to a lone palm, west of the five stones."],
-		["If you get turned around, look for the star first. The palm is west of there."]],
+	"desert_diamond": [["A caravan left a chest next to a lone palm, a long walk west of the five stone plates."],
+		["If you get turned around, follow the pale track to the plates first. The palm is due west of there."]],
 	"desert_debt": [["Take that diamond to Rosa at the Oasis Saloon. She can use it to clear the band's debt."],
 		["Rosa is usually in her office. The door is behind the bar at the Oasis Saloon."]],
-	"desert_band": [["Ask each musician to stand on a different platform. That leaves the fifth for you."],
-		["The star needs five people. Put all four musicians in position, then step onto the empty platform."]],
-	"desert_trail": [["Stay with the sandstone markers all the way to Scaraba. The dunes will lead you in circles if you stray."],
-		["There is a supply shop at one of the bends. Give your dad a call from the phone on the counter."]],
+	"desert_band": [["Ask each musician to stand on a different plate. That leaves the fifth for you."],
+		["The plates need five people. Put all four musicians in position, then step onto the empty plate."]],
+	"desert_trail": [["Stay on the pale track all the way to Scaraba. The open dunes will lead you in circles if you stray."],
+		["The track forks just before Scaraba's gate. The town is straight on."]],
 	"visit_rosa": [["Rosa sells water at the Oasis Saloon. Ask her where the well water went."],
 		["I heard a fiddle the whole time I was on the phone to Dustwell. Rosa had better let those musicians stop for supper."]],
 	"well_planks": [["A beaver gave you planks? Grandma says a beaver's planks are the best planks. Go and mend that bridge."],
@@ -421,7 +447,7 @@ const MOM_TIPS := {
 		["Grandma says a dry well is never just a dry well. There's always something at the bottom. Usually a cat."]],
 	"torrent": [["I saw a programme about the Temple of Tides, sweetie. They say water mages hid there once, behind a panel only water can open."],
 		["Grandma says to look in the chamber with the waterfalls after you've drained it. Old temples love a secret door."]],
-	"river": [["Try Torrent at the dry spring head by the lake north of Dustwell, sweetie. It's the pale stone with the blue waves. Then go and see the captain."],
+	"river": [["Try Torrent from the rock shelf over the lake's south end, north of Dustwell, sweetie. Then go and see the captain."],
 		["Captain Reed's boat is stuck in the mud. Bring the river back and he'll have you across in time for supper."]],
 	"demo_freeplay": [["The river's back? I saw it on the news! Board with Captain Reed to see the credits whenever you're ready."],
 		["There's still time to train your beasts, try the arenas or explore the roads you've visited."]],
@@ -466,7 +492,7 @@ const MOM_TIPS := {
 		["Chief Coralie called me! Coralie heard you beat Nerissa fair and square.", "Coralie wanted you to know that if you ever want more beasts, wild ones sometimes leave an egg behind after a battle. Any Beast Center can hatch it."]],
 	"desert": [["I was watching TV, and the news said the sandstorms on the Dune Road have died down. It runs north from Bellerive to Dustwell Oasis."],
 		["Grandma wants you to know that there's a cliff on the Dune Road with a rope ladder coiled at the top. A beast with wings can fly up and drop it down for you.",
-			"And on the Mesa Trail, push the boulders until a path opens. If you get stuck, walk away and come back, and they'll be where they started."],
+			"If the rope bridge on Mesa Trail is still out, take the switchbacks around the canyon. The bridgeman works on the far bank."],
 		["Uncle Rafe called me. He said he heard you captured the guardian of the Temple of Tides!", "He wanted you to know that if you ever need help in a tough battle, play the temple's song and the guardian will come. It costs a shield point."]],
 	"bandits": [["I was watching TV, and the news said the Jackal gang is holed up in a hideout in the Scaraba Desert. The captain of the watch is asking for help."],
 		["Captain Dalton in Scaraba called me. He saw you walk through the gate like a real hero,", "and wanted you to know that if you ever need potions for the Jackals, Scaraba's apothecary has plenty."],

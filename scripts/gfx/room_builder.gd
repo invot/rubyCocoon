@@ -104,6 +104,10 @@ const KINDS := {
 	"book_display": {"m": ["kk_table_low"], "free": true, "top": ["books"], "always_top": true},
 	"table": {"m": ["kk_table_long", "kk_table_medium", "kk_table_small"], "free": true,
 		"top": ["plate", "cup", "home/bowl_fruit", "home/tea_set", "home/vase_flowers", "books_2", ""]},
+	# the water mages' table, laid for a meal between lessons (the Temple of Tides sanctuary): a plate at each end and
+	# a bowl of fruit between them (the user's 2026-11-29 direction)
+	"feast_table": {"m": ["kk_table_medium", "kk_table_long"], "free": true, "single": true,
+		"top": ["home/bowl_fruit", "plate_2"], "always_top": true, "ends": true, "top_scale": 0.95},
 	# (2026-11-15) a nightstand is the small two-drawer cupboard; the wider chests of drawers are dressers. "alt" are
 	# what stands there instead when the first choice would be the same model as the piece beside it (_place)
 	"nightstand": {"m": ["kk_cabinet_small"], "alt": ["side_table"], "top": ["home/table_lamp_gourd"], "always_top": true, "single": true},
@@ -961,79 +965,9 @@ func floor_mat(z: String) -> Material:
 	return floor_surface("floor_ancient" if ancient else _pick(z, "floor"), floor_tint)
 
 
-## Natural interiors keep the same collision map and doorway rules, with rounded, sealed rock masses.
+## All natural caves use Dustwell's continuous rock walls and dirt floors.
 func _cavern() -> void:
-	if map["room"].get("well", false) or Elev.has(map):
-		# a cave of several levels (or the Dustwell Well's): rock cliffs between them, dirt floors, the ladders on its
-		# ramps and the steps of its platforms (well_cave.gd), rather than one flat slab with the heights ignored
-		preload("res://scripts/gfx/well_cave.gd").build(self)
-		return
-	var ground := MeshInstance3D.new()
-	var slab := BoxMesh.new()
-	slab.size = Vector3(w, 0.3, h)
-	ground.mesh = slab
-	ground.position = Vector3(w * 0.5, -0.15, h * 0.5)
-	ground.material_override = floor_surface("floor_cave")
-	parent.add_child(ground)
-	_rounded_cavern_walls()
-	for p in [Vector2i(3, 3), Vector2i(12, 3), Vector2i(21, 3), Vector2i(4, 12), Vector2i(20, 12)]:
-		var lamp := OmniLight3D.new()
-		lamp.position = Vector3(p.x + 0.5, 2.1, p.y + 0.5)
-		lamp.light_color = Color("e0bf9c")
-		lamp.light_energy = 0.65
-		lamp.omni_range = 7
-		lamp.shadow_enabled = false
-		parent.add_child(lamp)
-
-
-func _rounded_cavern_walls() -> void:
-	var rock := SphereMesh.new()
-	rock.radius = 1
-	rock.height = 2
-	rock.radial_segments = 24
-	rock.rings = 12
-	var mat := StandardMaterial3D.new()
-	mat.albedo_texture = load("res://assets/textures/surfaces/cliff_rock.png")
-	mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
-	mat.vertex_color_use_as_albedo = true
-	mat.roughness = 0.95
-	# a cave wears its room's "wall" colour (DunGen's brown or grey rock), its own grey otherwise
-	var rock_colour := Color("8c7d89")
-	var room_wall := str(map.get("room", {}).get("wall", ""))
-	if room_wall != "":
-		rock_colour = rock_colour.lerp(Color(room_wall), 0.5)
-	var groups := {}
-	for y in h:
-		for x in w:
-			if not wallish(x, y):
-				continue
-			if map.get("exits", {}).has(Vector2i(x, y)):
-				continue
-			var border := x == 0 or x == w - 1 or y == 0 or y == h - 1
-			var key := "shell" if border else "%d:%d" % [x, y / 4]
-			if not groups.has(key):
-				groups[key] = []
-			groups[key].append(Vector2i(x, y))
-	for key in groups:
-		var points: Array = groups[key]
-		var multi := MultiMesh.new()
-		multi.transform_format = MultiMesh.TRANSFORM_3D
-		multi.use_colors = true
-		multi.mesh = rock
-		multi.instance_count = points.size()
-		for i in points.size():
-			var p: Vector2i = points[i]
-			var front := p.y == h - 1
-			var tall := (0.35 if front else 2.5) + sin(p.x * 2.3 + p.y) * 0.12
-			var shape := Basis().scaled(Vector3(0.78, tall * 0.65, 0.78))
-			multi.set_instance_transform(i, Transform3D(shape, Vector3(p.x + 0.5, tall * 0.4, p.y + 0.5)))
-			multi.set_instance_color(i, rock_colour.lightened(0.035 * sin(p.x * 1.7 + p.y)))
-		var node := MultiMeshInstance3D.new()
-		node.multimesh = multi
-		node.material_override = mat
-		parent.add_child(node)
-		if key != "shell":
-			add_prop([node], points[0], Vector2(1, points.size()))
+	preload("res://scripts/gfx/well_cave.gd").build(self)
 
 
 ## A floor finish: one of the pack's floors (the game's own colours unless the room names one, "floor_colour", which
@@ -3454,7 +3388,7 @@ static func furniture_layout(m: Dictionary, kind: String, group: Array) -> Dicti
 		# a chair faces the table beside it (its back away from it)
 		for d in [Vector2i(0, -1), Vector2i(0, 1), Vector2i(-1, 0), Vector2i(1, 0)]:
 			var r: Vector2i = lo + d
-			if m.get("furniture", {}).get(r, "") in ["table", "desk", "coffee_table", "diner_table", "concert_table"]:
+			if m.get("furniture", {}).get(r, "") in ["table", "feast_table", "desk", "coffee_table", "diner_table", "concert_table"]:
 				back = -d
 				against = false
 				# (unless the room's seats all face one way: the concert hall's face the stage, a table between them)
@@ -3881,7 +3815,9 @@ func _counters() -> void:
 	if shop in ["center", "arena"]:
 		_reception_desk()
 		return
-	var goods: Array = COUNTER_GOODS.get(shop, ["product_1", "books", "cup"])
+	var room: Dictionary = map.get("room", {})
+	var goods: Array = room.get("counter_goods", COUNTER_GOODS.get(shop, ["product_1", "books", "cup"]))
+	var display: bool = room.get("counter_display", true)
 	var keeper := Vector2i(-99, -99)
 	for n in map.get("npcs", []):
 		if n.get("kind", "") in ["keeper", "guide", "receptionist"] or n.get("role", "") == "keeper":
@@ -3921,7 +3857,7 @@ func _counters() -> void:
 			var yaw := atan2(float(face.x), float(face.y))
 			# pieces of about four tiles (never under three) for a long run; short runs are single base units
 			var pieces := []
-			if run.size() >= 3:
+			if display and run.size() >= 3:
 				var k := maxi(1, int(round(run.size() / 4.5)))
 				var at := 0
 				for pi in k:
@@ -3969,7 +3905,7 @@ func _counters() -> void:
 					item = TILL.get(shop, "mall_register")
 					till_done = true
 					mine = true
-				elif rng.randf() < 0.45:
+				elif not goods.is_empty() and rng.randf() < 0.45:
 					item = goods[rng.randi_range(0, goods.size() - 1)]
 				if item == "" or piece(item) == null:
 					continue

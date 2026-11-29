@@ -39,13 +39,9 @@ const ROCK_TINT := "#9c9a98"
 const FLUTES := 1.2
 static var _rock_tex: ImageTexture
 const WOOD := Color("#8a5c38")
-## the rope bridge's pieces (tools/import_rope_bridge.gd): one end's posts, and the deck and ropes 1 long, stretched to
-## each span
-const BRIDGE_POSTS := preload("res://assets/props/rope_bridge_posts.res")
-const BRIDGE_DECK := preload("res://assets/props/rope_bridge_deck.res")
-const BRIDGE_ROPES := preload("res://assets/props/rope_bridge_ropes.res")
-const ROPE := Color("#c9ab78")
-
+const RopeBridge = preload("res://scripts/gfx/rope_bridge.gd")
+const BRIDGE_DECK := RopeBridge.DECK
+var rope: StandardMaterial3D
 var rb
 var map: Dictionary
 var w := 0
@@ -56,7 +52,6 @@ var cave_floor: Material
 ## the flat dirt floor (_quad, _tri), in the KayKit tile's material
 var _flat := SurfaceTool.new()
 var wood: StandardMaterial3D
-var rope: StandardMaterial3D
 var abyss_y := -INF
 var _black: StandardMaterial3D
 var _painted: StandardMaterial3D
@@ -108,7 +103,7 @@ func _go() -> void:
 	wood.albedo_color = WOOD
 	wood.roughness = 0.9
 	rope = StandardMaterial3D.new()
-	rope.albedo_color = ROPE
+	rope.albedo_color = RopeBridge.ROPE_COLOR
 	rope.roughness = 1.0
 	_black = StandardMaterial3D.new()
 	_black.albedo_color = Color("#0d0a10")
@@ -797,6 +792,10 @@ static func _wander(x: int) -> float:
 	return lerpf(a, b, smoothstep(0.0, 1.0, f - i))
 
 
+func _shaft_exit(p: Vector2i) -> bool:
+	return map["room"].get("well", false) and not String(map["exits"][p].get("to", "")).contains("#")
+
+
 ## The top of the well shaft up to the town: SHAFT_H over its floor, and always a little above the rock beside it.
 func _shaft_top(p: Vector2i) -> float:
 	var t := _door_level(p) + SHAFT_H
@@ -1005,52 +1004,30 @@ static func _along(up: Vector3, across: Vector3) -> Basis:
 	return Basis(x, up, z)
 
 
-## The rope bridges: TheMelon's rope bridge (tools/import_rope_bridge.gd), one half of it stretched over the whole gap
-## between posts at each end. Broken as Story.WELL_BRIDGES says: the one that needs wood keeps only its ropes; the
-## ones that need rope hang down each side of the gap, half the bridge from each end's posts; Dale's, pulled up from
-## the far side, hangs whole down the gap from the posts at his end.
+## Group the Well's crossing tiles by their shared repair flag.
 func _bridges() -> void:
 	var by_flag := {}
 	for p: Vector2i in map.get("bridges", {}):
-		by_flag[map["bridges"][p]] = by_flag.get(map["bridges"][p], []) + [p]
+		var flag: String = map["bridges"][p]
+		by_flag[flag] = by_flag.get(flag, []) + [p]
 	for flag in by_flag:
 		var tiles: Array = by_flag[flag]
 		tiles.sort()
 		var first: Vector2i = tiles[0]
 		var last: Vector2i = tiles[-1]
-		var y := Elev.surface(map, first)
-		var mended := MapGen.walkable(_code(first))
-		var west := Vector3(first.x, y, first.y + 0.5)
-		var east := Vector3(last.x + 1, y, last.y + 0.5)
-		var span := east.x - west.x
-		# each end's posts face across the gap
-		var face := {west: Basis.IDENTITY, east: Basis(Vector3.UP, PI)}
-		for end: Vector3 in face:
-			_bridge_piece(BRIDGE_POSTS, Transform3D(face[end], end))
-		var need := _bridge_need(flag)
-		if mended or need == "well_wood":
-			var run := Transform3D(Basis.from_scale(Vector3(span, 1.0, 1.0)), west)
-			_bridge_piece(BRIDGE_ROPES, run)
-			if mended:
-				_bridge_piece(BRIDGE_DECK, run)
-		elif need == "well_rope":
-			# gnawed through in the middle: each half hangs from its posts down the side of the gap, its ropes slack
-			# along the planks, a little off the rock
-			var hang := Basis(Vector3.BACK, -1.42) * Basis.from_scale(Vector3(span * 0.5, 0.25, 1.0))
-			for end: Vector3 in face:
-				var xf := Transform3D(face[end] * hang, end + face[end] * Vector3(0.06, 0, 0))
-				_bridge_piece(BRIDGE_ROPES, xf)
-				_bridge_piece(BRIDGE_DECK, xf)
-		else:
-			# pulled up from the far side (Dale's): the whole bridge hangs down the gap from his end's posts
-			var far := east
-			var dale = map.get("anchors", {}).get("dale", null)
-			if dale is Vector2i and absf(dale.x + 0.5 - west.x) < absf(dale.x + 0.5 - east.x):
-				far = west
-			var drop := Basis(Vector3.BACK, -1.42) * Basis.from_scale(Vector3(span, 0.25, 1.0))
-			var xf := Transform3D(face[far] * drop, far + face[far] * Vector3(0.06, 0, 0))
-			_bridge_piece(BRIDGE_ROPES, xf)
-			_bridge_piece(BRIDGE_DECK, xf)
+		var state := RopeBridge.State.MENDED
+		if not MapGen.walkable(_code(first)):
+			match _bridge_need(flag):
+				"well_wood":
+					state = RopeBridge.State.MISSING_PLANKS
+				"well_rope":
+					state = RopeBridge.State.SNAPPED
+				_:
+					var dale: Vector2i = map.get("anchors", {}).get("dale", last)
+					state = RopeBridge.State.LOWERED_WEST if dale.x + 0.5 < (first.x + last.x + 1) * 0.5 else RopeBridge.State.LOWERED_EAST
+		var bridge := RopeBridge.new(last.x - first.x + 1, state)
+		bridge.position = Vector3(first.x, Elev.surface(map, first), first.y + 0.5)
+		rb.parent.add_child(bridge)
 
 
 ## What mends a bridge (Story.WELL_BRIDGES): looked up at run time, so the map checks, which run without the
@@ -1061,20 +1038,6 @@ func _bridge_need(flag: String) -> String:
 		return ""
 	var bridges: Dictionary = story.get_script().get_script_constant_map().get("WELL_BRIDGES", {})
 	return String(bridges.get(flag, {}).get("item", ""))
-
-
-## One baked rope bridge piece, in the cave's wood and rope (the posts' second surface is their rope knots).
-func _bridge_piece(mesh: ArrayMesh, xf: Transform3D) -> void:
-	var mi := MeshInstance3D.new()
-	mi.mesh = mesh
-	mi.transform = xf
-	if mesh == BRIDGE_ROPES:
-		mi.material_override = rope
-	else:
-		mi.set_surface_override_material(0, wood)
-		if mesh.get_surface_count() > 1:
-			mi.set_surface_override_material(1, rope)
-	rb.parent.add_child(mi)
 
 
 func _box(at: Vector3, size: Vector3, mat: Material) -> void:
@@ -1101,7 +1064,7 @@ func _doorways() -> void:
 		var along := Vector3(absf(back.y), 0, absf(back.x))
 		# the wall's face across the doorway: the rock's edge, or the cut stone's face along its middle
 		var e := Vector3(p.x + 0.5, 0, p.y + 0.5) - b3 * (STONE_FACE if _stone_door(p) else 0.5)
-		if not String(ex.get("to", "")).contains("#"):
+		if _shaft_exit(p):
 			# the rope ladder up the well shaft to the town, hanging down the rock face, flush with the wall
 			var shaft := _shaft_top(p)
 			_drop(e - along * 0.5, e + along * 0.5, y, shaft, -b3, along)
@@ -1788,7 +1751,7 @@ func _roof() -> void:
 				t = -INF
 				for side in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
 					t = maxf(t, _top.get(at + side, -INF))
-				if not String(map["exits"][at].get("to", "")).contains("#"):
+				if _shaft_exit(at):
 					t = maxf(t, _shaft_top(at))
 				if t == -INF:
 					continue

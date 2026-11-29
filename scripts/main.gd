@@ -554,6 +554,11 @@ func reload_map() -> void:
 	goto_map(world.map_id, world.player_pos)
 
 
+## True while a map change is queued or running: a scene can hand its stand-in props to the reload it asked for.
+func map_change_pending() -> bool:
+	return _transitioning or not _pending_goto.is_empty()
+
+
 ## swirl: arriving from the title (Continue, Load Game) with UI.enter_swirl already covering the screen: no fade, the
 ## bar along the bottom says "Entering Rubisa" over the swirl, and the swirl winds out to show the map.
 func _do_goto(id: String, spawn, face := Vector2i.ZERO, fade := 0.25, swirl := false) -> void:
@@ -568,7 +573,8 @@ func _do_goto(id: String, spawn, face := Vector2i.ZERO, fade := 0.25, swirl := f
 	var was_pause_allowed := UI.allow_pause
 	UI.allow_pause = false
 	# Artwork covers the hidden world while construction yields. Rooms retain their short door fades.
-	if swirl or (not MapLoader.is_interior(id) and (id != came_from or world == null)):
+	var spiral: bool = typeof(spawn) == TYPE_STRING and spawn == "from_spiral"
+	if swirl or (not spiral and not MapLoader.is_interior(id) and (id != came_from or world == null)):
 		_loading_layer = CanvasLayer.new()
 		_loading_layer.layer = 30
 		add_child(_loading_layer)
@@ -614,6 +620,8 @@ func _do_goto(id: String, spawn, face := Vector2i.ZERO, fade := 0.25, swirl := f
 		await get_tree().process_frame
 		var reveal := create_tween()
 		reveal.tween_property(_loading_screen, "modulate:a", 0.0, maxf(0.3, fade))
+	if spiral:
+		world.begin_spiral_arrival()
 	if not swirl:
 		await UI.fade_in(maxf(0.3, fade))
 	UI.controls.release_touch_inputs()
@@ -638,7 +646,7 @@ func _do_goto(id: String, spawn, face := Vector2i.ZERO, fade := 0.25, swirl := f
 	var interior := MapLoader.is_interior(id)
 	var same_building := interior and MapLoader.is_interior(came_from) and came_from.get_slice("@", 0) == id.get_slice("@", 0)
 	var room_to_room := interior and (str(spawn).begins_with("from_") or same_building)
-	if (typeof(spawn) != TYPE_VECTOR2I or interior) and not room_to_room:
+	if not spiral and (typeof(spawn) != TYPE_VECTOR2I or interior) and not room_to_room:
 		# (no icon: a faint picture of the place, or a building's pattern in its own colours, fills the bar)
 		UI.place_name(title, sub, String(world.map["building"].get("shop", "")) if interior else "")
 	_transitioning = false
@@ -1111,6 +1119,10 @@ func _run_test() -> void:
 	if scene == "scaraba-route":
 		await load("res://tools/debug/scaraba_route.gd").new().run(self, _test)
 		get_tree().quit()
+		return
+	if scene == "mesa-trail":
+		var issues: int = await load("res://tools/debug/mesa_trail.gd").new().run(self, _test)
+		get_tree().quit(1 if issues else 0)
 		return
 	if scene == "scaraba-return":
 		await load("res://tools/debug/scaraba_return.gd").new().run(self, _test)
@@ -2150,6 +2162,8 @@ func _run_test() -> void:
 		print("egg chance, Explorer Hat and Jade Flute: %.2f" % GameState.egg_chance())
 	elif scene == "building-fade":
 		await load("res://tools/debug/building_fade.gd").new().run(self, _test)
+	elif scene == "kelpwick-tower":
+		await load("res://tools/debug/kelpwick_tower.gd").new().run(self, _test)
 	elif scene == "exteriors":
 		await load("res://tools/debug/exteriors.gd").new().run(self, _test)
 	elif scene == "coastal-path":
@@ -2372,6 +2386,8 @@ func _run_test() -> void:
 		await _wait(wait)
 	elif scene == "mechanic-lessons":
 		await load("res://tools/debug/mechanic_lessons.gd").new().run(self, _test)
+	elif scene == "lake-fill":
+		await load("res://tools/debug/lake_fill.gd").new().run(self, _test)
 	elif scene == "puzzles":
 		UI.auto = true
 		# route1: the washed-out footbridge, mended with the logs Youngster Kit hands over after his lesson
@@ -2412,12 +2428,6 @@ func _run_test() -> void:
 		UI.auto_answers = [0]
 		await Story.field_move(world, cliff)
 		print("cliff with a Hootlet: ", GameState.flag(cliff["flag"]), "  rope walkable: ", world._walkable(Vector2i(15, 20)))
-		# route4: push the boulders, following the solver's moves
-		await _go("route4", "south")
-		await _wait(1.0)
-		await _solve_pushes([[Vector2i(10, 17), Vector2i(0, -1)], [Vector2i(9, 17), Vector2i(-1, 0)], [Vector2i(9, 16), Vector2i(0, -1)], [Vector2i(10, 16), Vector2i(1, 0)], [Vector2i(9, 15), Vector2i(-1, 0)]], Vector2i(15, 21))
-		await _walk_test([world.map["anchors"]["puzzle_exit"]])
-		print("rockslide solved: ", GameState.flag("puzzle_route4"), "  player at ", world.player_pos)
 		# route8: slide the ice
 		await _go("route8", "east")
 		await _wait(1.0)

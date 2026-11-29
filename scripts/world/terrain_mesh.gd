@@ -116,6 +116,9 @@ var ramp := PackedByteArray()
 var halves := {}
 ## the ground's and the cliffs' materials, for the see-through patch (world.gd _update_hole)
 var materials: Array[ShaderMaterial] = []
+## The set pieces' rectangles on a map whose ground between them is all plain sand on level 0 (the Scaraba Desert's
+## "detail_rects", disjoint): only these are worked through tile by tile. Empty: the whole map.
+var regions: Array = []
 ## cliffs drawn as straight dressed-stone walls instead of rock (see build)
 var walls := false
 ## how deeply the cliffs are fluted (the look's "flutes")
@@ -139,6 +142,7 @@ func setup(width: int, depth: int, map_seed: int, m: Dictionary = {}) -> void:
 	h = depth
 	seed = map_seed
 	elev_map = m
+	regions = m.get("detail_rects", [])
 	if Elev.has(m):
 		base_lo = m["elev"]["lo"]
 		base_hi = m["elev"]["hi"]
@@ -182,6 +186,28 @@ func _grassy(i: int) -> bool:
 ## How far above its level tile p's ground stands: LIFT on the grass. (The lift the world gives people and props.)
 func lift_at(p: Vector2i) -> float:
 	return LIFT if lifted[_i(p.x, p.y)] == 1 else 0.0
+
+
+## Row z's columns from x0 to x1 that are worked through: all of them, or only those inside `regions`.
+func _cols(z: int, x0: int, x1: int) -> Array:
+	if regions.is_empty():
+		return range(x0, x1)
+	var out := []
+	for r: Rect2i in regions:
+		if z >= r.position.y and z < r.end.y:
+			out.append_array(range(maxi(x0, r.position.x), mini(x1, r.end.x)))
+	return out
+
+
+## The map's tile indices that are worked through (see _cols).
+func _cells() -> Array:
+	if regions.is_empty():
+		return range(w * h)
+	var out := []
+	for z in h:
+		for x: int in _cols(z, 0, w):
+			out.append(x + z * w)
+	return out
 
 
 func _i(x: int, y: int) -> int:
@@ -317,7 +343,7 @@ func _side(tx: int, tz: int, d: Vector2i) -> PackedVector3Array:
 func _prepare_halves() -> void:
 	halves = {}
 	for z in h:
-		for x in w:
+		for x: int in _cols(z, 0, w):
 			var code := _diag(x, z)
 			if code == 0:
 				continue
@@ -357,7 +383,7 @@ func _prepare_corners() -> void:
 	corners.fill(0)
 	var path_layers := [VT.GROUND_LAYERS.find("path"), VT.GROUND_LAYERS.find("sand")]
 	for z in h:
-		for x in w:
+		for x: int in _cols(z, 0, w):
 			var i := x + z * w
 			corner_layer[i] = layer[i]
 			if ramp[i] != 0 or liquid[i] != 0 or height[i] != 0.0:
@@ -385,7 +411,7 @@ func _prepare_corners() -> void:
 	# a corner's line runs on into the opposite corner of the tile beside it on either of its sides: a diagonal
 	straight.fill(0)
 	for z in h:
-		for x in w:
+		for x: int in _cols(z, 0, w):
 			var i := x + z * w
 			for bit: int in CORNER_DIRS:
 				if corners[i] & bit == 0:
@@ -475,8 +501,12 @@ func build(parent: Node3D, tints: Array, water_col: Color, look: Dictionary, sto
 	# per tile: its ground layer, and for a diagonal its low half's layer and which half is high (terrain.gdshader)
 	# (A: the corners that run straight, on a tile with cut or filled ones)
 	var kinds := Image.create(w + MARGIN * 2, h + MARGIN * 2, false, Image.FORMAT_RGBA8)
+	if not regions.is_empty():
+		# (the plain sand between the set pieces: one fill)
+		var sand := VT.GROUND_LAYERS.find("sand") / 255.0
+		kinds.fill(Color(sand, sand, 0))
 	for y in kinds.get_height():
-		for x in kinds.get_width():
+		for x: int in _cols(y - MARGIN, -MARGIN, w + MARGIN).map(func(c: int): return c + MARGIN):
 			var i := _i(x - MARGIN, y - MARGIN)
 			var code := _diag(x - MARGIN, y - MARGIN)
 			if code != 0:
@@ -520,8 +550,11 @@ func build(parent: Node3D, tints: Array, water_col: Color, look: Dictionary, sto
 
 ## Everything the ground's shape depends on (once build has prepared the beds, halves and corners).
 func shape_key() -> String:
-	return str([w, h, seed, walls, flutes, hash(layer), hash(height), hash(rough), hash(liquid), hash(lifted), hash(firm), hash(base_lo),
-		hash(base_hi), hash(ramp), hash(elev_map.get("shoreline", []))])
+	var parts := [w, h, seed, walls, flutes, hash(layer), hash(height), hash(rough), hash(liquid), hash(lifted), hash(firm),
+		hash(base_lo), hash(base_hi), hash(ramp), hash(elev_map.get("shoreline", []))]
+	if elev_map.has("cliff_openings"):
+		parts.append(elev_map["cliff_openings"])
+	return str(parts)
 
 
 ## This map's ground meshes: remembered from a recent visit if the ground hasn't changed since, else generated.
@@ -580,7 +613,7 @@ func _lower_dock_beds() -> void:
 	seen.resize(w * h)
 	var queue := PackedInt32Array()
 	for z in h:
-		for x in w:
+		for x: int in _cols(z, 0, w):
 			var i := x + z * w
 			if liquid[i] == 1 and not _over_water_deck(Vector2i(x, z)):
 				seen[i] = 1
@@ -617,7 +650,7 @@ func _prepare_water_bed() -> void:
 	distance.fill(w + h)
 	var queue := PackedInt32Array()
 	for z in h:
-		for x in w:
+		for x: int in _cols(z, 0, w):
 			var i := x + z * w
 			if liquid[i] != 1 and not _cliff_over_water(x, z):
 				distance[i] = 0
@@ -636,7 +669,7 @@ func _prepare_water_bed() -> void:
 			if liquid[j] == 1 and distance[j] > distance[i] + 1:
 				distance[j] = distance[i] + 1
 				queue.append(j)
-	for i in w * h:
+	for i: int in _cells():
 		if liquid[i] == 1 and height[i] < -0.05:
 			water_bed[i] -= smoothstep(1.0, 6.0, float(distance[i])) * 1.8
 	# Blend each bed tile with the water beside it on its level, so a creek whose banks change from low shore to cliff
@@ -644,7 +677,7 @@ func _prepare_water_bed() -> void:
 	for _round in 6:
 		var blended := water_bed.duplicate()
 		for z in h:
-			for x in w:
+			for x: int in _cols(z, 0, w):
 				var i := x + z * w
 				if liquid[i] != 1 or height[i] >= -0.05:
 					continue
@@ -714,8 +747,9 @@ func _faces(parent: Node3D, slice_us: int, slice: Array) -> Dictionary:
 	var all := []
 	var x_end := w + MARGIN
 	var z_end := h + MARGIN
+	var openings: Dictionary = elev_map.get("cliff_openings", {})
 	for tz in range(-MARGIN, z_end):
-		for tx in range(-MARGIN, x_end):
+		for tx: int in _cols(tz, -MARGIN, x_end):
 			var found := []
 			var code := _diag(tx, tz)
 			if code != 0:
@@ -736,12 +770,16 @@ func _faces(parent: Node3D, slice_us: int, slice: Array) -> Dictionary:
 					_side_info(tx, tz, Vector2i.RIGHT, [NE, SE]), _side_info(tx + 1, tz, Vector2i.LEFT, [NW, SW]),
 					code == 0 and _diag(tx + 1, tz) == 0 and liquid[_i(tx, tz)] == 1 and liquid[_i(tx + 1, tz)] == 1)
 			if tz + 1 < z_end:
+				var first_south := found.size()
 				var g2 := _side(tx, tz, Vector2i.DOWN)
 				var s := _side(tx, tz + 1, Vector2i.UP)
 				var flat2 := walls or _wet(tx, tz, Vector2i.DOWN) and _wet(tx, tz + 1, Vector2i.UP)
 				_side_faces(found, [g2[6], g2[7], g2[8]], [s[0], s[1], s[2]], Vector3(0, 0, 1), flat2,
 					_side_info(tx, tz, Vector2i.DOWN, [SW, SE]), _side_info(tx, tz + 1, Vector2i.UP, [NW, NE]),
 					code == 0 and _diag(tx, tz + 1) == 0 and liquid[_i(tx, tz)] == 1 and liquid[_i(tx, tz + 1)] == 1)
+				var opening: Vector2i = Vector2i(tx, tz)
+				if openings.has(opening) and found.size() > first_south:
+					found[first_south]["opening_x"] = openings[opening]
 			# the arcs of cut and filled corners: the turf's edge curves from the middle of one side to the other's
 			if code == 0 and tx >= 0 and tz >= 0 and tx < w and tz < h and corners[tx + tz * w] != 0:
 				var i := tx + tz * w
@@ -1046,6 +1084,11 @@ func _face(fv: PackedVector3Array, fn: PackedVector3Array, fc: PackedColorArray,
 		var i0 := mini(int(s), 1)
 		var p: Vector3 = (top[i0] as Vector3).lerp(top[i0 + 1], s - i0)
 		var ft: float = minf(lerpf(foot[i0], foot[i0 + 1], s - i0), p.y)
+		if f.has("opening_x"):
+			# Keep the cliff texture and lip, and lift only the bottom of the face above the cave mouth.
+			var width := absf(p.x - float(f["opening_x"]))
+			var arch := lerpf(2.1, 1.5, pow(minf(width / 0.62, 1.0), 2.0))
+			ft = minf(p.y, ft + arch * (1.0 - smoothstep(0.63, 0.99, width)))
 		var dir: Vector3 = f["ends"][0] if k == 0 else (f["ends"][1] if k == n - 1 else out)
 		var bump := 0.0
 		for g in grooves.size() - 1:
@@ -1224,7 +1267,7 @@ func _prepare_fall_offsets() -> void:
 	_fall_sides = {}
 	var ends := {}
 	for z in range(-MARGIN, h + MARGIN):
-		for x in range(-MARGIN, w + MARGIN):
+		for x: int in _cols(z, -MARGIN, w + MARGIN):
 			var i := _i(x, z)
 			if liquid[i] != 1 or _diag(x, z) != 0:
 				continue
@@ -1293,7 +1336,7 @@ func _liquid_mesh(kind: int) -> ArrayMesh:
 	var verts := PackedVector3Array()
 	var uvs := PackedVector2Array()
 	for tz in range(-MARGIN, h + MARGIN):
-		for tx in range(-MARGIN, w + MARGIN):
+		for tx: int in _cols(tz, -MARGIN, w + MARGIN):
 			var i := _i(tx, tz)
 			var code := _diag(tx, tz)
 			if code != 0:
@@ -1334,7 +1377,7 @@ func _liquid_mesh(kind: int) -> ArrayMesh:
 	# waterfalls: where the surface steps down to the next tile's, a sheet of it falls from one to the other, just out
 	# from the rock behind
 	for tz in range(-MARGIN, h + MARGIN):
-		for tx in range(-MARGIN, w + MARGIN):
+		for tx: int in _cols(tz, -MARGIN, w + MARGIN):
 			var i := _i(tx, tz)
 			if liquid[i] != kind or _diag(tx, tz) != 0:
 				continue

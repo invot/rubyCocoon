@@ -313,14 +313,16 @@ Dustwell Oasis is an old western main street.
 - The dry well leads to a cave where five beavers each claim to be the third strongest. Defeat them and Dale casts a spell that wakes the spring and refills the town well, then gives you a water stone and teaches **Water**. His chest across the crack holds the Wellspring Pendant (water attacks +25%).
 - Shortcut to the Temple of Tides: the front of Dale's workroom is a cliff over a channel that the crack runs into. Below that chest, a ledge leads onto stone steps that run east along the foot of the cliff, gently, down to a step at the water. Once the spring runs, Dale's rowboat floats at their foot. Push off and the stream carries you out to the temple's isle, where the boat runs aground on the south beach and Beachcomber Tully tells you that you crashed it. A trail leads up from the beach through the undergrowth to the temple path. Dale always has another boat tied up, so the ride works again.
 - Elemental spells never use the flute: each is learned once from a teacher while you carry its element's stone. Filling the lake ends Rosa's water monopoly. The Rubywave Five's debt still stands until you bring Rosa the diamond from the desert.
-- The lake north of town stays dry until you learn **Torrent** at the Temple of Tides and use it at the dry spring at the lakebed's south end.
+- The lake north of town stays dry until you learn **Torrent** at the Temple of Tides and cast it from the rock shelf over the lakebed's south end.
 - In the full game Captain Reed's riverboat then ferries you across the lake to its far (west) shore, where the Mesa Trail starts north to the Scaraba Desert. In the demo he offers the credits.
 
 **Previous map:** [Dune Road](#dune-road) · **Next map:** [Mesa Trail](#mesa-trail)
 
 ### Mesa Trail
 
-**Bottleneck:** A rockslide: push the boulders around until a path opens.
+The rope bridge over the canyon is out. From Captain Reed's landing, take the lower trail east and follow the switchbacks to the far bank, then continue north past Pip's Kennel Barn to the Scaraba Desert. Ranger Wren's optional cracked-boulder challenge is in a separate alcove near the lower trail. The **Freight Tag** lies in the scree on the northern saddle.
+
+**Bridge shortcut:** Bridgeman Cal is at the far end of the broken bridge. He lost his tools in the Scaraba Desert. From the desert's south entrance, head west to the first mesa and look for a cave at the foot of the cliff. Bever Tuck has the **Bridge Tools**. Bring them back to Cal and the repaired rope bridge stays open in both directions.
 
 **Previous map:** [Dustwell Oasis](#dustwell-oasis) · **Next map:** [The Scaraba Desert and Scaraba](#the-scaraba-desert-and-scaraba)
 
@@ -328,15 +330,15 @@ Dustwell Oasis is an old western main street.
 
 The Mesa Trail runs north into the **Scaraba Desert** (`route5`), and the desert into **Scaraba** (map id `sundown`), an old walled adobe town whose caravans the Jackals raid. Meet the Jackals, Captain Dalton and Inspector Grubb, find the twins, then beat Bart the Jackal in his hideout out in the desert. **Valkoog**, the air temple, stands in the desert.
 
-Scaraba Desert is one continuous map. Sand and wild beasts stretch between sandstone mesas, with cacti, dry grass, palms and pools along the way. Before the trail appears, walking out into the dunes brings you back to the map you came from. The tablet at the five stone platforms hints at a caravan chest by a lone palm west of the star.
+Scaraba Desert is one vast continuous map, mostly open sand with a little dry grass, scrub and stone, and long empty stretches between the places worth finding: pools with palms, Bever's Cliff Cave, the Dune Supply Stop, the Jackals' hideout, a half-buried shrine, three sleeping statues and a singing cactus. A pale track leads from the Mesa Trail past Bever's cave and the supply stop to a stone pentagon with a pressure plate at each corner, and stops there. Walking off the edge of the dunes brings you back to the map you came from. Stone-Sitter Ida, beside the pentagon, explains that the plates only sink with all five pressed at once, and that a caravan buried a chest beside a lone palm far to the west.
 
 Head east from the Mesa Trail entrance and keep going past the first stretch of sand to find the **Brimwheel Brothers**. Their old slot machine is broken, so the brothers spin in place as the reels. A round costs 5 gold and has a 1-in-16 chance of a match. If all three face the same way when they stop, their boxes show the same symbol. Sun wins a Minor Potion, Moon wins a Spirit Drop, Diamond wins 30 gold, and Star wins a Remedy Herb.
 
-Bring the **Diamond** from that chest to Rosa's office. Handing it over clears the debt (`band_freed`). The four musicians rush in, announce they're headed to **Cogsworth**, and promise two free tickets. They stop at the five platforms first. Speak to **Riff**, **Tempo**, **Cadence**, and **Encore** one by one to assign them to four different platforms. Stand on the fifth yourself. The star lights and a winding trail appears (`desert_star_open`).
+Bring the **Diamond** from that chest to Rosa's office. Handing it over clears the debt (`band_freed`). The four musicians rush in, announce they're headed to **Cogsworth**, and promise two free tickets. They stop at the five stone plates first. Speak to **Riff**, **Tempo**, **Cadence**, and **Encore** one by one to assign them to four different plates. Stand on the fifth yourself. The plates sink and the track runs on north (`desert_star_open`), with a fork just before Scaraba's gate out west to **Valkoog**, which can't be found until then.
 
-Follow the shallow track of pale sand around each bend. The **Dune Supply Stop** sells supplies and has a free save phone. Cut across the dunes and you'll end up at the entrance you used. Reaching the north gate by the marked trail sets `desert_crossed`. The trail can also be followed south from Scaraba.
+Follow the shallow track of pale sand around each bend to Scaraba's gate; reaching it sets `desert_crossed`. The **Dune Supply Stop** on the way to the plates sells supplies and has a free save phone. Walk off the edge of the dunes and you'll end up at the entrance you used. The trail can also be followed south from Scaraba.
 
-**Valkoog** rises in six landings, each with a wider star. The doors glow through the star's order and wait for wind (`valkoog_read`). The twins can open them with air magic (`valkoog_open`). Look for the gear conduit after the air guardian lifts the haze. On Mesa Trail, the **Freight Tag** lies in the scree north of the rockslide.
+**Valkoog** rises in six landings, each with a wider star. The doors glow through the star's order and wait for wind (`valkoog_read`). The twins can open them with air magic (`valkoog_open`). Look for the gear conduit after the air guardian lifts the haze.
 
 **In Scaraba.** Bart the Jackal and two of his gang stop you just inside the south gate (`met_jackals`). They hand you a **Jackals' Handbill** for the "wind twins" and a **Windward Charm** (both key items), and offer you a share of a raid on Valkoog, once they've caught the twins. Captain Dalton by the plaza tells you about three lost caravans and three missing trainers (`met_sheriff`), and matches the Freight Tag if you picked it up. Windcaller Sable won't open her arena while her three juniors are missing (`met_sable`): their places at the ringside stand empty. Inspector Grubb waits outside the little house by the west wall. The twins are his niece and nephew, and he unlocks the house (`met_grubb`). Down in the old cistern under it, **Tam and Saffi** (8; Tam is ten minutes older) tell their side and ask you to take them to Valkoog (`met_twins`); they follow you from then on. Madam Hadiza and her lost purse, Gatewarden Omari's proverb, a caravan driver's prayer and Tamsin's lead about Dustwell's church fill in the rest. Residents' talk changes after Valkoog, after the church and after Sable.
 
@@ -442,7 +444,8 @@ Full requirements and future implementation steps are in the linked plan.
 - Straight passages lined with KayKit dungeon masonry cut through winding chambers of cooler grey cliff rock. Each defeated beaver moves above ground.
 - The old Mine Road entrance has caved in. Saves from inside that cave resume at the well's entrance with their victories and claimed treasure preserved.
 - The north road leads to a broad lake in a mesa bowl (`dustwell_channel`), its bed walkable while dry and its river draining out the east edge.
-- Beyond the panel in the drained falls chamber of the Temple of Tides, Keeper Nerine teaches Torrent. Playing it at the dry spring at the lake's south tip fills the lake and floats Captain Reed's riverboat.
+- Beyond the panel in the drained falls chamber of the Temple of Tides, the mages' sanctuary holds their bookshelves, a laid table and a locked red door. Keeper Nerine asks whether you want to learn Torrent, demonstrates it at the deep well (water bursting up and running down the sunken channel to the room's edge), then has you call it up yourself (`torrent_demoed`, `learned_torrent`). Refusing leaves the lesson for another visit.
+- Casting Torrent from the rock shelf at the lake's south tip fills the lake and floats Captain Reed's riverboat.
 - The boat ferries you between the Dustwell bank and the far (west) shore (`riverboat_west`), whose road is the Mesa Trail's south end (`route4` joins the landing's west edge through its `via` and `via_edge` in `world_db.gd`). The boat waits on whichever shore you walk in from.
 
 ### The family

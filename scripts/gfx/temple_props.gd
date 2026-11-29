@@ -509,37 +509,88 @@ static func _shaft() -> Texture2D:
 
 ## An ornate stone bridge `span_len` tiles long and `wide` across, running along x (its middle at the origin, its deck at
 ## y = 0): a paved deck on a low arch, and balustrades of little columns under a capped rail, ending in a newel post
-## at each corner.
-static func ornate_bridge(span_len: int, wide: int) -> ArrayMesh:
+## at each corner. Its deck arches `camber` at its crown when it is, the balustrades following it. With `drop` (how far
+## its ends stand above the ground) an open arch springs from an abutment at either end and rises under the crown,
+## the deck a thin span over it; without, a shallow slab lies on the ground.
+static func ornate_bridge(span_len: int, wide: int, camber := 0.0, drop := 0.0) -> ArrayMesh:
 	var k := VBld.Kit.new()
 	var hl := span_len / 2.0
 	var hw := wide / 2.0
 	var pale := Color("#e6dccb")
 	var warm := Color("#d4c4a6")
-	# the deck, a shade warmer down its middle
-	k.box("color", Vector3(0, -0.06, 0), Vector3(span_len + 0.2, 0.14, wide + 0.1), pale)
-	k.box("color", Vector3(0, 0.005, 0), Vector3(span_len + 0.2, 0.01, wide - 0.6), warm)
-	# the arch under it: stepped courses, deepest at the ends
-	for i in 4:
-		var span := span_len - 0.6 * i
-		k.box("color", Vector3(0, -0.22 - 0.12 * i, 0), Vector3(span, 0.14, wide - 0.1), pale.darkened(0.06 * (i + 1)), true)
-	for e: int in [-1, 1]:
-		k.box("color", Vector3(e * (hl - 0.15), -0.55, 0), Vector3(0.5, 0.9, wide + 0.1), pale.darkened(0.1), true)
-	# balustrades: base, columns, capped rail
+	var ring := pale.darkened(0.12)
+	# the deck, a shade warmer down its middle, laid in short lengths so the arch reads as a curve; under it, the open
+	# arch: solid down past the ground at the abutments, its underside rising to just under the crown
+	var segs := maxi(span_len * 12, 16)
+	var foot := -drop - 0.4
+	var abut := 0.35 / span_len
+	for i in segs:
+		var xa := -hl + span_len * float(i) / segs
+		var xb := -hl + span_len * float(i + 1) / segs
+		var u := (float(i) + 0.5) / segs
+		var top := bridge_deck_height(camber, u)
+		var under := -0.13
+		if drop > 0.0:
+			under = foot
+			var t := (u - abut) / (1.0 - 2.0 * abut)
+			if t > 0.0 and t < 1.0:
+				# a round-headed arch: its underside a half ellipse to 0.28 under the deck's crown
+				under = foot + (camber - 0.28 - foot) * sqrt(1.0 - pow(2.0 * t - 1.0, 2.0))
+				under = minf(under, top - 0.22)
+				# the ring of arch stones round the opening, standing a little proud of either face
+				k.box("color", Vector3((xa + xb) / 2.0, under + 0.07, 0), Vector3(xb - xa + 0.02, 0.14, wide + 0.18), ring)
+		k.box("color", Vector3((xa + xb) / 2.0, (top + under) / 2.0, 0), Vector3(xb - xa + 0.02, top - under, wide + 0.1), pale)
+		k.box("color", Vector3((xa + xb) / 2.0, top - 0.005, 0), Vector3(xb - xa + 0.01, 0.02, wide - 0.6), warm)
+	if drop <= 0.0:
+		# a flat bridge's shallow arch courses under it
+		for i in 4:
+			var span := span_len - 0.6 * i
+			k.box("color", Vector3(0, -0.22 - 0.12 * i, 0), Vector3(span, 0.14, wide - 0.1), pale.darkened(0.06 * (i + 1)), true)
+	# balustrades: base, columns, capped rail, all following the deck
 	for s: int in [-1, 1]:
 		var z := s * (hw - 0.08)
-		k.box("color", Vector3(0, 0.07, z), Vector3(span_len + 0.2, 0.14, 0.2), pale)
+		for i in segs:
+			var xa := -hl + span_len * float(i) / segs
+			var xb := -hl + span_len * float(i + 1) / segs
+			var b := bridge_deck_height(camber, (float(i) + 0.5) / segs)
+			k.box("color", Vector3((xa + xb) / 2.0, b + 0.07, z), Vector3(xb - xa + 0.02, 0.14, 0.2), pale)
+			k.box("color", Vector3((xa + xb) / 2.0, b + 0.55, z), Vector3(xb - xa + 0.02, 0.1, 0.24), pale.lightened(0.08))
 		var n := int(span_len * 3)
 		for i in n + 1:
 			var x := -hl + float(i) * span_len / n
-			k.box("color", Vector3(x, 0.32, z), Vector3(0.09, 0.36, 0.09), pale.lightened(0.05))
-		k.box("color", Vector3(0, 0.55, z), Vector3(span_len + 0.2, 0.1, 0.24), pale.lightened(0.08))
+			k.box("color", Vector3(x, bridge_deck_height(camber, float(i) / n) + 0.32, z), Vector3(0.09, 0.36, 0.09), pale.lightened(0.05))
 		for e: int in [-1, 1]:
 			var c := Vector3(e * (hl + 0.05), 0, z)
 			k.box("color", c + Vector3(0, 0.38, 0), Vector3(0.32, 0.76, 0.32), pale)
 			k.box("color", c + Vector3(0, 0.8, 0), Vector3(0.38, 0.08, 0.38), pale.lightened(0.08))
 			k.box("color", c + Vector3(0, 0.92, 0), Vector3(0.22, 0.16, 0.22), pale.lightened(0.04))
 	return k.mesh()
+
+
+## How far a bridge's deck stands above its ends, `u` across it (0..1 from its west end): `camber` at the crown, none at
+## either end.
+static func bridge_deck_height(camber: float, u: float) -> float:
+	return camber * sin(PI * clampf(u, 0.0, 1.0))
+
+
+## The flight of stone steps down from an ornate bridge's deck: `run` tiles of them, `treads` shallow steps to a tile and
+## the bridge's `wide` tiles across, dropping `rise` from the deck (at x = 0) to the ground at x = `run` (turned for the
+## other end).
+static func ornate_bridge_steps(wide: int, rise: float, run: int, treads: int) -> ArrayMesh:
+	var k := VBld.Kit.new()
+	var pale := Color("#e6dccb")
+	var depth := 1.0 / treads
+	for i in run * treads:
+		var top := rise * (1.0 - float(i) / (run * treads))
+		k.box("color", Vector3((i + 0.5) * depth, top / 2.0, 0), Vector3(depth + 0.005, top, wide + 0.1), pale)
+	return k.mesh()
+
+
+## Where a walker on a bridge's steps stands on the tile `i` out from the deck: the tread their middle is over
+## (world.gd _build_bridges).
+static func bridge_step_height(rise: float, run: int, treads: int, i: int) -> float:
+	var n := run * treads
+	return rise * (1.0 - (float(i * treads) + 0.5) / n)
 
 
 ## Rails along a plain plank bridge's sides: posts at each tile's corner and a rope-bound rail, `span_len` tiles long,

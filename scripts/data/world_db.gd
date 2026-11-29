@@ -6,6 +6,8 @@ const RaceDB = preload("res://scripts/data/race_db.gd")
 
 ## Added sea west of Shellhaven's original town; also used to retain old saved positions and beach staging.
 const SHELLHAVEN_WEST_PADDING := 18
+## Forest terrace added north of Kelpwick’s original high street.
+const KELPWICK_NORTH_PADDING := 10
 
 ## Town progression order (also each town's shop tier).
 const TOWN_ORDER := ["caccoon", "tidewater", "shellhaven", "kelpwick", "dustwell", "sundown",
@@ -22,7 +24,7 @@ const TOWNS := {
 		"shops": ["center", "apothecary", "cafe", "house", "house", "house"],
 		"blurb": "A pastel mission-style resort on the west shore, with a grand hotel and a sunlit beach."},
 	"kelpwick": {"name": "Kelpwick", "size": "village", "mascot": 83, "signature": "kelp_maelstrom", "biome": "island",
-		"shops": ["arena", "beast_gear", "house", "house", "house"],
+		"shops": ["arena", "beast_gear", "house", "house", "house", "skytower"],
 		"blurb": "A modest village of round wooden homes and thrifty reef-divers, sheltered by tropical jungle. Its great hut is arena and healer both."},
 	"dustwell": {"name": "Dustwell Oasis", "size": "hamlet", "mascot": 38, "signature": "sirocco", "biome": "desert",
 		"shops": ["center", "apothecary", "fortune", "cafe", "house", "house", "house"], "place_names": {"cafe": "Saloon"}, "landmarks": ["Jail"],
