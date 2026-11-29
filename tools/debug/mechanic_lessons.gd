@@ -6,6 +6,8 @@ const Ring = preload("res://scripts/core/ring.gd")
 const ML = preload("res://scripts/world/map_loader.gd")
 const MG = preload("res://scripts/world/map_gen.gd")
 const BuildEdition = preload("res://scripts/core/build_edition.gd")
+const Desert = preload("res://scripts/world/scaraba_desert.gd")
+const Rubywave = preload("res://scripts/story/rubywave.gd")
 const Codex = preload("res://scripts/ui/codex.gd")
 const CodexDB = preload("res://scripts/data/codex_db.gd")
 var main
@@ -195,8 +197,8 @@ func dance() -> void:
 	await main._go("dustwell#5@7", "from_saloon")
 	main.world.frozen = true
 	await Story.talk(main.world, npc("rosa"))
-	check(GameState.flag("band_freed") and npc("rubywave_member").is_empty(), "Rosa frees all five musicians after the well refills")
-	check(Sfx.current_music() == "saloon_free", "the saloon switches music as the band leaves")
+	check(not GameState.flag("band_freed"), "refilling the well leaves the band's debt in place")
+	check(main.music_for("dustwell#5@6") == "saloon_contract", "the concert hall keeps Rosa's song while the band owes her")
 	await main._go("dustwell", Vector2i(23, 4))
 	main.world.frozen = true
 	var wet_well: bool = main.world.map["buildings"][7].get("well_full", false)
@@ -242,6 +244,7 @@ func dance() -> void:
 		await main._wait(0.025)
 	check(GameState.flag("river_restored") and main.world._walkable(Vector2i(25, 13)) and main.world._walkable(Vector2i(27, 11)), "Torrent leaves a dry route back to the landing")
 	check(MG.get_t(main.world.map, 12, 8) == MG.WATER and not main.world._walkable(Vector2i(12, 8)), "the restored channel is deep water")
+	check(not GameState.flag("band_freed"), "restoring the river leaves the band's debt in place")
 	await main._go("dustwell_channel", Vector2i(18, 10))
 	main.world.frozen = true
 	await shot("riverboat")
@@ -259,6 +262,17 @@ func dance() -> void:
 	main.world.frozen = true
 	check(main.world.player_pos == main.world.map["anchors"]["landing_west"], "you step ashore on the west landing")
 	check(main.world.map["exits"].values().any(func(ex): return String(ex["to"]) == "route4"), "the Mesa Trail leaves the west shore")
+	await main._go("route5", Desert.DIAMOND + Vector2i.DOWN)
+	await Story.talk(main.world, main.world.npcs.get(Desert.DIAMOND, {}))
+	check(GameState.item_count(Rubywave.DIAMOND) == 1, "the desert chest holds the band's diamond")
+	await main._go("dustwell#5@7", "from_saloon")
+	main.world.frozen = true
+	UI.auto_answers = [0]
+	await Story.talk(main.world, npc("rosa"))
+	check(GameState.flag("band_freed") and GameState.item_count(Rubywave.DIAMOND) == 0, "giving Rosa the diamond frees the band")
+	check(Sfx.current_music() == "saloon_free" and GameState.flag("rubywave_tickets_promised"), "the saloon changes songs and the band promises tickets")
+	# The crossing puzzle is exercised by desert-layout. Start past it for the reunion check.
+	GameState.set_flag(Desert.SOLVED)
 	await main._go("sundown")
 	main.world.frozen = true
 	check(main.world.map_id == "sundown" and not npc("sunwall_searcher").is_empty(), "Scaraba has its missing-trainers follow-up")
