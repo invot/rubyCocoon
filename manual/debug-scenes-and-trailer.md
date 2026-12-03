@@ -37,6 +37,7 @@ Focused views use `--scene=cocoon --preview=overview|square|library|neighbor|hom
 - `--overview` looks down on a whole map, or on one spot with `--focus=x,y`.
 - `--scene=gallery:nature:0` opens an asset gallery.
 - `--scene=look-pass --town=<id>` captures a town, every floor of its buildings and any `--with` maps for a look pass: every 8x8 chunk, building and room from several views, lit and flat-lit, with camera data, a manifest and the pass's scope (`build/look_pass/<id>/`). Run it through `python tools/look_pass_scope.py start|capture|check --town=<id>`; see `docs/visual_overhaul/look-pass.md`.
+- `--scene=terrain-grid --town=<id>` captures a map's R2 ground grid for repainting: one orthographic top-down render per 8x8 chunk at 128 px/tile with a one-tile margin, a linear height pass and a JSON sidecar (`build/look_pass/<id>/rework/r2/grid/capture/`); `--px`, `--margin` and `--chunks` narrow it. It prints `TERRAIN GRID DONE: <n> chunk(s), <m> problem(s)`; see `docs/visual_overhaul/map-rework.md` R2.
 
 ```sh
 godot --path . -- --scene=world:cogsworth --shot=C:/tmp/a.png            # screenshot any map (or world:cogsworth#10 for an interior)

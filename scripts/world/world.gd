@@ -1134,7 +1134,7 @@ func _build_terrain() -> void:
 	if map.has("terrain_elevation"):
 		terrain_map = map.duplicate()
 		terrain_map["elev"] = map["terrain_elevation"]
-	t.setup(w, h, map_id.hash(), terrain_map)
+	t.setup(w, h, map_id.hash(), terrain_map, map_id)
 	var planks := []
 	var walls := []
 	var puzzle_rocks := []

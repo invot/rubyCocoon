@@ -29,6 +29,7 @@ const TerrainShader = preload("res://scripts/gfx/terrain.gdshader")
 const WaterShader = preload("res://scripts/gfx/water.gdshader")
 const Shoreline = preload("res://scripts/world/shoreline.gd")
 const GroundStore = preload("res://scripts/world/ground_store.gd")
+const Paint = preload("res://scripts/gfx/terrain_paint.gd")
 
 const CHUNK := 16
 const MARGIN := 16
@@ -85,6 +86,8 @@ const HALF_CORNERS := {
 
 var w := 0
 var h := 0
+## the map's id, for its painted ground page (terrain_paint.gd); "" draws the generated ground only
+var map_id := ""
 ## per tile: index into VT.GROUND_LAYERS, centre height, and whether the surface is craggy rock
 var layer := PackedByteArray()
 var height := PackedFloat32Array()
@@ -137,10 +140,11 @@ static var _shapes := {}
 static var _shape_order: Array[String] = []
 
 
-func setup(width: int, depth: int, map_seed: int, m: Dictionary = {}) -> void:
+func setup(width: int, depth: int, map_seed: int, m: Dictionary = {}, p_map_id := "") -> void:
 	w = width
 	h = depth
 	seed = map_seed
+	map_id = p_map_id
 	elev_map = m
 	regions = m.get("detail_rects", [])
 	if Elev.has(m):
@@ -524,6 +528,13 @@ func build(parent: Node3D, tints: Array, water_col: Color, look: Dictionary, sto
 		var l: Color = (c as Color).srgb_to_linear()
 		lin.append(Vector3(l.r, l.g, l.b) / TEX_LEVEL)
 	mat.set_shader_parameter("tints", lin)
+	# R2's painted ground (terrain_paint.gd): one page per map, sampled by world XZ. No page: nothing changes.
+	var painted := Paint.page(map_id)
+	if not painted.is_empty():
+		var r: Array = painted["rect"]
+		mat.set_shader_parameter("paint_map", painted["texture"])
+		mat.set_shader_parameter("paint_rect", Vector4(r[0], r[1], r[2], r[3]))
+		mat.set_shader_parameter("paint_strength", 1.0)
 	var soil := Color(look.get("soil", "#6a4a30")).srgb_to_linear()
 	mat.set_shader_parameter("turf_soil", Vector3(soil.r, soil.g, soil.b))
 	var cliff_mat: ShaderMaterial = mat.duplicate()
@@ -1479,6 +1490,9 @@ func _liquid(parent: Node3D, mesh: ArrayMesh, kind: int, col: Color) -> void:
 	mat.set_shader_parameter("fall_swell", not lava)
 	mat.set_shader_parameter("fall_rim", not lava)
 	mat.set_shader_parameter("drift", Vector2(0.01, 0.02) if lava else Vector2(0.0, 0.03))
+	# a map that asks for it (Cocoon Cove): a soft wet fringe where its water meets the land
+	if not lava:
+		mat.set_shader_parameter("shore_fringe", float(elev_map.get("shore_fringe", 0.0)))
 	if not lava and elev_map.has("shoreline"):
 		# This beach faces south: the wash and its quiet light pattern travel north towards the sand.
 		mat.set_shader_parameter("drift", Vector2(0.0, -0.03))

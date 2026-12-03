@@ -1001,7 +1001,7 @@ func _run_test() -> void:
 		if _test.get("quit", "1") == "1":
 			get_tree().quit()
 		return
-	if scene == "bag-limit" or scene == "bag-actions" or scene == "loading-art" or scene == "item-chests" or scene == "dungeon-export" or scene == "look-pass" or scene == "polish-bake":
+	if scene == "bag-limit" or scene == "bag-actions" or scene == "loading-art" or scene == "item-chests" or scene == "dungeon-export" or scene == "look-pass" or scene == "polish-bake" or scene == "look-review" or scene == "map-inventory" or scene == "terrain-grid":
 		await load("res://tools/debug/%s.gd" % scene.replace("-", "_")).new().run(self, _test)
 		if _test.get("quit", "1") == "1":
 			get_tree().quit()

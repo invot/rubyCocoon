@@ -44,6 +44,11 @@ uniform bool scaraba_trail_open = false;
 uniform sampler2D scaraba_trail : filter_linear, repeat_disable;
 uniform vec2 scaraba_size = vec2(1.0);
 uniform float scaraba_depth = 0.0;
+// R2's painted ground (docs/visual_overhaul/map-rework.md): one top-down page per map over `paint_rect`
+// (x, z, w, h in tiles), repainted from terrain-only flats, mixed over the generated colour. 0 = the old look.
+uniform sampler2D paint_map : source_color, filter_linear_mipmap, repeat_disable;
+uniform vec4 paint_rect = vec4(0.0);
+uniform float paint_strength = 0.0;
 
 varying vec3 wpos;
 varying vec3 wnorm;
@@ -322,6 +327,14 @@ void fragment() {
 	// The original cliff texture stays visible through the fall, with just a cool wet lift on that face.
 	if (cliff && COLOR.g > 0.04 && COLOR.g < 0.1) {
 		ALBEDO = mix(ALBEDO * 1.08, vec3(0.16, 0.32, 0.46), 0.12);
+	}
+	// The painted ground: the page carries the biome's colour, worn cobbles and planting; the geometry, the turf's
+	// shadows, the cliff mesh's rock and the see-through patch are untouched.
+	if (!cliff && paint_strength > 0.0) {
+		vec2 puv = (wpos.xz - paint_rect.xy) / max(paint_rect.zw, vec2(0.001));
+		if (puv.x >= 0.0 && puv.y >= 0.0 && puv.x <= 1.0 && puv.y <= 1.0) {
+			ALBEDO = mix(ALBEDO, texture(paint_map, puv).rgb, paint_strength);
+		}
 	}
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.2;

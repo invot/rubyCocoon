@@ -36,7 +36,9 @@ const MAPS := {
 		# the two over-water buildings are wooden shacks on a short east-side pier.
 		"style": "pirate_cove",
 		# T8: the look pass's living air: dust in the sun, a few chimney plumes, fireflies left for dusk
-		"ambient": {"dust": 0.85, "smoke": 4, "fireflies": 0.0},
+		"ambient": {"dust": 0.0, "smoke": 0, "fireflies": 0.0},
+		# the cove's waterline reads with a soft wet fringe and a broken foam line (water.gdshader shore_fringe)
+		"shore_fringe": 1.0,
 		"villager_placements": {"27,27": {"pos": [12, 25], "facing": [0, 1], "wander": false}},
 		# a cosy hamlet: more flowers in its lawns than other towns (thicker for the 2026-11-29 look pass)
 		"flower_share": 0.3,
@@ -75,24 +77,24 @@ const MAPS := {
 			"TTTT.ZZZZZZZZ.z........zz,zzzz.....f.,..f.......TTTTTT",
 			"TTTT.ZZZZZZZZ.,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,.....TTTTT",
 			"TTTTf...,P,,,,,,,TTTTTTTTTT,,............,,.......TTTT",
-			"TTT.........f.,,,TTTTTTTTTT,,............,,TTTTTTTTTTT",
+			"TTT.ffffffffff,,,TTTTTTTTTT,,............,,TTTTTTTTTTT",
 			"TTT..f...f....z,,TTTTTTTTTT,,TTTTTTT.....,,TTTTTTTTTTT",
 			"TTT....f......z,,TTTTTTTTTT,,TTTTTTT.....,,TTTTTTTTTTT",
 			"TTTTTTTTTTTTTTz,,TTTTTTTTTT,,TTTTTTT.....,,TTTTTTTTTTT",
-			"TTTTTTTTTTTTTTt,,TTTTTTTTTT,,TTTTTTT.....,,TTTTTTTTTTT",
-			"TTT..qqqqqqqqqq,,..KKKKKKK.,,CCCCCCC.....,,.AAAAAAAtTT",
-			"TTt..q.HHHHHH.q,,..KKKKKKK.,,CCCCCCC.....,,.AAAAAAAtTT",
-			"TTt..q.HHHHHH.q,,..KKKKKKK.,,CCCCCCC.....,,.AAAAAAAtTT",
-			"TTt..q.HHHHHH.q,,..KKKKKKK.,,CCCCCCC.....,,.AAAAAAAtTT",
-			"TTt..qf.,,.f..q,,..KKKKKKK.,,CCCCCCC.....,,.AAAAAAAtTT",
-			"TTt..qqq,,qqqqq,,.::::::::L,,:::::::.....,,.AAAAAAAtTT",
-			"TTt.....,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,",
-			"TTT...t.,,,,,,,,,,,,,,,,,,::::::::::::::,,,,,,,,,,,,,,",
+			"TTTttTTTTTTTTTt,,TTTTTTTTTT,,TTTTTTT.....,,TTTTTTTTTTT",
+			"TTT.fqqqqqqqqqq,,..KKKKKKK.,,CCCCCCC.....,,.AAAAAAAtTt",
+			"TTtg.q.HHHHHH.q,,..KKKKKKK.,,CCCCCCC.....,,.AAAAAAAtTt",
+			"TTtt.q.HHHHHH.q,,..KKKKKKK.,,CCCCCCC.....,,.AAAAAAAtTt",
+			"TTtf.q.HHHHHH.q,,..KKKKKKK.,,CCCCCCC.....,,.AAAAAAAtTt",
+			"TTtt.qff,,.ff.q,,..KKKKKKK.,,CCCCCCC.....,,.AAAAAAAtTt",
+			"TTtg.qqq,,qqqqq,,.ff:::::fL,,:::::::.....,,.AAAAAAAtTT",
+			"TTt.....,,,,,,,,,,::,,,,,,,,,,,,,,,,,,,,,,,,:::::::,,,",
+			"TTTf..t.,,,,,,,,,,:,,,,,,,::::::::::::::,,,,:::::::,,,",
 			"TT....t...........+.......::L::TT::::::L..,,,,,,.L...t",
-			"TT....t...................:::::TT:::::::..,,,,,...2+.~",
-			"TT...ttt...f.....f........:::::SS:::::::....,,....~~~~",
-			"TT....T..................f:::::SS...:::.f...,,...~~~~~",
-			"TT....*....................@.1:......3..L...,,..~~~~~~",
+			"TT....t...................::::fTTf::::::..,,,,,...2+.~",
+			"TT...ttt...f.....f........::::fSSf::::::....,,....~~~~",
+			"TT....T..................f::::fSSf..:::.f...,,...~~~~~",
+			"TT...f*f...................@.1:......3..Lf..,,..~~~~~~",
 			"TT..........~~..........~~.......~~~...~~~~~,,~~~~~~~~",
 			"~~~~~~~~~~~~~~~.......~~~~~~~..~~~~~~~~~~~~~,,~~~~~~~~",
 			"~~~~~~~~~~~~~~~~~..~~~~~~~~~~~~~~~~~~~~~~~~~,,~~~~~~~~",
@@ -109,6 +111,7 @@ const MAPS := {
 			"~~~~~~~~~~~~~~~~~~~~~~~~~=========~~~~~~~~~~~~~~~~~~~~",
 			"~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~",
 			"~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~",
+
 		],
 		"heights": [
 			"777777777777776666666666666666666667777777777777777777",
@@ -126,7 +129,7 @@ const MAPS := {
 			"777222222222222^^2222222222^^222222222222^^22222222666",
 			"777222222222222^^2222222222^^2/1111\\22222^^2/1111\\2666",
 			"77/2222/1111\\22^^21\\2222222^^1111111\\2222^^21111116666",
-			"666/1111111111111111111111111111111111\\/11111111111155",
+			"666/1111111111111111111111111111111111\\/11111111111\\55",
 			"66/111111111111111111111111111111111111111111111111155",
 			"664111111111111111111111111111111111111111111111111155",
 			"664111111111111111111111111111111111111111111111111155",
@@ -160,7 +163,10 @@ const MAPS := {
 		"prop_clearance": [[8, 21, 46, 2], [8, 9, 7, 1], [15, 8, 29, 1], [15, 9, 2, 12], [27, 9, 2, 12], [41, 9, 2, 12], [25, 6, 1, 2], [38, 6, 1, 2], [28, 22, 2, 7], [26, 27, 14, 2], [42, 23, 6, 2], [44, 25, 2, 14], [32, 37, 14, 2], [32, 35, 2, 7], [26, 39, 6, 2], [38, 36, 3, 2], [7, 21, 3, 2], [21, 20, 3, 2], [46, 21, 3, 2], [8, 19, 2, 2]],
 		"street_props": [[34, 36, "cove_crate", 2], [36, 36, "cove_crate", 1], [41, 36, "cove_barrel", 1], [25, 40, "cove_crate", 1], [30, 41, "cove_barrel", 1], [15, 23, "cove_barrel", 1], [6, 21, "cove_crate", 1], [24, 25, "cove_crate", 1], [40, 26, "cove_barrel", 1], [17, 16, "cove_crate", 1], [43, 20, "cove_crate", 1], [43, 16, "cove_barrel", 1], [13, 4, "cove_barrel", 1],
 			# two-seat benches (two tiles wide) either side of the mascot's statue, west of the lane to the Beast Center, planters at the library's and Beast Center's fronts, a table at the pier's end
-			[26, 25, "bench", 1], [35, 25, "bench", 1], [19, 20, "planter", 1], [25, 20, "planter", 1], [29, 20, "planter", 1], [35, 20, "planter", 1], [27, 41, "cove_table", 1]],
+			[26, 25, "bench", 1], [35, 25, "bench", 1], [19, 20, "planter", 1], [25, 20, "planter", 1], [29, 20, "planter", 1], [35, 20, "planter", 1], [27, 41, "cove_table", 1],
+			# the 2026-11-30 layout: two benches facing the statue across its flower ring, and a planter at each
+			# end of the ring (clear of the statue lane, the square spine and every other clearance lane)
+			[23, 24, "bench", 1], [38, 24, "bench", 1], [27, 24, "planter", 1], [34, 24, "planter", 1]],
 		"anchors": {"1": "elder", "2": "guard", "3": "mascot"},
 		"signs": [
 			"Cocoon Cove Library. Free world maps for travelers. The square is just east.",

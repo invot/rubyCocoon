@@ -32,6 +32,9 @@ uniform float fall_ring = 0.0;
 uniform vec2 fall_centre = vec2(0.0);
 // Optional beach profile, shared with shoreline.gd. The five-centimetre wading shelf stays calm.
 uniform vec4 shore = vec4(0.0);
+// A map may ask for the soft wet fringe at its waterline (terrain_mesh.gd _liquid, the map's "shore_fringe"): 0 keeps
+// every other map's water exactly as it was.
+uniform float shore_fringe = 0.0;
 uniform vec3 shore_levels = vec3(-0.12, -0.17, -1.65);
 
 varying vec3 wpos;
@@ -201,6 +204,15 @@ void fragment() {
 			float asset_contact = smoothstep(0.02, 0.12, still_depth - depth);
 			foam = max(foam * asset_contact, crest * lace * 0.8);
 			alpha *= smoothstep(0.0, 0.02, still_depth);
+		}
+		// A soft wet fringe at the waterline: the last few centimetres of depth fade the water into a sandy, pebbled
+		// edge and carry a broken, slowly lapping foam line, so where land meets water reads rounded, not ruled.
+		float fringe = (1.0 - smoothstep(0.02, 0.22, depth)) * shore_fringe;
+		if (fringe > 0.0) {
+			float lap = 0.5 + 0.5 * sin(p.x * 2.6 + p.y * 1.9 - TIME * 1.1);
+			float pebbled = smoothstep(0.42, 0.78, lap * (0.6 + 0.4 * sin(p.x * 11.0 + p.y * 7.0)));
+			col = mix(col, vec3(0.66, 0.63, 0.53), fringe * 0.3);
+			foam = max(foam, fringe * (0.16 + 0.4 * pebbled));
 		}
 		col = mix(col, vec3(0.92, 0.98, 0.98), foam);
 		alpha = max(alpha, foam * 0.92);
