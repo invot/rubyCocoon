@@ -6,11 +6,11 @@ extends RefCounted
 ## The hero keeps at most MAX_PER_ELEMENT spells of each element (as a beast keeps a few moves): learning another
 ## means forgetting one. Water and Torrent also work in the field (Story.field_cast). Field use rests on the
 ## permanent "learned_<id>" flag, so a spell forgotten for battle still works at a panel or the river's lip. Spells
-## never use the flute. Casting requires a stone of the same element and sufficient rank.
+## never use the flute. Casting requires the one stone of the spell's element.
 ##
 ## Keys: name, el (Elements), power (times the weapon's plain damage), mp (cost per use), tier (1 first), field
 ## (a field use exists), names (per weapon), fx (the colour each hit flashes and floats in), desc.
-## stone_rank is the minimum casting stone, independent of spell tier and defaulting to 1.
+## One stone per element casts every spell of that element (ItemDB.ELEMENT_STONES).
 const Elements = preload("res://scripts/data/elements.gd")
 
 const MAX_PER_ELEMENT := 2
@@ -19,13 +19,13 @@ const SPELLS := {
 	"water": {"name": "Water", "el": "water", "power": 1.35, "mp": 4, "tier": 1, "field": true,
 		"names": {"slingshot": "Water Shot", "boomerang": "Splash Arc", "bat": "Wave Swing"},
 		"fx": "#4ab0ff", "desc": "Asks the water to move with your weapon. Strong against fire beasts."},
-	"torrent": {"name": "Torrent", "el": "water", "power": 1.9, "mp": 8, "tier": 2, "stone_rank": 2, "field": true,
+	"torrent": {"name": "Torrent", "el": "water", "power": 1.9, "mp": 8, "tier": 2, "field": true,
 		"names": {"slingshot": "Torrent Shot", "boomerang": "Riptide Arc", "bat": "Breaker Swing"},
 		"fx": "#2a7fe0", "desc": "A rushing surge behind every hit. Strong against fire beasts."},
 	"ice": {"name": "Ice", "el": "water", "power": 1.6, "mp": 6, "tier": 2,
 		"names": {"slingshot": "Ice Shot", "boomerang": "Frost Arc", "bat": "Glacier Swing"},
 		"fx": "#a8e4ff", "desc": "Freezes the water around each hit. Strong against fire beasts."},
-	"blizzard": {"name": "Blizzard", "el": "water", "power": 2.2, "mp": 11, "tier": 3, "stone_rank": 2,
+	"blizzard": {"name": "Blizzard", "el": "water", "power": 2.2, "mp": 11, "tier": 3,
 		"names": {"slingshot": "Blizzard Shot", "boomerang": "Whiteout Arc", "bat": "Avalanche Swing"},
 		"fx": "#e8f6ff", "desc": "A howling storm of ice. Strong against fire beasts."},
 	# (Valkoog: the keepers' first lesson, once the hero carries an air stone)
@@ -54,10 +54,6 @@ static func spell_name(id: String) -> String:
 
 static func element(id: String) -> String:
 	return String(get_spell(id).get("el", "neutral"))
-
-
-static func stone_rank(id: String) -> int:
-	return int(get_spell(id).get("stone_rank", 1))
 
 
 static func mp_cost(id: String) -> int:

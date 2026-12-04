@@ -14,6 +14,8 @@ const RouteMaps = preload("res://scripts/data/maps/route_maps.gd")
 const InteriorMaps = preload("res://scripts/data/maps/interior_maps.gd")
 const RoomBuilder = preload("res://scripts/gfx/room_builder.gd")
 const ScarabaDesert = preload("res://scripts/world/scaraba_desert.gd")
+const ValkoogRoad = preload("res://scripts/world/valkoog_road.gd")
+const ChatterDB = preload("res://scripts/data/chatter_db.gd")
 
 const TILE_CHARS := {
 	"a": MapGen.SHALLOWS,
@@ -114,6 +116,11 @@ static func load_map(id: String, flags: Dictionary) -> Dictionary:
 		desert["desert_dry_grass"] = source["desert_dry_grass"]
 		ScarabaDesert.finish_map(desert, flags)
 		return desert
+	if id == "valkoog_road":
+		# Valkoog's own map, west of Scaraba: the temple, its pyramid and the track in to its stair (valkoog_road.gd)
+		var approach := _parse(id, ValkoogRoad.source(flags), flags)
+		ValkoogRoad.finish_map(approach, flags)
+		return approach
 	var src = TownMaps.MAPS.get(id, RouteMaps.MAPS.get(id, null))
 	if src == null:
 		return MapGen.generate(id, flags)
@@ -130,8 +137,8 @@ static func interior_of(map_id: String, shop: String) -> String:
 
 
 ## The room of building `interior` you wake up in on the first morning (the one whose template says "wake").
-## Map m's building with interior number idx ("<map>#idx"), or {}. Usually the idx-th, but a building left out for now
-## keeps its number ("keep_order_ids": the Scaraba Desert's Valkoog), so the later ones are found by it.
+## Map m's building with interior number idx ("<map>#idx"), or {}. Usually the idx-th, but a slot left empty keeps its
+## number ("keep_order_ids": the Scaraba Desert's first, where Valkoog's temple stood), so the later ones are found by it.
 static func building_of(m: Dictionary, idx: int) -> Dictionary:
 	var list: Array = m.get("buildings", [])
 	if idx >= 0 and idx < list.size() and int(list[idx].get("index", idx)) == idx:
@@ -248,7 +255,7 @@ static func _parse(id: String, src: Dictionary, flags: Dictionary) -> Dictionary
 	m["haze"] = bool(src.get("haze", false))
 	_keep_floods(m, src, flood)
 	for key in ["ornate_bridges", "bridge_rise", "bridge_camber", "bridge_rails", "tall_trees", "low_trees", "rock_scatter",
-			"natural_edges"]:
+			"natural_edges", "rugged_cliffs", "cliff_dressing"]:
 		if src.has(key):
 			m[key] = src[key]
 	var rng := RandomNumberGenerator.new()
@@ -311,7 +318,7 @@ static func _parse(id: String, src: Dictionary, flags: Dictionary) -> Dictionary
 	# "walls": the cliffs are drawn as dressed-stone retaining walls (a city's), not rock
 	if src.has("cliffs"):
 		m["cliffs"] = src["cliffs"]
-	for setting in ["outskirt_houses", "outskirt_scale", "scenery_houses", "street_props", "prop_clearance", "shoreline", "rocky_beach", "style", "town_wall", "palm_groves", "backdrop_boulders"]:
+	for setting in ["outskirt_houses", "outskirt_scale", "scenery_houses", "street_props", "prop_clearance", "shoreline", "rocky_beach", "style", "town_wall", "palm_groves", "backdrop_boulders", "dead_groves", "big_rocks"]:
 		if src.has(setting):
 			m[setting] = src[setting]
 	for p in m["pushables"]:
@@ -393,8 +400,8 @@ static func _parse(id: String, src: Dictionary, flags: Dictionary) -> Dictionary
 			order[Vector2i(int(entry[0]), int(entry[1]))] = order.size()
 		plots.sort_custom(func(a, b): return int(order.get(a["pos"], 999)) < int(order.get(b["pos"], 999)))
 	for plot in plots:
-		# "keep_order_ids": an ordered building left out for now (the Scaraba Desert's Valkoog, until its five plates
-		# are pressed) keeps its id and seed, so the others keep theirs
+		# "keep_order_ids": an ordered slot left empty (the Scaraba Desert's first, where Valkoog's temple stood before
+		# the temple had a map of its own) keeps its id and seed, so the others keep theirs
 		while src.get("keep_order_ids", false) and idx < int(order.get(plot["pos"], idx)):
 			rng.randi()
 			idx += 1
@@ -411,7 +418,8 @@ static func _parse(id: String, src: Dictionary, flags: Dictionary) -> Dictionary
 		# rooms of its own (Dustwell's jail and dance studio), is nobody's home)
 		var nb: Dictionary = m["buildings"].back()
 		if nb.get("well", false):
-			nb["well_full"] = bool(flags.get("well_restored", false))
+			# (Dustwell's fills once Dale has taught Water; a "dry" well, Scaraba's, never does)
+			nb["well_full"] = not nb.get("dry", false) and bool(flags.get("well_restored", false))
 		if nb.get("cliff_cave", false):
 			var cliff: Vector2i = nb["door"] + Vector2i.UP
 			if not m.has("cliff_openings"):
@@ -1004,6 +1012,9 @@ static func _interior(id: String, flags: Dictionary) -> Dictionary:
 		room["floor_tex"] = {"shop": "floor_marble"}
 	if pm.get("style", "") == "adobe" and not b["shop"] in ["center", "arena", "skytower", "kennel", "hideout", "temple"]:
 		room = _adobe_room(room)
+	if parent == "sundown":
+		room = room.duplicate()
+		room["scaraba_textiles"] = true
 	# a rope bridge (the Dustwell Well's "bridges": symbol -> flag) is a gap until mended, then plain floor: a flood
 	# that drains when its flag is set (room_builder.gd draws the planks or the broken ends)
 	if room.has("bridges"):
@@ -1073,7 +1084,7 @@ static func _interior(id: String, flags: Dictionary) -> Dictionary:
 	# (a ladder lying fallen until its flag is set: the Dustwell Well's, down to the great chamber's floor 4)
 	m["fallen_ladders"] = [m["anchors"]["fallen_ladder"]] if room.has("ladder_flag") and not flags.get(room["ladder_flag"], false) else []
 	# (the Dustwell Well's ravines run with water once Dale has taught Water: well_cave.gd _ravine_water)
-	m["well_flowing"] = room.get("well", false) and bool(flags.get("well_restored", false))
+	m["well_flowing"] = room.get("well", false) and not room.get("dry", false) and bool(flags.get("well_restored", false))
 	m["exhibits"] = {}
 	m["shards"] = []
 	m["furniture"] = {}
@@ -1163,6 +1174,9 @@ static func _interior(id: String, flags: Dictionary) -> Dictionary:
 			elif npc_roles.has(ch):
 				MapGen.set_t(m, x, y, MapGen.IFLOOR)
 				var npc := _room_npc(npc_roles[ch], b, p, rng, id, ch, key)
+				if npc.has("folk"):
+					# (a named townsperson says what fits the story so far)
+					npc["lines"] = ChatterDB.folk_lines(npc["folk"], flags)
 				# (the first resident on a house's ground floor is the one it's named after)
 				if npc.get("kind", "") == "resident" and b.has("owner") and fl == 1 and not m.has("owner_placed"):
 					npc["name"] = b["owner"]
@@ -1436,6 +1450,19 @@ static func _room_npc(role: String, b: Dictionary, p: Vector2i, rng: RandomNumbe
 			return {"kind": "villager", "name": "Breathless Guest", "pos": p, "look": MapGen.random_look(rng),
 				"facing": Vector2i.UP, "treadmill": true, "still": true, "visual_offset": Vector3(0, 0.2, 0),
 				"lines": ["Hah... hello... can't... stop...", "They said... relaxing holiday... hah... trainer says... ten more minutes!"] if ch == "1" else ["Huff... is it... dinner yet?", "Can't... talk... and... run... tell the buffet... I'm coming..."]}
+		"folk":
+			# a townsperson at home with a name and a story of their own (ChatterDB.HOME_FOLK; their lines are picked from
+			# the story's flags by _interior)
+			var folk: Dictionary = ChatterDB.HOME_FOLK.get(room, {}).get(ch, {})
+			if folk.is_empty():
+				return {}
+			var person := _villager(p, rng)
+			person["name"] = folk["name"]
+			# (dressed as they are: a hat only if they wear one)
+			person["look"].erase("hat")
+			person["look"].merge(folk.get("look", {}), true)
+			person["folk"] = folk
+			return person
 		"resident":
 			var n := _villager(p, rng)
 			n["kind"] = "resident"

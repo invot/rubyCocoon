@@ -969,7 +969,7 @@ func _miner_pass(town: String) -> void:
 		return
 	GameState.receive_item("miner_pass")
 	UI.pickup("miner_pass")
-	await Story.say(["\"And here, take this: a Miner's Pass with my signature on it. Inspector Grubb will let you through the Mine Road checkpoint.\""], "Mine Foreman Gorran")
+	await Story.say(["\"And here, take this: a Miner's Pass with my signature on it. The inspector at the Mine Road checkpoint will let you through.\""], "Mine Foreman Gorran")
 
 
 func leader_talk(b: Dictionary) -> void:
@@ -1401,7 +1401,7 @@ func door_locked(b: Dictionary) -> bool:
 			return not GameState.flag("tr_gravenmoor_gate")
 		"temple":
 			# Valkoog's doors read the star, then wait for a gust no water stone can make (desert_crossing.gd)
-			return String(b.get("town", "")) == "route5" and not (GameState.flag("valkoog_open") or GameState.flag("guardian_air"))
+			return String(b.get("town", "")) == "valkoog_road" and not (GameState.flag("valkoog_open") or GameState.flag("guardian_air"))
 	return false
 
 
@@ -1413,14 +1413,14 @@ func house_locked(b: Dictionary) -> bool:
 
 ## Knocking on a locked door: three raps, then whoever's inside shouts something through it.
 func knock(b: Dictionary, world = null) -> void:
-	if b["shop"] == "temple" and String(b.get("town", "")) == "route5":
+	if b["shop"] == "temple" and String(b.get("town", "")) == "valkoog_road":
 		await DesertCrossing.valkoog_doors(world)
 		return
 	if b.get("twins", false):
 		Sfx.play("knock")
 		await get_tree().create_timer(0.85).timeout
 		await Story.say(["Nobody answers. Something small bumps about inside, then goes very still.",
-			"The inspector in the yellow coat by the door is watching you very carefully."])
+			"The sheriff in the wide hat by the door is watching you very carefully."])
 		return
 	Sfx.play("knock")
 	await get_tree().create_timer(0.85).timeout
@@ -1434,7 +1434,7 @@ func knock(b: Dictionary, world = null) -> void:
 	elif b.get("frontier", "") == "church":
 		# Dustwell's old church, held by the bandits (Story CHURCH_BANDITS); after the report Grubb waits by it
 		await Story.say(["The church doors are barred from the inside.",
-			"The inspector in the yellow coat is waiting by them, watching the lock."] if GameState.flag("grubb_report")
+			"The sheriff in the wide hat is waiting by them, watching the lock."] if GameState.flag("grubb_report")
 			else ["The church doors are barred from the inside."])
 
 

@@ -5,10 +5,11 @@ extends RefCounted
 ## The town wall stands on the map's W tiles (world.gd _build_terrain): thick sun-dried mud walls in a warm sand colour,
 ## a lighter rounded coping along the top, a row of rounded merlons along its outer edge, and log beam ends (vigas)
 ## jutting from the town side under the walk. Where a road passes through, square gate towers stand either side, a
-## little taller, with a dark slit window; the gateway between them is open to the sky (an arch over it would hide
+## little taller, with curtained square windows; the gateway between them is open to the sky (an arch would hide
 ## whoever walks through). The camera looks north, so the wall is tall only behind and beside the town: from the row
 ## "low_from" south it is a knee-high parapet with broad gateposts, low enough that nobody on the street beside it is
-## hidden (tools/town_check.py).
+## hidden (tools/town_check.py). "low_at" [(x, y, w, h) areas] does the same for a stretch of wall elsewhere: the town's
+## west wall south of a gate in it, which would otherwise stand between the camera and whoever is in the gateway.
 ##
 ## The street props (world.gd _street_mesh "adobe_*") are the market's: a stall under a striped cloth awning on poles
 ## with baskets of fruit on its counter, a cluster of clay jars, and a round stone well with a timber frame and bucket.
@@ -16,11 +17,14 @@ extends RefCounted
 const VBld = preload("res://scripts/gfx/voxel_buildings.gd")
 const Elev = preload("res://scripts/world/elevation.gd")
 const MapGen = preload("res://scripts/world/map_gen.gd")
+const VA = preload("res://scripts/gfx/voxel_assets.gd")
+const Trim = preload("res://scripts/gfx/scaraba_trim.gd")
+const Windows = preload("res://scripts/gfx/cartoon_windows.gd")
 
 const MUD := Color("#d9b386")
 const COPING := Color("#e8c9a0")
 const VIGA := Color("#6e4a2e")
-const SLIT := Color("#3a2a22")
+const GATE_WINDOW := 0.48
 const CLAY := Color("#c4703f")
 ## the wall's height above its tile, the low south parapet's, and how much higher a gate tower rises
 const TALL := 3.2
@@ -31,14 +35,22 @@ static var _props := {}
 
 
 ## The town wall along every W tile of `map` (with its "town_wall" settings); `lift` gives a tile's ground height.
+## Settings: "low_from" (the row the low south parapet starts), "area" (only the W tiles in this Rect2i: the Scaraba
+## Desert's view of the town's south wall), "outside" (the wall's outer face, when the town lies off the map), "tall"
+## (the wall's height, where it isn't the low parapet).
 static func wall(map: Dictionary, lift: Callable) -> Mesh:
 	var cfg: Dictionary = map.get("town_wall", {})
 	var low_from := int(cfg.get("low_from", map["h"]))
+	var low_at: Array = cfg.get("low_at", [])
 	var k := VBld.Kit.new()
+	var windows: Array[Transform3D] = []
 	var w: int = map["w"]
 	var h: int = map["h"]
-	for y in h:
-		for x in w:
+	var area: Rect2i = cfg.get("area", Rect2i(0, 0, w, h))
+	var outside: Vector2i = cfg.get("outside", Vector2i.ZERO)
+	var tall := float(cfg.get("tall", TALL))
+	for y in range(area.position.y, area.end.y):
+		for x in range(area.position.x, area.end.x):
 			var p := Vector2i(x, y)
 			if MapGen.get_t(map, x, y) != MapGen.WALL:
 				continue
@@ -50,35 +62,48 @@ static func wall(map: Dictionary, lift: Callable) -> Mesh:
 				if q.x >= 0 and q.y >= 0 and q.x < w and q.y < h:
 					base = minf(base, float(lift.call(q)))
 			base -= 0.3
-			var low := y >= low_from
-			var top := g + (LOW if low else TALL)
+			var low := y >= low_from or low_at.any(func(r: Array) -> bool:
+				return Rect2i(int(r[0]), int(r[1]), int(r[2]), int(r[3])).has_point(p))
+			var top := g + (LOW if low else tall)
 			var c := Vector3(x + 0.5, 0, y + 0.5)
 			# the town side: towards whichever neighbour is open ground (not wall, not off the map)
-			var inward := _inward(map, p)
+			var inward := -outside if outside != Vector2i.ZERO else _inward(map, p)
 			var gate := _gate_side(map, p)
 			if gate != Vector2i.ZERO:
-				_tower(k, c, base, top, low, inward)
+				_tower(k, c, base, top, low, inward, windows)
 				continue
-			k.box("adobe", Vector3(c.x, (base + top) / 2.0, c.z), Vector3(1.0, top - base, 1.0), MUD)
-			# the coping: a lighter rounded cap, a little proud of the wall
-			k.box("adobe", Vector3(c.x, top + 0.05, c.z), Vector3(1.04, 0.1, 1.04), COPING)
-			var along := _along(map, p)
-			if low:
-				continue
-			# merlons along the outer edge (the side away from town), rounded mud blocks
-			var out := -inward
-			for i in 2:
-				var off := -0.25 + i * 0.5
-				var mc := c + Vector3(along.x, 0, along.y) * off + Vector3(out.x, 0, out.y) * 0.32
-				k.box("adobe", Vector3(mc.x, top + 0.3, mc.z), Vector3(0.3 if along.x != 0 else 0.32, 0.4, 0.32 if along.x != 0 else 0.3), MUD)
-				k.box("adobe", Vector3(mc.x, top + 0.52, mc.z), Vector3(0.24 if along.x != 0 else 0.26, 0.06, 0.26 if along.x != 0 else 0.24), COPING)
-			# vigas: two log ends on the town side under the walk
-			if inward != Vector2i.ZERO:
-				for i in 2:
-					var off := -0.25 + i * 0.5
-					var vc := c + Vector3(along.x, 0, along.y) * off + Vector3(inward.x, 0, inward.y) * 0.6
-					k.box("planks", Vector3(vc.x, top - 0.45, vc.z), Vector3(0.14 if along.x != 0 else 0.22, 0.14, 0.22 if along.x != 0 else 0.14), VIGA)
-	return k.mesh()
+			_segment(k, c, base, top, _along(map, p), inward, low)
+	return _wall_mesh(k, windows)
+
+
+static func _wall_mesh(k: VBld.Kit, windows: Array[Transform3D]) -> ArrayMesh:
+	var mesh := k.mesh()
+	for xf in windows:
+		Windows.curtained(mesh, GATE_WINDOW, xf)
+	return mesh
+
+
+## One tile of wall at c (its centre at ground level), from base to top, running `along`, its town side `inward`:
+## the coping, and unless it is the low parapet, merlons along its outer edge and vigas on its town side.
+static func _segment(k: VBld.Kit, c: Vector3, base: float, top: float, along: Vector2i, inward: Vector2i, low: bool) -> void:
+	k.box(Trim.CLAY, Vector3(c.x, (base + top) / 2.0, c.z), Vector3(1.0, top - base, 1.0), MUD)
+	# the coping: a lighter rounded cap, a little proud of the wall
+	k.box("adobe", Vector3(c.x, top + 0.05, c.z), Vector3(1.04, 0.1, 1.04), COPING)
+	if low:
+		return
+	# merlons along the outer edge (the side away from town), rounded mud blocks
+	var out := -inward
+	for i in 2:
+		var off := -0.25 + i * 0.5
+		var mc := c + Vector3(along.x, 0, along.y) * off + Vector3(out.x, 0, out.y) * 0.32
+		k.box("adobe", Vector3(mc.x, top + 0.3, mc.z), Vector3(0.3 if along.x != 0 else 0.32, 0.4, 0.32 if along.x != 0 else 0.3), MUD)
+		k.box("adobe", Vector3(mc.x, top + 0.52, mc.z), Vector3(0.24 if along.x != 0 else 0.26, 0.06, 0.26 if along.x != 0 else 0.24), COPING)
+	# vigas: two log ends on the town side under the walk
+	if inward != Vector2i.ZERO:
+		for i in 2:
+			var off := -0.25 + i * 0.5
+			var vc := c + Vector3(along.x, 0, along.y) * off + Vector3(inward.x, 0, inward.y) * 0.6
+			k.box("planks", Vector3(vc.x, top - 0.45, vc.z), Vector3(0.14 if along.x != 0 else 0.22, 0.14, 0.22 if along.x != 0 else 0.14), VIGA)
 
 
 ## Which way the wall runs at p (along x or along z), from its wall neighbours.
@@ -110,15 +135,35 @@ static func _gate_side(map: Dictionary, p: Vector2i) -> Vector2i:
 	return Vector2i.ZERO
 
 
-## A gate tower on p: square, a little wider than the wall, with a slit window on both faces; on the low south wall a
+## A gate tower on p: square, a little wider than the wall, with a curtained window on both faces; on the low south wall a
 ## broad gatepost no higher than the parapet, with a rounded cap.
-static func _tower(k: VBld.Kit, c: Vector3, base: float, top: float, low: bool, inward: Vector2i) -> void:
+static func _tower(k: VBld.Kit, c: Vector3, base: float, top: float, low: bool, inward: Vector2i, windows: Array[Transform3D]) -> void:
 	if low:
-		k.box("adobe", Vector3(c.x, (base + top) / 2.0, c.z), Vector3(1.0, top - base, 1.12), MUD.darkened(0.03))
+		k.box(Trim.CLAY, Vector3(c.x, (base + top) / 2.0, c.z), Vector3(1.0, top - base, 1.12), MUD.darkened(0.03))
 		VBld._column(k, "adobe", Vector3(c.x, top, c.z), 0.42, 0.08, 12, COPING)
 		return
 	var tt := top + TOWER_UP
-	k.box("adobe", Vector3(c.x, (base + tt) / 2.0, c.z), Vector3(1.16, tt - base, 1.16), MUD.darkened(0.03))
+	var clay := MUD.darkened(0.03)
+	var mid := tt - 1.0
+	var sill := mid - GATE_WINDOW / 2.0
+	var head := mid + GATE_WINDOW / 2.0
+	k.box(Trim.CLAY, Vector3(c.x, (base + sill) / 2.0, c.z), Vector3(1.16, sill - base, 1.16), clay)
+	k.box(Trim.CLAY, Vector3(c.x, (head + tt) / 2.0, c.z), Vector3(1.16, tt - head, 1.16), clay, true)
+	var face := inward if inward != Vector2i.ZERO else Vector2i.DOWN
+	var n := Vector3(face.x, 0, face.y)
+	var along := Vector3.UP.cross(n)
+	var jamb := (1.16 - GATE_WINDOW) / 2.0
+	var centre := Vector3(c.x, mid, c.z)
+	var span := along.abs()
+	var depth := n.abs()
+	k.box(Trim.CLAY, centre, span * GATE_WINDOW + Vector3.UP * GATE_WINDOW + depth * 0.86, clay)
+	for side in [-1.0, 1.0]:
+		k.box(Trim.CLAY, centre + along * side * (GATE_WINDOW + jamb) / 2.0,
+			span * jamb + Vector3.UP * GATE_WINDOW + depth * 1.16, clay)
+		var out: Vector3 = n * side
+		windows.append(Transform3D(Basis(Vector3.UP, atan2(out.x, out.z)), centre + out * 0.58))
+	var gate_band := VBld._loop(Vector2(c.x, c.z), 0.58 * sqrt(2.0), 0.58 * sqrt(2.0), 4, PI / 4.0)
+	Trim.ring(k, gate_band, Vector2(c.x, c.z), tt - 0.42)
 	k.box("adobe", Vector3(c.x, tt + 0.06, c.z), Vector3(1.24, 0.12, 1.24), COPING)
 	# merlons on the four corners and between them
 	for sx in [-1, 0, 1]:
@@ -126,12 +171,6 @@ static func _tower(k: VBld.Kit, c: Vector3, base: float, top: float, low: bool, 
 			if sx == 0 and sz == 0:
 				continue
 			k.box("adobe", Vector3(c.x + sx * 0.44, tt + 0.32, c.z + sz * 0.44), Vector3(0.3, 0.42, 0.3), MUD)
-	# a slit window on its town face and its outer face
-	var faces := [inward, -inward] if inward != Vector2i.ZERO else [Vector2i(0, 1)]
-	for f in faces:
-		var fc := c + Vector3(f.x, 0, f.y) * 0.585
-		k.box("color", Vector3(fc.x, tt - 1.0, fc.z), Vector3(0.14 if f.x == 0 else 0.03, 0.62, 0.03 if f.x == 0 else 0.14), SLIT)
-		k.box("adobe", Vector3(fc.x, tt - 1.36, fc.z) + Vector3(f.x, 0, f.y) * 0.03, Vector3(0.36 if f.x == 0 else 0.08, 0.08, 0.08 if f.x == 0 else 0.36), COPING)
 
 
 # ================================================================ the market's street props
@@ -157,21 +196,12 @@ static func prop(name: String) -> Mesh:
 ## A market stall: a plank counter on mud legs, four poles and a striped cloth awning, baskets of fruit on the counter.
 static func _stall(k: VBld.Kit) -> void:
 	var wood := Color("#8a5a36")
-	var cloth := [Color("#c8483a"), Color("#f2e6cc")]
 	k.box("adobe", Vector3(0, 0.38, -0.08), Vector3(0.86, 0.76, 0.5), MUD.darkened(0.05))
 	k.box("planks", Vector3(0, 0.79, -0.06), Vector3(0.92, 0.06, 0.58), wood.lightened(0.1))
 	for sx in [-0.42, 0.42]:
-		for sz in [-0.36, 0.3]:
-			k.box("planks", Vector3(sx, 0.95, sz), Vector3(0.06, 1.9, 0.06), wood)
-	# the awning, sloping down to the front, in stripes
-	var n := 6
-	for i in n:
-		var x0 := -0.5 + float(i) / n
-		var x1 := -0.5 + float(i + 1) / n
-		k.poly("fabric", [Vector3(x0, 1.92, -0.42), Vector3(x1, 1.92, -0.42), Vector3(x1, 1.72, 0.42), Vector3(x0, 1.72, 0.42)], Vector3(0, 0.97, 0.22), cloth[i % 2])
-		k.poly("fabric", [Vector3(x1, 1.92, -0.42), Vector3(x0, 1.92, -0.42), Vector3(x0, 1.72, 0.42), Vector3(x1, 1.72, 0.42)], Vector3(0, -0.97, -0.22), cloth[i % 2].darkened(0.2))
-		# a scalloped valance along the front
-		k.box("fabric", Vector3((x0 + x1) / 2.0, 1.64, 0.43), Vector3(1.0 / n - 0.02, 0.16, 0.02), cloth[i % 2])
+		k.box("planks", Vector3(sx, 0.96, -0.36), Vector3(0.06, 1.92, 0.06), wood)
+		k.box("planks", Vector3(sx, 0.92, 0.3), Vector3(0.06, 1.84, 0.06), wood)
+	_cloth(k, 1.04, Vector3(0, 1.93, -0.39), 0.94, 0.18, Color("#bb5b40"), 16)
 	# baskets of fruit
 	var fruit := [Color("#f2a33a"), Color("#d8443a"), Color("#8ab83a")]
 	for i in 3:
@@ -213,9 +243,8 @@ static func _well(k: VBld.Kit) -> void:
 ## (frontier_builder.gd) of the house pack's wall sections for doors and windows (HouseBuilder), laid over with sun-dried
 ## mud in a warm earth colour, with VBld.Kit boxes for the rest:
 ##   a block of thick walls with rounded corners on a low plinth; a flat roof behind a parapet, stepped up at its
-##   corners, with log beam ends (vigas) jutting out under it and a wooden drain spout or two; in the bigger ones a
-##   smaller second storey set back on the roof, a ladder leaning up to it. Shops have wide windows under a striped
-##   cloth awning in their colour and their icon (or words) on a board on the parapet.
+##   corners, with log beam ends (vigas) on two opposing faces. The larger buildings have a smaller second storey
+##   with a ladder leaning against it. Shops have wide windows under draped awnings and signs on patterned parapets.
 ## A building's local origin is the centre of its plot at ground level; its front faces +z.
 
 const HouseBuilder = preload("res://scripts/gfx/house_builder.gd")
@@ -251,7 +280,8 @@ static func build(b: Dictionary) -> Node3D:
 	var store := shop in VBld.COMMERCIAL
 	# (no storey set back on the roof where people walk not far behind it, world.gd "low": the camera looks over it)
 	var two := ((w >= 5) if store else (w >= 4 and rng.randf() < 0.6)) and not bool(b.get("low", false))
-	var o := {"col": col, "locked": bool(b.get("locked", false)), "door_lx": door_lx, "store": store, "floors": 2 if two else 1}
+	var o := {"col": col, "locked": bool(b.get("locked", false)), "door_lx": door_lx, "store": store,
+		"ornate": store or bool(b.get("public", false)), "floors": 2 if two else 1}
 	if store:
 		o["icon"] = shop
 		o["awning"] = Color(VBld.SHOP_ROOF.get(shop, "#c84040"))
@@ -274,23 +304,94 @@ static func backdrop(rng: RandomNumberGenerator) -> Array:
 	return [node, maxf(w, d) * 0.5]
 
 
+## Scaraba seen from the desert (scaraba_desert.gd TOWN_FRONT): the town's south wall stands on the desert map's W tiles
+## along row "y" (wall() with "outside" south, its gateway's towers either side of the trail); this adds the rest,
+## off the map's north edge: a corner tower at each end of the wall ("span", its end tiles), the side walls running
+## back from them, a street of packed earth carrying the trail on through the gateway ("gate", its two tiles), houses
+## either side of the street with more behind, one across its far end, and palms over the wall from the gardens.
+static func town_front(spec: Dictionary) -> Node3D:
+	var y := int(spec["y"])
+	var x0 := int(spec["span"][0])
+	var x1 := int(spec["span"][1])
+	var g0 := int(spec["gate"][0])
+	var g1 := int(spec["gate"][1])
+	var depth := int(spec.get("depth", 14))
+	var tall := float(spec.get("tall", TALL))
+	var rng := RandomNumberGenerator.new()
+	rng.seed = int(spec.get("seed", 7))
+	var root := Node3D.new()
+	root.name = "ScarabaFront"
+	var k := VBld.Kit.new()
+	var windows: Array[Transform3D] = []
+	var base := -0.3
+	for end in [[x0, Vector2i(1, 0)], [x1, Vector2i(-1, 0)]]:
+		var ex: int = end[0]
+		var inward: Vector2i = end[1]
+		_tower(k, Vector3(ex + 0.5, 0, y + 0.5), base, tall, false, Vector2i(0, -1), windows)
+		for i in range(1, depth + 1):
+			_segment(k, Vector3(ex + 0.5, 0, y - i + 0.5), base, tall, Vector2i(0, 1), inward, false)
+	# the street on from the gateway, a little paler than the sand, to the house across its end
+	var street := Color("#ead7a8")
+	k.box("adobe", Vector3((g0 + g1 + 1) / 2.0, 0.015, y - depth / 2.0 + 0.5), Vector3(g1 - g0 + 1.6, 0.05, depth), street)
+	var wall_mi := MeshInstance3D.new()
+	wall_mi.mesh = _wall_mesh(k, windows)
+	root.add_child(wall_mi)
+	# the houses: a row along each side of the street a few tiles in, a second row behind it, set off from each other
+	var spots := []
+	for row in 2:
+		var back := 2.6 + row * 5.0
+		var x := float(x0) + 2.0 + row * 2.5
+		while x < x1 - 2.0:
+			var r := rng.randf_range(2.0, 3.0)
+			var cx := x + r
+			# (clear of the street and a tile of its sides, so the gateway shows the street running on)
+			if cx + r > g0 - 1.0 and cx - r < g1 + 2.0:
+				x = g1 + 2.5
+				continue
+			if cx + r > x1 - 1.0:
+				break
+			spots.append(Vector3(cx, 0, y - back - rng.randf_range(0.0, 0.8)))
+			x = cx + r + rng.randf_range(0.6, 1.6)
+	spots.append(Vector3((g0 + g1 + 1) / 2.0, 0, y - depth - 2.0))
+	for at: Vector3 in spots:
+		var made := backdrop(rng)
+		var house: Node3D = made[0]
+		house.position = at
+		root.add_child(house)
+	# palms in the gardens between the wall and the first houses, their crowns over the wall
+	for i in 6:
+		var px := rng.randf_range(x0 + 2.0, x1 - 1.0)
+		if px > g0 - 1.5 and px < g1 + 2.5:
+			continue
+		var name := "palm" if rng.randf() < 0.65 else "palm_bent"
+		if not VA.has(name):
+			continue
+		var palm := VA.instance(name, rng.randf_range(4.2, 5.6))
+		palm.position += Vector3(px, 0, y - rng.randf_range(1.2, 2.0))
+		palm.rotation.y = rng.randf() * TAU
+		root.add_child(palm)
+	return root
+
+
 ## The building: its ground storey with the door, the flat roof, and the storey set back above. Returns its top.
 static func _block(node: Node3D, w: float, d: float, rng: RandomNumberGenerator, o: Dictionary) -> float:
 	var k := VBld.Kit.new()
 	var col: Color = o["col"]
-	var mat: Material = HouseBuilder.wall_material("adobe", col)
+	var mat: Material = HouseBuilder.wall_material(Trim.CLAY, col)
+	var ornate: bool = o["ornate"]
 	var door_lx: float = o["door_lx"]
 	var hb = HouseBuilder.new()
 	hb.node = node
 	hb.w = w
 	hb.d = d
+	hb.curtained_windows = true
 	hb.rng.seed = rng.randi()
 	var zf := d / 2.0 - IN
 	var x0 := -w / 2.0 + IN + THICK
 	var x1 := w / 2.0 - IN - THICK
 	# the plinth, and a step at the door
-	k.box("adobe", Vector3(0, PLINTH / 2.0, 0), Vector3(w - 0.08, PLINTH, d - 0.08), col.darkened(0.12))
-	k.box("adobe", Vector3(door_lx, PLINTH / 4.0, zf + 0.12), Vector3(1.3, PLINTH / 2.0, 0.24), col.darkened(0.18))
+	k.box(Trim.CLAY, Vector3(0, PLINTH / 2.0, 0), Vector3(w - 0.08, PLINTH, d - 0.08), col.darkened(0.12))
+	k.box(Trim.CLAY, Vector3(door_lx, PLINTH / 4.0, zf + 0.12), Vector3(1.3, PLINTH / 2.0, 0.24), col.darkened(0.18))
 	var y := PLINTH
 	# ---- the ground storey
 	var dw := 1.5
@@ -300,14 +401,13 @@ static func _block(node: Node3D, w: float, d: float, rng: RandomNumberGenerator,
 		VBld._door_lock(k, Vector3(door_lx, y + 1.0, zf + 0.02), 0.8, 1.9)
 	else:
 		k.box("color", Vector3(door_lx + 0.27, y + 0.95, zf + 0.05), Vector3(0.07, 0.07, 0.07), BRASS)
-	var kind := "wide" if o["store"] else "house"
+	var kind := "wide" if o["store"] else "cottage"
 	Frontier._openings(hb, x0, door_lx - dw / 2.0, y, mat, kind)
 	Frontier._openings(hb, door_lx + dw / 2.0, x1, y, mat, kind)
 	Frontier._walls(hb, x0, x1, d, y, mat)
-	_round_corners(k, w, d, y, S, col)
+	_round_corners(k, w, d, y, S, col, ornate)
 	var top := y + S
-	# (a shop's awning hangs where the vigas would jut out)
-	_roof(k, w, d, top, col, rng, true, not o["store"])
+	_roof(k, w, d, top, col, rng, true, ornate, o["store"])
 	var peak := top + 0.16 + PARAPET + 0.4
 	if o["store"]:
 		_awning(k, w, zf, y, o["awning"])
@@ -324,6 +424,7 @@ static func _block(node: Node3D, w: float, d: float, rng: RandomNumberGenerator,
 		hu.node = up
 		hu.w = uw
 		hu.d = ud
+		hu.curtained_windows = true
 		hu.rng.seed = rng.randi()
 		var uy := top + 0.16
 		var ux0 := -uw / 2.0 + IN + THICK
@@ -331,8 +432,8 @@ static func _block(node: Node3D, w: float, d: float, rng: RandomNumberGenerator,
 		Frontier._openings(hu, ux0, ux1, uy, mat, "house")
 		Frontier._walls(hu, ux0, ux1, ud, uy, mat)
 		var uk := VBld.Kit.new()
-		_round_corners(uk, uw, ud, uy, S, col)
-		_roof(uk, uw, ud, uy + S, col, rng, false, true)
+		_round_corners(uk, uw, ud, uy, S, col, ornate)
+		_roof(uk, uw, ud, uy + S, col, rng, false, ornate, o["store"])
 		# a ladder leaning on its front from the roof below, at the end nearer the middle of the building
 		var lx := ux1 - 0.3 if ux <= 0.0 else ux0 + 0.3
 		var zu := ud / 2.0 - IN
@@ -349,62 +450,110 @@ static func _block(node: Node3D, w: float, d: float, rng: RandomNumberGenerator,
 	return peak
 
 
-## Rounded corners: a mud column at each corner of a storey, hiding where its walls meet.
-static func _round_corners(k: VBld.Kit, w: float, d: float, y0: float, h: float, col: Color) -> void:
+## Rounded clay buttresses seal the corners. Public facades get tiered feet and glazed capital bands.
+static func _round_corners(k: VBld.Kit, w: float, d: float, y0: float, h: float, col: Color, ornate: bool) -> void:
+	var radius := 0.32 if ornate else 0.25
+	var lime := col.lightened(0.23)
 	for sx in [-1.0, 1.0]:
 		for sz in [-1.0, 1.0]:
-			VBld._column(k, "adobe", Vector3(sx * (w / 2.0 - IN - THICK / 2.0), y0, sz * (d / 2.0 - IN - THICK / 2.0)), 0.18, h, 10, col)
+			var foot := Vector3(sx * (w / 2.0 - IN - THICK / 2.0), y0, sz * (d / 2.0 - IN - THICK / 2.0))
+			VBld._column(k, Trim.CLAY, foot, radius, h, 12, col)
+			VBld._column(k, Trim.CLAY, foot, radius + 0.07, 0.23, 12, col.darkened(0.12))
+			VBld._column(k, Trim.CLAY, foot + Vector3.UP * 0.23, radius + 0.035, 0.07, 12, lime)
+			VBld._column(k, Trim.CLAY, foot + Vector3.UP * (h - 0.20), radius + 0.06, 0.20, 12, lime)
+			if ornate:
+				VBld._column(k, Trim.CLAY, foot + Vector3.UP * (h - 0.43), radius + 0.035, 0.23, 12, col.darkened(0.14))
+				VBld._column(k, Trim.CLAY, foot + Vector3.UP * (h - 0.39), radius + 0.05, 0.10, 12, Color("#64847a"))
+				VBld._column(k, Trim.CLAY, foot + Vector3.UP * 0.32, radius + 0.025, 0.10, 12, lime)
 
 
-## A flat roof: a slab over the walls and a parapet round it with a lighter coping, stepped up at the corners; vigas
-## under it along the front and, on the ground storey, a drain spout or two through the front parapet.
-static func _roof(k: VBld.Kit, w: float, d: float, top: float, col: Color, rng: RandomNumberGenerator, spouts: bool, vigas: bool) -> void:
+## A flat roof and capped parapet. The exposed viga ends share one axis, clear of shop awnings.
+static func _roof(k: VBld.Kit, w: float, d: float, top: float, col: Color, rng: RandomNumberGenerator, spouts: bool, ornate: bool, side_vigas: bool) -> void:
 	var cope := col.lightened(0.12)
-	k.box("adobe", Vector3(0, top + 0.08, 0), Vector3(w - 0.12, 0.16, d - 0.12), col.darkened(0.06))
+	k.box(Trim.CLAY, Vector3(0, top + 0.08, 0), Vector3(w - 0.12, 0.16, d - 0.12), col.darkened(0.06))
 	var yp := top + 0.16
 	var t := 0.24
 	var hx := w / 2.0 - 0.06 - t / 2.0
 	var hz := d / 2.0 - 0.06 - t / 2.0
 	for sz in [-1.0, 1.0]:
-		k.box("adobe", Vector3(0, yp + PARAPET / 2.0, sz * hz), Vector3(w - 0.12, PARAPET, t), col)
-		k.box("adobe", Vector3(0, yp + PARAPET + 0.04, sz * hz), Vector3(w - 0.08, 0.08, t + 0.06), cope)
+		k.box(Trim.CLAY, Vector3(0, yp + PARAPET / 2.0, sz * hz), Vector3(w - 0.12, PARAPET, t), col)
+		k.box(Trim.CLAY, Vector3(0, yp + PARAPET + 0.04, sz * hz), Vector3(w - 0.08, 0.08, t + 0.06), cope)
 	for sx in [-1.0, 1.0]:
-		k.box("adobe", Vector3(sx * hx, yp + PARAPET / 2.0, 0), Vector3(t, PARAPET, d - 0.12), col)
-		k.box("adobe", Vector3(sx * hx, yp + PARAPET + 0.04, 0), Vector3(t + 0.06, 0.08, d - 0.08), cope)
+		k.box(Trim.CLAY, Vector3(sx * hx, yp + PARAPET / 2.0, 0), Vector3(t, PARAPET, d - 0.12), col)
+		k.box(Trim.CLAY, Vector3(sx * hx, yp + PARAPET + 0.04, 0), Vector3(t + 0.06, 0.08, d - 0.08), cope)
+	if ornate:
+		var px := w / 2.0 - 0.06
+		var pz := d / 2.0 - 0.06
+		Trim.ring(k, [Vector2(-px, -pz), Vector2(px, -pz), Vector2(px, pz), Vector2(-px, pz)], Vector2.ZERO, yp + 0.065)
 	for sx in [-1.0, 1.0]:
 		for sz in [-1.0, 1.0]:
-			k.box("adobe", Vector3(sx * (hx - 0.1), yp + PARAPET + 0.2, sz * (hz - 0.1)), Vector3(0.44, 0.32, 0.44), col)
-			k.box("adobe", Vector3(sx * (hx - 0.1), yp + PARAPET + 0.38, sz * (hz - 0.1)), Vector3(0.48, 0.06, 0.48), cope)
-	# vigas along the front, just under the roof
-	var zf := d / 2.0 - IN
-	var n := maxi(2, int((w - 0.8) / 0.75))
-	for i in (n if vigas else 0):
-		var x := -w / 2.0 + 0.55 + (w - 1.1) * (float(i) + 0.5) / n
-		k.box("planks", Vector3(x, top - 0.18, zf + 0.15), Vector3(0.15, 0.15, 0.3), WOOD)
+			var cap := Vector3(sx * (hx - 0.06), yp + PARAPET, sz * (hz - 0.06))
+			var size := 0.58 if ornate else 0.48
+			k.box(Trim.CLAY, cap + Vector3.UP * 0.07, Vector3(size + 0.1, 0.14, size + 0.1), cope)
+			k.box(Trim.CLAY, cap + Vector3.UP * 0.22, Vector3(size, 0.24, size), col)
+			k.box(Trim.CLAY, cap + Vector3.UP * 0.37, Vector3(size + 0.04, 0.08, size + 0.04), cope)
+	var span := d if side_vigas else w
+	var reach := (w if side_vigas else d) / 2.0 - IN
+	var axis := Vector3.RIGHT if side_vigas else Vector3.BACK
+	var along := Vector3.BACK if side_vigas else Vector3.RIGHT
+	var beam_size := Vector3(0.29, 0.14, 0.14) if side_vigas else Vector3(0.14, 0.14, 0.29)
+	var n := maxi(2, int((span - 0.8) / 0.76))
+	for side in [-1.0, 1.0]:
+		for i in n:
+			var p := (span - 1.15) * ((float(i) + 0.5) / n - 0.5)
+			# Embed just the heel of each viga in the wall skin.
+			var at: Vector3 = along * p + axis * side * (reach + 0.115) + Vector3.UP * (top - 0.18)
+			k.box("wood_dark", at, beam_size, WOOD, true, axis)
 	if spouts:
 		var sides := [-1.0, 1.0] if w >= 5 else [1.0 if rng.randf() < 0.5 else -1.0]
-		for sx in sides:
-			k.box("planks", Vector3(sx * (w / 2.0 - 0.75), yp + 0.12, hz + t / 2.0 + 0.2), Vector3(0.16, 0.1, 0.42), WOOD.lightened(0.1))
+		var size := Vector3(0.33, 0.10, 0.19) if side_vigas else Vector3(0.19, 0.10, 0.33)
+		for side in sides:
+			var at: Vector3 = axis * side * (reach + 0.16) + along * (span / 2.0 - 0.82) + Vector3.UP * (yp + 0.12)
+			k.box("wood_dark", at, size, WOOD.lightened(0.1), true, axis)
 
 
-## A shop's cloth awning across its front, above the door's top, striped in its colour.
+## The storefront's dyed cloth hangs from the wall rod and two outer ties.
 static func _awning(k: VBld.Kit, w: float, zf: float, y: float, colour: Color) -> void:
-	var yw := y + 2.72
-	var yb := y + 2.42
-	var depth := 0.55
-	var x := -w / 2.0 + 0.3
-	var x_end := w / 2.0 - 0.3
-	var i := 0
-	while x < x_end - 0.01:
-		var x2 := minf(x + 0.42, x_end)
-		var c: Color = colour if i % 2 == 0 else Color("#f4ecdc")
-		k.poly("fabric", [Vector3(x, yw, zf), Vector3(x2, yw, zf), Vector3(x2, yb, zf + depth), Vector3(x, yb, zf + depth)], Vector3(0, 0.88, 0.48), c)
-		k.poly("fabric", [Vector3(x2, yw, zf), Vector3(x, yw, zf), Vector3(x, yb, zf + depth), Vector3(x2, yb, zf + depth)], Vector3(0, -0.88, -0.48), c.darkened(0.25))
-		k.box("fabric", Vector3((x + x2) / 2.0, yb - 0.07, zf + depth), Vector3(x2 - x - 0.02, 0.14, 0.02), c)
-		x = x2
-		i += 1
-	# the iron rod it hangs from
-	k.box("color", Vector3(0, yw + 0.02, zf + 0.04), Vector3(w - 0.5, 0.04, 0.04), Color("#2a2a30"))
+	var anchor := Vector3(0, y + 2.78, zf + 0.035)
+	var span := w - 0.64
+	var depth := 1.30
+	var drop := 0.36
+	var dye := colour.lerp(Color("#93663f"), 0.3)
+	_cloth(k, span, anchor, depth, drop, dye, 36)
+	k.box("wood_dark", anchor, Vector3(span + 0.10, 0.056, 0.06), WOOD)
+	for s in [-1.0, 1.0]:
+		var wall := anchor + Vector3(s * span * 0.5, 0.31, 0)
+		var tie := wall + Vector3(0, -0.55, depth * 0.8)
+		k.box("wood_dark", wall, Vector3(0.10, 0.08, 0.10), WOOD)
+		VBld._beam(k, "fabric", wall, tie, 0.021, Color("#cba77b"))
+
+
+## A single piece of cloth with a sag between the ties, folds through the span and a loose, dipped hem.
+static func _cloth(k: VBld.Kit, span: float, anchor: Vector3, depth: float, drop: float, dye: Color, columns: int) -> void:
+	var hem := dye.lerp(Color("#e0ae73"), 0.58)
+	var points := func(u: float, v: float) -> Vector3:
+		var sag := sin(PI * u)
+		var edge := smoothstep(0.74, 1.0, v)
+		var folds := sin(u * TAU * 5.0 + v * 0.65) * sin(PI * u)
+		var z := depth * (v - 0.12 * edge + 0.035 * folds * edge)
+		var y := -drop * (0.62 * v + (0.40 + 0.35 * sag) * edge + 0.42 * sag * sin(PI * v))
+		y += drop * 0.12 * folds * v
+		return anchor + Vector3((u - 0.5) * span, y, z)
+	var rows := 12
+	for i in columns:
+		var u0 := float(i) / columns
+		var u1 := float(i + 1) / columns
+		for j in rows:
+			var v0 := float(j) / rows
+			var v1 := float(j + 1) / rows
+			var a: Vector3 = points.call(u0, v0)
+			var b: Vector3 = points.call(u1, v0)
+			var c: Vector3 = points.call(u1, v1)
+			var d: Vector3 = points.call(u0, v1)
+			var normal := (d - a).cross(b - a).normalized()
+			var colour := hem if j == rows - 2 or i in [1, columns - 2] else dye
+			k.poly("fabric", [a, b, c, d], normal, colour)
+			k.poly("fabric", [a, b, c, d], -normal, colour.darkened(0.16))
 
 
 ## A shop's sign: a board on the front parapet with its icon, or words, painted on it.

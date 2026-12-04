@@ -94,7 +94,7 @@ func _check(m: Dictionary) -> Array:
 		for anchor in ["riverboat_captain", "river_lip"] if m.has("beached_hull") else ["riverboat_captain"]:
 			if not _beside(m, shore, m["anchors"][anchor]):
 				problems.append("no approach to " + anchor)
-		if shore.has(Vector2i(12, 8)) != m.has("beached_hull"):
+		if shore.has(Vector2i(12, 16)) != m.has("beached_hull"):
 			problems.append("riverbed access disagrees with the water level")
 	for p in m.get("signs", {}):
 		# Gate descriptions share this dictionary; only signposts occupy a sign tile.
@@ -697,7 +697,8 @@ func _window_box_check(m: Dictionary) -> Array:
 	var room: Dictionary = m.get("room", {})
 	if room.get("open", false) or room.has("round") or float(room.get("wall_height", RoomBuilder.H)) < RoomBuilder.H:
 		return out
-	var tall: bool = room.get("full_height_windows", false)
+	var scaraba: bool = room.get("scaraba_textiles", false)
+	var tall: bool = room.get("full_height_windows", false) and not scaraba
 	var size: Dictionary = RoomBuilder.BOX_SIZES["tall" if tall else "window"]
 	var wins := RoomBuilder.window_boxes_of(m)
 	for t: Vector2i in wins:
@@ -710,6 +711,8 @@ func _window_box_check(m: Dictionary) -> Array:
 		var why := "another room or box is in the way" if win["outside"] else "it looks into the room's surround, not the outside"
 		if win["back"]:
 			out.append("back-wall window at %s has no window box (%s)" % [t, why])
+		elif scaraba:
+			out.append("Scaraba side-wall window at %s has no window box (%s)" % [t, why])
 		elif _window_seen(m, t, win["out"], tall):
 			out.append("side-wall window at %s can be seen through but has no window box (%s)" % [t, why])
 	return out

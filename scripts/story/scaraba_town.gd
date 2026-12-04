@@ -1,16 +1,20 @@
 extends RefCounted
 ## Scaraba (map `sundown`) on the hero's first visit (docs/scaraba-implementation-plan.md WP4; the outline's §3):
 ## the Jackals stop the hero inside the south gate (handbill, bounty, the windward charm, the raid offer); Captain
-## Dalton's briefing; Windcaller Sable, who won't fight while her three juniors are missing; Inspector Grubb, who hands
-## over his house and won't go down to its cistern; Tam and Saffi in the old cistern under it, who then follow the hero; and
+## Dalton's briefing; Windcaller Sable, who won't fight while her three juniors are missing; Inspector Grubb, Dustwell's
+## sheriff, who hands over his house and won't go down to its cistern; Tam and Saffi in the old cistern under it, who
+## then follow the hero; and
 ## the town's accuser, gate proverb, caravan prayer and Tamsin's lead. Residents' chatter changes over four states
 ## (state(): first visit, after Valkoog, after the church, after Sable).
 
 const BART_LOOK := {"skin": "#c8946a", "hair": "#2a1a10", "shirt": "#8a3a22", "pants": "#4a3a2a", "hat": "#3a2a1a", "outfit": "coat"}
 const JACKAL_LOOKS := [{"skin": "#d8a880", "hair": "#3a2a1a", "shirt": "#7a3a2a", "pants": "#4a3a2a", "hat": "#4a3a2a"},
 	{"skin": "#b07850", "hair": "#1a1210", "shirt": "#6a4a2a", "pants": "#3a2a1a", "hat": "#5a3a22"}]
-## (the same inspector who holds the Mine Road checkpoint, story.gd "route6")
-const GRUBB_LOOK := {"skin": "#d8a880", "hair": "#4a3a2a", "shirt": "#e8c040", "pants": "#4a4a52", "hat": "#e8c040", "outfit": "coat"}
+## (Dustwell's sheriff: he is away from his own jail for this whole chapter, Story._deputy says so)
+# Dustwell's sheriff, and old: a wide ranger's hat, grey hair and drooping moustache, a leather waistcoat and star.
+const GRUBB_LOOK := {"model": "tf63", "skin": "#c8946a", "hair": "#c8c8d0", "eyes": "#4a2e1c", "hairdo": 0,
+	"shirt": "#c8b088", "pants": "#3f342a", "shoes": "#3a2a1e", "shoe_trim": "#3a2a1e", "shoes_style": 3, "vest": "#7a5636",
+	"hat_style": 9, "hat": "#3d2f22", "star": "#f5c542", "mustache": "#d8d8d0", "glasses": false}
 const TAM_LOOK := {"skin": "#b07850", "hair": "#1a1210", "shirt": "#5ab0c8", "pants": "#c8b088"}
 const SAFFI_LOOK := {"skin": "#b07850", "hair": "#1a1210", "shirt": "#e8d070", "pants": "#c8b088", "hair_style": 1, "body": "female"}
 const ACCUSER_LOOK := {"skin": "#c89070", "hair": "#d8d0c0", "shirt": "#a83a5a", "pants": "#5a3a4a", "outfit": "robe", "hair_style": 1, "body": "female"}
@@ -23,8 +27,12 @@ const JUNIOR_LOOKS := [{"skin": "#c89070", "hair": "#2a1a10", "shirt": "#3a7ab0"
 	{"skin": "#e8c0a0", "hair": "#8a5a2a", "shirt": "#b04a6a", "pants": "#4a3a4a", "body": "female", "hair_style": 1},
 	{"skin": "#a87050", "hair": "#1a1210", "shirt": "#c8a040", "pants": "#3a4a3a"}]
 const JUNIOR_PLACES := [Vector2i(1, 3), Vector2i(11, 3), Vector2i(11, 4)]
-## where the Jackals stand just inside the south gate, and where they walk off to
+## where the Jackals stand just inside the south gate, and how far up the street they walk out of sight
 const GATE_JACKALS := [Vector2i(15, 25), Vector2i(13, 25), Vector2i(16, 25)]
+const GATE_WALK := 10
+## the den they keep in the adobe house off the south street (sundown building 10, interior_maps.gd "jackal_den"):
+## the crew's handbill press, their freight and their bedrolls, kept by Rook
+const DEN_AT := Vector2i(3, 2)
 const GRUBB_AT := Vector2i(6, 21)
 ## (set by the screenshot test to keep the Jackals standing at the gate without stopping the hero)
 static var hold_gate := false
@@ -67,6 +75,11 @@ static func npcs(map: Dictionary) -> Array:
 			for i in 3:
 				out.append({"kind": "story", "id": "junior_place", "junior": i, "name": "", "pos": JUNIOR_PLACES[i], "scene": _empty_place(i),
 					"facing": Vector2i(0, 1), "still": true})
+	elif parent == "sundown" and map.get("room_key", "") == "jackal_den":
+		# (empty once the gang stands down, after the church)
+		if not GameState.flag("jackals_disbanded"):
+			out.append({"kind": "story", "id": "jackal_den", "name": "Rook", "pos": DEN_AT, "look": JACKAL_LOOKS[1],
+				"facing": Vector2i(0, 1), "still": true, "story": true})
 	elif map.get("room_key", "") == "twins_cistern" and not GameState.flag("met_twins"):
 		var tam: Vector2i = map.get("anchors", {}).get("tam", Vector2i(3, 3))
 		var saffi: Vector2i = map.get("anchors", {}).get("saffi", Vector2i(6, 3))
@@ -83,6 +96,8 @@ static func talk(world, n: Dictionary) -> void:
 			await gate_scene(world)
 		"grubb":
 			await _grubb(world, n)
+		"jackal_den":
+			await _den()
 		"twin":
 			await _twins(world)
 		"junior_place":
@@ -130,19 +145,76 @@ static func gate_scene(world) -> void:
 		"Don't thank me. A dead partner's no use to anyone."], bart)
 	await Story.say(["One snag. Valkoog's full of traps, and only a mage gets past them. So first we need those twins.",
 		"Find the kids, and we'll carry them through. Then we split the hoard. Think about it, partner."], bart)
-	if world != null:
-		var gone := []
-		for p in world.npcs:
-			if world.npcs[p].get("id", "") == "scaraba_jackal":
-				gone.append(world.npcs[p])
+	if is_instance_valid(world):
+		await leave_gate(world)
+
+
+## The three Jackals leave on foot: up the street past the plaza and out of the camera's sight, and they are gone by
+## the time the hero has the controls back (they are never shrunk away where they were standing).
+static func leave_gate(world) -> void:
+	var gone := []
+	for p in world.npcs:
+		if world.npcs[p].get("id", "") == "scaraba_jackal":
+			gone.append(world.npcs[p])
+	if gone.is_empty():
+		return
+	# (the hero keeps still while they go, so they are not followed out of frame)
+	var was_frozen := bool(world.frozen)
+	world.frozen = true
+	# twice at most: up the street, and on again if somebody standing in it stopped one of them short
+	for _attempt in 2:
+		var longest := 0
 		for n in gone:
-			var path := []
-			for k in range(1, 4):
-				path.append(Vector2i(n["pos"].x, n["pos"].y - k))
-			world.walk_npc_aside(n, path, Vector2i(0, -1))
-		await GameState.main.get_tree().create_timer(1.1).timeout
-		for n in gone:
-			world.remove_npc(n)
+			var path := _street_out(world, n["pos"])
+			longest = maxi(longest, path.size())
+			world.walk_npc_aside(n, path, Vector2i(0, -1), true)
+		if longest > 0 and world.get_tree() != null:
+			await world.get_tree().create_timer(longest * 0.32 + 0.3).timeout
+		if not is_instance_valid(world) or not _in_view(world, gone):
+			break
+	if not is_instance_valid(world):
+		return
+	for n in gone:
+		if world.npcs.values().has(n):
+			world.remove_npc(n, false)
+	world.frozen = was_frozen
+
+
+## True if any of `who` is still on screen (they walk on until the camera has lost them).
+static func _in_view(world, who: Array) -> bool:
+	if world.cam == null:
+		return false
+	for n in who:
+		var node: Node3D = n.get("node", null)
+		if node != null and is_instance_valid(node) and world.cam.is_position_in_frustum(node.global_position):
+			return true
+	return false
+
+
+## The tiles up the street from `from`, as far as they stay clear: the gang walks off north and out of the camera.
+static func _street_out(world, from: Vector2i) -> Array:
+	var path := []
+	var at := from
+	for _step in GATE_WALK:
+		var t := at + Vector2i(0, -1)
+		if not world._walkable(t):
+			break
+		path.append(t)
+		at = t
+	return path
+
+
+## Rook, keeping the Jackals' den: what the gang has taken, and where Bart has got to, as the story goes on.
+static func _den() -> void:
+	if GameState.flag("guardian_air"):
+		await Story.say(["Bart came back from the temple road in a black mood and cleared us all out of the den. He's out at the hideout, and he doesn't want visitors.",
+			"You didn't hear it from me. I'm not even here."], "Rook")
+		return
+	await Story.say(["Mind the door on your way in. This is the Jackals' den, not a shop.",
+		"The house? We rent it. The family that had it found the neighbourhood too noisy."], "Rook")
+	await Story.say(["That's the press the handbills came off. Bart wrote every word of it himself, and made us all read it twice.",
+		"Those are freight crates, which is not the same as stolen. Mostly."], "Rook")
+	await Story.say(["Bart's out at the gate, handing paper to anybody who walks in from the desert. If you want the share he's offering, you'll want to be quick and you'll want to be useful."], "Rook")
 
 
 ## Dalton's briefing, rewritten (WP4): three caravans and three trainers, the seals and the tag, why the watch can't
@@ -233,16 +305,16 @@ static func _grubb(world, n: Dictionary) -> void:
 			"And if you hear anything in that pyramid about the missing trainers, I want to know. That's my job here. That, and nothing else."], "Inspector Grubb")
 		return
 	if GameState.flag("met_grubb"):
-		await Story.say(["The way down is at the back of the house. I'm not going down there. A company inspector seen searching his own house? I'd be finished.",
+		await Story.say(["The way down is at the back of the house. I'm not going down there. A sheriff seen turning his own house over, with the whole town hunting those children? The Jackals would have the story by morning.",
 			"Just... make sure they're all right."], "Inspector Grubb")
 		return
 	GameState.set_flag("met_grubb")
 	n["story"] = false
-	await Story.say(["Inspector Grubb, Gearheart Industries. I'm in Scaraba over the missing trainers. Company business.",
+	await Story.say(["Inspector Grubb. Sheriff of Dustwell. I'm in Scaraba over the missing trainers, and I've been away from my own jail a week too long.",
 		"...You've seen the handbill. The twins the whole town's hunting are my niece and nephew. Tam and Saffi. They're eight.",
 		"They didn't steal anything. They played tricks with the wind, yes. Then the Jackals said 'thieves', and the town believed them."], "Inspector Grubb")
 	await Story.say(["This is my house. There's an old cistern under it, with a way down at the back. That's where they're hiding.",
-		"I can't go down there. If anyone saw a Gearheart inspector hiding the town's thieves, the company would have me out by sundown. Here, take the key.",
+		"I can't go down there. I'm the law in Dustwell, not here. If I'm caught hiding the two this town's hunting, the Jackals will say the sheriff came to shelter thieves. Here, take the key.",
 		"Go and talk to them. They won't trust me. They might trust you."], "Inspector Grubb")
 	UI.toast("Grubb unlocked his house.")
 	world.refresh_locks()
@@ -255,7 +327,7 @@ static func _twins(world) -> void:
 	await Story.say(["Don't come any closer! I'm the oldest! By ten whole minutes! I'll blow you right back up those stairs!"], "Tam")
 	await Story.say(["Tam. They came down the stairs. Uncle Grubb must have sent them.", "Hi. I'm Saffi. He's Tam. He's going to tell you he's the oldest."], "Saffi")
 	await Story.say(["I'm the oldest."], "Tam")
-	await Story.say(["We never stole anything. We found air stones in the sand by Valkoog, and the wind started listening to us. We used it for jokes. Hats, mostly.",
+	await Story.say(["We never stole anything. We could make a little breeze on our own, barely. Then we found air stones in the sand by Valkoog, and the wind started listening to us. We used it for jokes. Hats, mostly.",
 		"Then the Jackals put up those handbills. Now everyone thinks we're thieves, so the town will hand us over, and the Jackals get us without a fight."], "Saffi")
 	await Story.say(["They don't want us for the bounty. They want us for the temple. Only a mage gets past the traps. We're keys."], "Tam")
 	await Story.say(["There are wizards inside Valkoog. Real ones. Somebody has to warn them the Jackals are coming, and that they mean to use us.",
@@ -264,9 +336,23 @@ static func _twins(world) -> void:
 	GameState.set_flag("met_twins")
 	Sfx.play("capture")
 	UI.toast("Tam and Saffi are coming with you!")
+	# They get up and fall in behind the hero where they stand; nobody shrinks away (the beavers step in the same way).
+	var beds := []
 	for p in world.npcs.keys():
 		if world.npcs[p].get("id", "") == "twin":
-			world.remove_npc(world.npcs[p])
+			beds.append(world.npcs[p]["pos"])
+			world.remove_npc(world.npcs[p], false)
+	_spawn_followers(world, beds)
+
+
+## The twins walking behind the hero (twin_followers.gd), from the cistern on until Valkoog takes them on.
+static func _spawn_followers(world, start: Array = []) -> void:
+	if not is_instance_valid(world) or world.get_node_or_null("TwinFollowers") != null:
+		return
+	var f: Node3D = preload("res://scripts/story/twin_followers.gd").new()
+	f.name = "TwinFollowers"
+	world.add_child(f)
+	f.setup(world, [TAM_LOOK, SAFFI_LOOK], 0.72, start)
 
 
 # ---------------------------------------------------------------- the town's arrival and the twins following
@@ -279,11 +365,10 @@ static func on_enter(world) -> void:
 		await _juniors_home(world)
 	# (and to Dustwell for the church, once Grubb's report is in)
 	var in_dustwell: bool = world.map_id == "dustwell" or String(world.map_id).begins_with("dustwell#8")
-	if (world.map_id in ["sundown", "route5"] or in_dustwell and GameState.flag("grubb_report")) and GameState.flag("met_twins") and not GameState.flag("twins_home"):
-		var f: Node3D = preload("res://scripts/story/twin_followers.gd").new()
-		f.name = "TwinFollowers"
-		world.add_child(f)
-		f.setup(world, [TAM_LOOK, SAFFI_LOOK])
+	# (Scaraba's own buildings too: the twins walk in behind the hero rather than waiting outside, from the cistern on)
+	var in_town: bool = world.map_id in ["sundown", "route5", "valkoog_road"] or String(world.map_id).begins_with("sundown#")
+	if (in_town or (in_dustwell and GameState.flag("grubb_report"))) and GameState.flag("met_twins") and not GameState.flag("twins_home"):
+		_spawn_followers(world)
 	if world.map_id == "sundown" and not GameState.flag("met_jackals") and world.player_pos.y >= 24 and not hold_gate:
 		await gate_scene(world)
 

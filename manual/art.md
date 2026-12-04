@@ -332,6 +332,7 @@ Exterior windows use `scripts/gfx/cartoon_windows.gd`: broad bevelled surrounds,
 - Interior glazing keeps the softened view of its window box behind these reflections. Ordinary recessed windows and full-height windows both use the shared interior glass shader; where no box fits, the painted view sits behind the same glazing.
 - The surrounds are inspired by the supplied window packs listed in `licenses/window_references.md`. House surrounds keep their town's trim colour; shops keep their display bays, shutters, awnings and signs.
 - Stone arenas, including Bellerive's, have round masonry arches with wedge stones, a large keystone, stone mullions and stone sills coloured from their walls. Kelpwick's open bamboo windows have heavier timber frames; Shellhaven keeps its Spanish windows.
+- Scaraba uses unglazed square windows with projecting stone sills and recessed cloth throughout town.
 - The dressing is cached with the existing house and wall meshes, preserving their openings, door anchors and fading. It adds no textures or transparent materials; the source packs and baked house files are unchanged.
 
 ## Landmarks
@@ -407,12 +408,13 @@ godot --headless --path . --import
 
 Scaraba (map id `sundown`, called Sunwall until 24 November 2026) is an old walled adobe town (map `"style": "adobe"`, `adobe_town.gd`, biome `desert`).
 
-- Its houses and shops are blocks of sun-dried mud in warm earth colours with rounded corners, flat roofs behind parapets stepped up at the corners, vigas (log beam ends) under the roof and wooden drain spouts.
+- Warm clay plaster shows soft trowel marks. Homes have broad rounded buttresses and capped parapets. Shops and public buildings add stepped capitals and painted plaster friezes with rosettes, diamonds and curling lines.
+- Vigas (log beam ends) and roof spouts appear on one pair of opposing exterior faces. Shops use the side walls to keep the storefront cloth clear. The viga ends stop within the exterior wall skin.
 - The back row's houses have a second storey set back on the roof with a ladder up to it, while a building with a street close behind it (`world.gd` `low`) keeps to one storey.
-- Shops have wide windows under a striped awning in their colour and their icon on a board on the parapet; doors and windows are the house pack's.
-- The town wall stands on the map's `W` tiles (`"town_wall"`): tall mud walls with merlons and vigas behind and beside the town, square gate towers with slit windows either side of the north road (the gateway open to the sky, so nobody walking through is hidden), and from row `low_from` south a knee-high parapet with broad gateposts, so the street beside it stays in view.
-- The market round the mascot statue has striped stalls, clay jars and a stone well (`street_props` `adobe_stall`, `adobe_jars`, `adobe_well`); palms and low shrubs grow in the gardens behind the buildings (`"palm_groves"`), and open desert lies outside the walls.
-- Inside, its houses and shops have terracotta tiles, warm plaster and a band of darker earth along the foot of the walls (`map_loader.gd` `_adobe_room`, `room_builder.gd` `_adobe_decor`); the Beast Center, arena and Sky Tower keep their own rooms. **Captain Dalton** of the gate watch stands by the plaza.
+- Shops have deep cloth awnings with sagging folds and contrasting hems, and their icon on a board on the parapet. The Sky Tower's sign is fixed to the front of its entrance canopy.
+- The town wall stands on the map's `W` tiles (`"town_wall"`). Tall mud walls with merlons and vigas enclose the back and sides. Square gate towers with curtained windows flank the north road. The low south parapet starts at row `low_from` and keeps the street in view.
+- The market round the mascot statue has cloth-covered stalls and clay jars (`street_props` `adobe_stall`, `adobe_jars`). West of the plaza stands the town well, Dustwell's well model (a `J` plot with `"well": true, "dry": true`, `voxel_buildings.gd` `_well`) behind a two-row bed of shrubs; its rope ladder leads down to `well_scaraba`, one small cave with a chest. Palms and low shrubs grow in the gardens behind the buildings (`"palm_groves"`), and open desert lies outside the walls.
+- Scaraba's window drapes hang at the same height as the woven wall hangings. The panels part slightly over unglazed square openings with splayed jambs. Its houses and shops have terracotta tiles and warm plaster. A lower clay band and wooden rail continue beneath the window sills (`map_loader.gd` `_adobe_room`, `room_builder.gd` `_adobe_decor`). **Captain Dalton** of the gate watch stands by the plaza.
 
 ## Bellerive
 
@@ -522,7 +524,7 @@ Rugs (and wood or tile floors) carry on under anyone standing on them and under 
 
 Indoor raised platforms share the hotel lobby's continuous bevelled wooden balustrade, capped posts and broad slats (`room_builder.gd` `_indoor_railing`).
 
-Every window on a back or side wall looks out into a sealed window box (`room_builder.gd` `_window_boxes`), sized by its windows:
+Windows on back and side walls look out into sealed window boxes sized to the opening (`room_builder.gd` `_window_boxes`). Scaraba's unglazed boxes have sand and low desert plants in the foreground, with a blurred view of the town's south street across the back and sides (`assets/interiors/window_views/scaraba.png`).
 
 - `BOX_SIZES`: an ordinary window's box is two tiles deep and runs one tile past its end windows, shrinking to one tile deep where space is short; the hotel pool's full-height windows get three deep and two past.
 - A box is never behind a door or into another room or box. Its plants and rocks stay wholly inside it, with a grass floor (parched in dry regions), the region's own nature (its small trees, shrubs, tufts, the odd rock and sometimes a stretch of its fence, seeded per box so it never changes), and the region's pre-blurred landscape round its back and ends. Its outsides and lid are the room's black background.

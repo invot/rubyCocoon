@@ -121,21 +121,75 @@ const ROOMS := {
 			"4444444444444444444444444444444444444444444444444",
 		],
 	},
+	## The cliff cave: a broad entrance, a lower gallery, and Tuck's dig below the wild beasts.
 	"scaraba_bever_cave": {
 		"wall": "#b08a68", "zone": "stone", "dark": true, "cavern": true,
-		"anchor_tiles": {"scaraba_bever": Vector2i(5, 4)},
-		"fixtures": [[4, 3, "bones"], [6, 3, "boulder"], [4, 5, "trunk"]],
+		"descends": true, "stair_flights": true, "stone_stairs": true,
+		"encounter": {"races": [12, 15, 18], "lv": [17, 20], "roam": true},
+		"fixtures": [[19, 6, "bones"], [13, 2, "boulder"]],
 		"rows": [
-			"############",
-			"####/....\\##",
-			"###/.......#",
-			"##/........#",
-			"##.........#",
-			"##.........#",
-			"##.........#",
-			"##.........D",
-			"##.........#",
-			"############",
+			"###########################",
+			"#########/.....\\###########",
+			"#####/<<<........\\#########",
+			"####/.............\\########",
+			"###/................#######",
+			"###..................\\#####",
+			"##.....................\\###",
+			"##.......................\\#",
+			"##........................#",
+			"##.......................PD",
+			"###.......................#",
+			"###....................../#",
+			"#####.............../######",
+			"#######............/#######",
+			"###########################",
+		],
+	},
+	"scaraba_bever_gallery": {
+		"wall": "#987257", "zone": "stone", "dark": true, "cavern": true,
+		"descends": true, "stair_flights": true, "stone_stairs": true,
+		"encounter": {"races": [12, 18, 21, 66], "lv": [19, 22], "roam": true},
+		"fixtures": [[22, 2, "bones"], [13, 12, "boulder"], [24, 11, "trunk"]],
+		"rows": [
+			"###########################",
+			"####/>>>..\\########/....\\##",
+			"###/........\\#####/......\\#",
+			"##/..........\\###/........#",
+			"##.............\\/.........#",
+			"##........................#",
+			"##......................./#",
+			"###...................../##",
+			"####....................###",
+			"######...................##",
+			"#####/...................##",
+			"####/....................##",
+			"###/.....................##",
+			"###..................../###",
+			"####<<<.............../####",
+			"###########################",
+		],
+	},
+	"scaraba_bever_dig": {
+		"wall": "#987257", "zone": "stone", "dark": true, "cavern": true,
+		"descends": true, "stair_flights": true, "stone_stairs": true,
+		"anchors": {"0": "scaraba_bever"},
+		"fixtures": [[5, 3, "bones"], [10, 3, "boulder"], [9, 4, "trunk"]],
+		"rows": [
+			"#####################",
+			"####/.......\\########",
+			"###/..........\\######",
+			"##/............\\#####",
+			"##.....0.........\\###",
+			"##.................##",
+			"##.................##",
+			"###................##",
+			"####...............##",
+			"#####..............##",
+			"######...........####",
+			"#######..........>>>#",
+			"########............#",
+			"#########/........./#",
+			"#####################",
 		],
 	},
 	## Beaver Pebble's chamber, far to the west: beating Pebble earns the planks for bridge 1.
@@ -443,6 +497,21 @@ const ROOMS := {
 			"#########",
 		],
 	},
+	## Under Scaraba's dry town well (town_maps.gd "sundown", the same well as Dustwell's): the rope ladder down the
+	## shaft (D, you land on P) into one small torch-lit cave with a treasure chest at the back. No beasts down here.
+	"well_scaraba": {
+		"wall": "#726777", "rug": "#887b72", "zone": "stone", "dark": true, "cavern": true, "well": true, "dry": true,
+		"anchors": {"0": "chest:gale_charm"},
+		"rows": [
+			"######D######",
+			"####/.P.\\####",
+			"##/.......\\##",
+			"#...........#",
+			"#.0.........#",
+			"#...........#",
+			"#############",
+		],
+	},
 
 	## The old church the elemental mages kept, the Jackals' now (docs/scaraba-implementation-plan.md WP8): a whitewashed
 	## nave with the air mages' emblems (nowhere a cross), benches, a bronze ring on the back wall, the strongbox by the
@@ -530,14 +599,15 @@ const ROOMS := {
 			"##############",
 		],
 	},
-	## Behind the door: the room the Jackals kept the missing trainers in (Lio, Bea, Orin and Sable's three juniors).
+	## Behind the door: the room the Jackals kept the missing trainers in (Lio, Bea, Orin and Sable's three juniors),
+	## with a made bed against the back wall for each of them (the real bed prop, heads to the wall).
 	"church_room": {
 		"wall": "#6a5e70", "rug": "#4a3a42", "zone": "stone", "dark": true, "ancient": true, "blocks": true,
 		"doors": {"A": "church_barred"},
 		"rows": [
 			"################",
-			"#..P..+...+..+.#",
-			"#..............#",
+			"#.P.b...b...b..#",
+			"#...b...b...b..#",
 			"#..............#",
 			"#..............#",
 			"#..............#",
@@ -909,6 +979,47 @@ const ROOMS := {
 			"#############",
 		],
 	},
+	## Dustwell's three fenced cottages east of the square (town_maps.gd dustwell 9-11), one timber room each, and the
+	## folk at home in them telling of the town and the old church (ChatterDB.HOME_FOLK). Mint Cottage: Granny Mae at
+	## her table (1), her grandson Wes (2), and the red phone home.
+	"dustwell_mint": {
+		"wall": "#e3cfaa", "rug": "#8a4a3a", "stage": true, "zone": "wood", "npcs": {"1": "folk", "2": "folk"},
+		"rows": [
+			"####w######",
+			"#BB...Nb.p#",
+			"w.2..1.b..#",
+			"#@..ctc...#",
+			"#a........#",
+			"#p.......PD",
+			"###########",
+		],
+	},
+	## Iris Cottage: the schoolteacher Hattie (1) and the wagon driver Cal at the table (2), a kitchen along the back.
+	"dustwell_iris": {
+		"wall": "#e4d6e2", "rug": "#4a5a8a", "stage": true, "zone": "wood", "npcs": {"1": "folk", "2": "folk"},
+		"rows": [
+			"#####w####w##",
+			"#kiv...Nb..p#",
+			"#...2...b...#",
+			"#..ctc......w",
+			"#.....1rrr..#",
+			"#a(........PD",
+			"#############",
+		],
+	},
+	## Peach Cottage: Old Amos the well-digger at his table (1) and his sister Nell (2).
+	"dustwell_peach": {
+		"wall": "#f0d4bc", "rug": "#7a5a2a", "stage": true, "zone": "wood", "npcs": {"1": "folk", "2": "folk"},
+		"rows": [
+			"#####w#####",
+			"#kiv...Nb.#",
+			"#...1...b.w",
+			"#..ctc....w",
+			"#a......2.#",
+			"#p.......PD",
+			"###########",
+		],
+	},
 	"music_shop": {
 		"wall": "#d8c8a8", "rug": "#2a5a8a", "stage": true, "npcs": {"1": "keeper", "2": "patron"},
 		"locked": ["The practice room. Someone in there is playing the same three notes over and over."],
@@ -1089,18 +1200,33 @@ const ROOMS := {
 			"#############",
 		],
 	},
-	## The old cistern under Grubb's house, where Tam (6) and Saffi (7) hide on two bedrolls with a basket of blankets:
-	## a little cut-stone vault with its torches, and the flight back up into the house.
+	## The old cistern under Grubb's house, where Tam (6) and Saffi (7) hide with a basket of blankets: a little
+	## cut-stone vault with its torches, and the flight back up into the house. Two single beds stand between them and
+	## the back wall, one per twin, heads to the wall (the real bed prop, full size: a bed is two tiles deep).
 	"twins_cistern": {
 		"wall": "#c8b088", "rug": "#6a8aa0", "zone": "stone", "ancient": true, "blocks": true, "descends": true,
 		"stair_flights": true, "anchors": {"6": "tam", "7": "saffi"},
 		"rows": [
 			"###########",
-			"#+.+...>>>#",
-			"#....P....#",
+			"#b.b...>>>#",
+			"#b.b.P....#",
 			"#..6..7...#",
 			"#(...rr..[#",
 			"###########",
+		],
+	},
+	## The Jackals' den in Scaraba (sundown building 10, always open): the adobe house the gang took over off the south
+	## street, its shutters drawn. The handbill press's table, freight stacked along the back wall, a bed against the
+	## back wall and the crew's cache in the low cupboard, with Rook keeping it (scaraba_town.gd) until the gang stands down.
+	"jackal_den": {
+		"wall": "#d8b088", "rug": "#7a3a2a", "zone": "back", "stage": true,
+		"rows": [
+			"#####w###w###",
+			"#FF....b....#",
+			"w....t.b....#",
+			"#...........#",
+			"#....rrr...PD",
+			"#############",
 		],
 	},
 	## Uncle Rafe's house in Bellerive, by the west gate: one room, where he waits (1) with your father's flute.

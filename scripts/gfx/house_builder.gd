@@ -29,6 +29,7 @@ const THICK := 0.2
 
 static var _meshes := {}
 static var _wall_mats := {}
+static var _curtained_walls := {}
 
 
 static func piece(name: String, stone := false, tint := Color("#eee1bf")) -> Mesh:
@@ -101,6 +102,7 @@ var walls: Array = []
 var wall_mat: Material
 var upper_mat: Material
 var stone_windows := false
+var curtained_windows := false
 var trim_mat: Material
 var _mm := {}
 
@@ -109,18 +111,18 @@ var _mm := {}
 ## piece's centre along that wall (x for front and back, z for the sides), `width` the span it fills, `y0` its foot.
 ## `mat` is the wall finish laid over its "wall" surface.
 func place(name: String, side: Vector2i, along: float, width: float, y0: float, mat: Material, natural := 0.0) -> void:
+	var line := d / 2.0 - INSET if side.y != 0 else w / 2.0 - INSET
+	var face := Vector2(along, side.y * line) if side.y != 0 else Vector2(side.x * line, along)
+	var yaw := atan2(float(side.x), float(side.y))
+	if curtained_windows and name.begins_with("win_"):
+		_add_curtained_wall(face, yaw, width, y0, STOREY, mat)
+		return
 	var m := _wall_piece(name, mat)
 	if m == null:
 		return
 	var pw := m.get_aabb().size.x
-	var yaw := atan2(float(side.x), float(side.y))
 	var basis := Basis(Vector3.UP, yaw).scaled_local(Vector3(width / pw, SY, 1.0))
-	var line := (d / 2.0 - INSET - THICK) if side.y != 0 else (w / 2.0 - INSET - THICK)
-	var origin := Vector3(side.x * line, y0, side.y * line)
-	if side.y != 0:
-		origin.x = along
-	else:
-		origin.z = along
+	var origin := Vector3(face.x - side.x * THICK, y0, face.y - side.y * THICK)
 	_add(m, Transform3D(basis, origin), mat)
 
 
@@ -128,16 +130,42 @@ func place(name: String, side: Vector2i, along: float, width: float, y0: float, 
 ## `centre`, `h` tall from `y0` (a storey, or less). Round towers, curved shop fronts and the arena's oval are built
 ## of these: neighbouring pieces meet at their outer corners, so a ring of them closes without gaps.
 func span(name: String, a: Vector2, b: Vector2, y0: float, mat: Material, centre := Vector2.ZERO, h := STOREY) -> void:
-	var m := _wall_piece(name, mat)
-	if m == null:
-		return
 	var along := b - a
 	var n := Vector2(along.y, -along.x).normalized()
 	var mid := (a + b) / 2.0
 	if n.dot(mid - centre) < 0.0:
 		n = -n
-	var basis := Basis(Vector3.UP, atan2(n.x, n.y)).scaled_local(Vector3(along.length() / m.get_aabb().size.x, h / 3.0, 1.0))
+	var yaw := atan2(n.x, n.y)
+	if curtained_windows and name.begins_with("win_"):
+		_add_curtained_wall(mid, yaw, along.length(), y0, h, mat)
+		return
+	var m := _wall_piece(name, mat)
+	if m == null:
+		return
+	var basis := Basis(Vector3.UP, yaw).scaled_local(Vector3(along.length() / m.get_aabb().size.x, h / 3.0, 1.0))
 	_add(m, Transform3D(basis, Vector3(mid.x - n.x * THICK, y0, mid.y - n.y * THICK)), mat)
+
+
+## Scaraba's cloth sits inside a square reveal, with a projecting stone sill and a solid wall behind it.
+func _add_curtained_wall(face: Vector2, yaw: float, width: float, y0: float, height: float, mat: Material) -> void:
+	var key := Vector2(width, height)
+	if not _curtained_walls.has(key):
+		var size := minf(1.18, minf(width * 0.74, height * 0.52))
+		var mid := height * 0.52
+		var sill := mid - size / 2.0
+		var head := mid + size / 2.0
+		var jamb := (width - size) / 2.0
+		var wall := Windows.Shape.new()
+		wall.block(Vector3(0, sill / 2.0, -THICK / 2.0), Vector3(width, sill, THICK), Color.WHITE, 0.0)
+		wall.block(Vector3(0, (head + height) / 2.0, -THICK / 2.0), Vector3(width, height - head, THICK), Color.WHITE, 0.0)
+		for side in [-1.0, 1.0]:
+			wall.block(Vector3(side * (size + jamb) / 2.0, mid, -THICK / 2.0), Vector3(jamb, size, THICK), Color.WHITE, 0.0)
+		wall.block(Vector3(0, mid, -THICK + 0.025), Vector3(size, size, 0.05), Color.WHITE, 0.0)
+		var mesh := ArrayMesh.new()
+		wall.surface(mesh, "wall")
+		Windows.curtained(mesh, size, Transform3D(Basis.IDENTITY, Vector3(0, mid, 0)))
+		_curtained_walls[key] = mesh
+	_add(_curtained_walls[key], Transform3D(Basis(Vector3.UP, yaw), Vector3(face.x, y0, face.y)), mat)
 
 
 func _wall_piece(name: String, mat: Material) -> Mesh:

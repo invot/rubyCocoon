@@ -67,7 +67,11 @@ const ROUTES := {
 	# The Scaraba Desert comes before Scaraba (docs/scaraba-implementation-plan.md): it leaves the town by its south
 	# gate and its far (south) end joins the Mesa Trail's north end (route4 "to"), so the road from the lake reaches the
 	# desert first.
-	"route5": {"name": "Scaraba Desert", "from": "sundown", "to": "route4", "dir": "south", "biome": "desert", "lv": [16, 22], "races": [33, 0, 15, 30, 21, 57, 69], "temple": "air"},
+	"route5": {"name": "Scaraba Desert", "from": "sundown", "to": "route4", "dir": "south", "biome": "desert", "lv": [16, 22], "races": [33, 0, 15, 30, 21, 57, 69]},
+	# Valkoog, the air temple, has a map of its own: west out of Scaraba's town centre, the dunes run to its pyramid's
+	# stair (scripts/world/valkoog_road.gd, laid from the desert's old valkoog section).
+	"valkoog_road": {"name": "Valkoog Approach", "from": "sundown", "to": "", "dir": "west", "biome": "desert",
+		"lv": [16, 22], "races": [33, 0, 15, 30, 21, 57, 69], "temple": "air"},
 	# Riposo Valley: north from Scaraba's gate (its soldiers let through only trainers who beat Windcaller Sable:
 	# north_road_open), turning from desert to prairie on the way to Copperpick (its own map since WP10).
 	"route5b": {"name": "Riposo Valley", "from": "sundown", "to": "copperpick", "dir": "north", "biome": "prairie", "lv": [22, 26], "races": [33, 0, 15, 30, 21, 57, 69]},
@@ -88,7 +92,7 @@ const TEMPLES := {
 	"water": {"name": "Temple of Tides", "route": "reef", "room": "temple_water", "guardian": 39, "level": 12, "glow": "#5ac8ff",
 		"element": "water", "song": "song_tides", "helpers": [66],
 		"song_room": "temple_tides_song", "rooms": ["temple_tides_hall", "temple_water", "temple_tides_falls", "temple_tides_maze", "temple_tides_song", "temple_tides_sanctuary"]},
-	"air": {"name": "Valkoog", "route": "route5", "room": "temple_air", "guardian": 40, "level": 30, "glow": "#c8fff0",
+	"air": {"name": "Valkoog", "route": "valkoog_road", "room": "temple_air", "guardian": 40, "level": 30, "glow": "#c8fff0",
 		"element": "air", "song": "song_winds", "helpers": [33, 36],
 		"song_room": "valkoog_keepers", "song_door": "winds_song_door",
 		"rooms": ["valkoog_1", "valkoog_2", "valkoog_3", "valkoog_4", "valkoog_keepers", "valkoog_gale", "valkoog_spire", "temple_air"]},
@@ -186,7 +190,9 @@ const ARENAS := {
 ## "tex" the face's texture (assets/textures/surfaces/cliff_<tex>.png, baked by tools/import_cliffs.gd from the cliff
 ## packs in CREDITS.md: "rock" upright grooves, "sandstone" broken blocks, "slate" weathered slabs), "tint" its colour,
 ## "scale" its repeats per unit along and down the cliff, "flutes" how deeply it stands in upright rounded columns (1 =
-## the usual), "band" strata laid along it ([colour, strength]). Cliff faces have no moss overlay. The
+## the usual), "band" strata laid along it ([colour, strength]), "rugged" how weathered and uneven it is (terrain_mesh.gd _rugged:
+## lumps, shelves, a spreading foot, a lip of the ground on top; world.gd _cliff_dressing strews fallen rocks, dry grass
+## and scrub about such cliffs). Cliff faces have no moss overlay. The
 ## ground above rolls over the top as a lip of whatever it is (grass, sand...). A town's "cliffs": "walls" are stone
 ## retaining walls instead.
 const CLIFF_LOOKS := {
@@ -196,9 +202,9 @@ const CLIFF_LOOKS := {
 	"reef": {"tex": "rock", "tint": "#cc8a56", "scale": [0.45, 0.45], "flutes": 1.0},
 	"river": {"tex": "rock", "tint": "#c69264", "scale": [0.45, 0.45], "flutes": 1.0},
 	"jungle": {"tex": "rock", "tint": "#a27650", "scale": [0.45, 0.45], "flutes": 1.1},
-	"desert": {"tex": "sandstone", "tint": "#e2ad6c", "scale": [0.4, 0.4], "flutes": 0.8, "band": ["#f0cc94", 0.35]},
-	"western": {"tex": "sandstone", "tint": "#d48c54", "scale": [0.4, 0.4], "flutes": 0.8, "band": ["#e8b07a", 0.4]},
-	"mesa": {"tex": "sandstone", "tint": "#c66c44", "scale": [0.4, 0.4], "flutes": 0.9, "band": ["#e6a272", 0.6]},
+	"desert": {"tex": "sandstone", "tint": "#e2ad6c", "scale": [0.4, 0.4], "flutes": 0.8, "band": ["#f0cc94", 0.35], "rugged": 1.0},
+	"western": {"tex": "sandstone", "tint": "#d48c54", "scale": [0.4, 0.4], "flutes": 0.8, "band": ["#e8b07a", 0.4], "rugged": 1.0},
+	"mesa": {"tex": "sandstone", "tint": "#c66c44", "scale": [0.4, 0.4], "flutes": 0.9, "band": ["#e6a272", 0.6], "rugged": 1.0},
 	"mountain": {"tex": "slate", "tint": "#a29a8e", "scale": [0.3, 0.8], "flutes": 1.1},
 	"steampunk": {"tex": "slate", "tint": "#8e8a84", "scale": [0.3, 0.8], "flutes": 1.0},
 	"volcano": {"tex": "slate", "tint": "#56483f", "scale": [0.18, 0.35], "flutes": 1.5},
@@ -237,7 +243,9 @@ const BIOMES := {
 		"trees": [["cactus_2", 2], ["cactus_1", 1], ["dead_tree", 1]], "rocks": ["field_rock", "bones_3", "stone_4"], "shrubs": ["bush_3", "bush_1"],
 		"boulders": ["mountain_1", "mountain_4", "mountain_5", "mountain_7", "rock_big"], "cacti": 0.06,
 		"sky_top": "#5aa0e0", "sky_hz": "#f8dcb0", "sun": "#ffe8c0", "sun_e": 1.45, "amb": 0.6, "style": "western", "water": "#3a9ad8", "music": "western"},
+	# "straw": the colours its tall grass and tufts are drawn in (voxel_assets.gd straw_grass), dry brown, never green
 	"mesa": {"ground": "#d8946a", "side": "#a85a3a", "sand": "#e2b080", "path": "#c8906a", "plaza": "#c8a080", "tuft": "#a8984a",
+		"straw": ["#c2a06c", "#ad8b5c", "#cfae7a"],
 		"trees": [["cactus_1", 2], ["dead_tree", 1]], "rocks": ["mountain_3", "mountain_6", "field_rock"], "shrubs": ["bush_2"],
 		"boulders": ["mountain_1", "mountain_4", "mountain_5", "mountain_7", "rock_big"], "cacti": 0.05,
 		"sky_top": "#5aa0e0", "sky_hz": "#f8d0a8", "sun": "#ffe0b8", "sun_e": 1.45, "amb": 0.58, "style": "western", "water": "#3a9ad8", "music": "western"},
@@ -320,6 +328,7 @@ const ROUTE_PATHS := {
 	"dustwell_channel": [Vector2(130, 300), Vector2(120, 276), Vector2(118, 261)],
 	"route4": [Vector2(112, 261), Vector2(102, 236), Vector2(94, 214)],
 	"route5": [Vector2(94, 214), Vector2(84, 194), Vector2(80, 170)],
+	"valkoog_road": [Vector2(80, 170), Vector2(46, 178)],
 	"route5b": [Vector2(80, 170), Vector2(150, 120), Vector2(230, 80)],
 	"reef": [Vector2(610, 475), Vector2(780, 470)],
 }

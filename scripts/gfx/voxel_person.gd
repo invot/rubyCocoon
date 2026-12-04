@@ -5,7 +5,8 @@ extends RefCounted
 ##
 ## build(look) dresses a person for a look (see Townfolk.outfit): look "model" "tf<n>" is that person outright; face
 ## "hero" is the hero in the body and colours the character creator gave them; anyone else is one of the everyday
-## townsfolk who suits the look's outfit, hair and hat, in its colours. The same look always gives the same person.
+## townsfolk who suits the look's outfit, hair and hat, in its colours. A look may also put a waistcoat ("vest"), a
+## gold star ("star") and a moustache ("mustache") on them. The same look always gives the same person.
 ## Rig: Person > Body (rotate for facing) > the townsperson, scaled from the kit's metres. Faces +Z.
 
 const Townfolk = preload("res://scripts/gfx/townfolk.gd")
@@ -152,6 +153,44 @@ static func _dress_body(rig: Node3D, look: Dictionary) -> void:
 		att.add_child(badge)
 
 
+	# a sheriff's waistcoat (look "vest": its colour), buttoned over the shirt on the chest so it moves with it
+	if look.has("vest"):
+		var vest_at := sk.find_bone("chest")
+		if vest_at >= 0:
+			var v_att := BoneAttachment3D.new()
+			v_att.bone_name = "chest"
+			sk.add_child(v_att)
+			var vest := MeshInstance3D.new()
+			vest.mesh = _vest(Color(look["vest"]))
+			# the mesh is modelled in the body's own metres, so cancel the bone's rest height and let it sit as drawn
+			vest.position = -Townfolk.fit(Townfolk.BONES[vest_at][2])
+			v_att.add_child(vest)
+
+	# a sheriff's star (look "star": its colour), pinned on the chest so it moves with it
+	if look.has("star"):
+		var chest_at := sk.find_bone("chest")
+		if chest_at >= 0:
+			var star_att := BoneAttachment3D.new()
+			star_att.bone_name = "chest"
+			sk.add_child(star_att)
+			var star := MeshInstance3D.new()
+			star.mesh = _star(Color(look["star"]))
+			star.position = SHERIFF_STAR_AT - Townfolk.fit(Townfolk.BONES[chest_at][2])
+			star.rotation.y = SHERIFF_STAR_TURN
+			star_att.add_child(star)
+
+	# a moustache (look "mustache": its colour), under the nose, on the head so it nods and turns with it
+	if look.has("mustache"):
+		var head_at := sk.find_bone(model.get_meta("bones")["head"])
+		if head_at >= 0:
+			var m_att := BoneAttachment3D.new()
+			m_att.bone_name = model.get_meta("bones")["head"]
+			sk.add_child(m_att)
+			var m := MeshInstance3D.new()
+			m.mesh = _mustache(Color(look["mustache"]))
+			m.position = SHERIFF_MUSTACHE_AT - Townfolk.fit(Townfolk.BONES[head_at][2])
+			m_att.add_child(m)
+
 	# a robe's emblem (look "emblem": a shop whose sign it shows, in "emblem_colour"), on the chest so it moves with it
 	if look.has("emblem"):
 		var att2 := BoneAttachment3D.new()
@@ -166,6 +205,159 @@ static func _dress_body(rig: Node3D, look: Dictionary) -> void:
 
 ## Where a robe's emblem sits: on the front of the robe, below the chest (metres, as baked: see Townfolk.fit).
 const EMBLEM_AT := Vector3(0, 0.66, 0.222)
+## A sheriff's star: on the left breast of the chest (metres, as baked: see Townfolk.fit), turned a little outwards
+## with the curve of the ribs (radians), and a drooping moustache under the nose (metres, as baked). The meshes are
+## built in the kit's own metres, so both scale with the person.
+const SHERIFF_STAR_AT := Vector3(0.112, 0.832, 0.214)
+const SHERIFF_STAR_TURN := 0.12
+const SHERIFF_MUSTACHE_AT := Vector3(0, 1.262, 0.352)
+## Sheriff's waistcoats, stars and moustaches made so far, by colour (see _vest, _star, _mustache).
+static var _vests := {}
+static var _stars := {}
+static var _moustaches := {}
+
+
+## A waistcoat: a closed shell round the torso, its top edge dipping to a V of shirt at the neck, with buttons down
+## the front (baked metres, as the kit parts: see Townfolk.fit).
+static func _vest(col: Color) -> Mesh:
+	var key := col.to_html()
+	if _vests.has(key):
+		return _vests[key]
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	# a shell round the torso, its top edge dipping to a V at the neck where the shirt shows
+	var ring := [
+		Vector3(0.062, 0.875, 0.202), Vector3(0.155, 0.94, 0.204), Vector3(0.212, 0.95, 0.11),
+		Vector3(0.215, 0.95, -0.09), Vector3(0.145, 0.95, -0.17), Vector3(0.0, 0.95, -0.178),
+		Vector3(-0.145, 0.95, -0.17), Vector3(-0.215, 0.95, -0.09), Vector3(-0.212, 0.95, 0.11),
+		Vector3(-0.155, 0.94, 0.204), Vector3(-0.062, 0.875, 0.202)]
+	var y0 := 0.605
+	var zc := 0.005
+	var n := ring.size()
+	var inner := func(p: Vector3) -> Vector3:
+		return Vector3(p.x * 0.93, p.y, zc + (p.z - zc) * 0.93)
+	for i in n:
+		var t0: Vector3 = ring[i]
+		var t1: Vector3 = ring[(i + 1) % n]
+		var b0 := Vector3(t0.x, y0, t0.z)
+		var b1 := Vector3(t1.x, y0, t1.z)
+		var i0: Vector3 = inner.call(t0)
+		var i1: Vector3 = inner.call(t1)
+		var ib0 := Vector3(i0.x, y0, i0.z)
+		var ib1 := Vector3(i1.x, y0, i1.z)
+		var e := t1 - t0
+		var nrm := Vector3(e.z, 0, -e.x).normalized()
+		if nrm.dot((t0 + t1) * 0.5 - Vector3(0, 0, zc)) < 0:
+			nrm = -nrm
+		_quad(st, b0, b1, t1, t0, nrm)
+		_quad(st, t0, t1, i1, i0, Vector3.UP)
+		_quad(st, ib1, ib0, b0, b1, Vector3.DOWN)
+	var m := StandardMaterial3D.new()
+	m.albedo_color = col
+	m.roughness = 0.8
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var mesh := st.commit()
+	mesh.surface_set_material(0, m)
+	# brass buttons down the buttoned front, a second surface of their own metal
+	var bs := SurfaceTool.new()
+	bs.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for by in [0.66, 0.725, 0.79]:
+		_box(bs, Vector3(0, by, 0.208), Vector3(0.026, 0.026, 0.014))
+	var bm := StandardMaterial3D.new()
+	bm.albedo_color = Color("#c8a860")
+	bm.metallic = 0.25
+	bm.roughness = 0.45
+	bm.cull_mode = BaseMaterial3D.CULL_DISABLED
+	bs.set_material(bm)
+	bs.commit(mesh)
+	_vests[key] = mesh
+	return mesh
+
+
+## A five-pointed star, raised in the middle: a gold badge for a look with a "star".
+static func _star(col: Color) -> Mesh:
+	var key := col.to_html()
+	if _stars.has(key):
+		return _stars[key]
+	var outer := 0.076
+	var inner := 0.031
+	var depth := 0.014
+	var pts := []
+	for i in 10:
+		var r := outer if i % 2 == 0 else inner
+		var a := -PI / 2.0 + TAU * i / 10.0
+		pts.append(Vector2(cos(a) * r, sin(a) * r))
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for face in [1.0, -1.0]:
+		var n := Vector3(0, 0, face)
+		for i in 10:
+			var a: Vector2 = pts[i]
+			var b: Vector2 = pts[(i + 1) % 10]
+			_face(st, Vector3(0, 0, depth * face), Vector3(a.x, a.y, depth * face), Vector3(b.x, b.y, depth * face), n)
+	for i in 10:
+		var a: Vector2 = pts[i]
+		var b: Vector2 = pts[(i + 1) % 10]
+		var out := Vector3(a.y - b.y, b.x - a.x, 0).normalized()
+		_quad(st, Vector3(a.x, a.y, -depth), Vector3(b.x, b.y, -depth), Vector3(b.x, b.y, depth), Vector3(a.x, a.y, depth), out)
+	var m := StandardMaterial3D.new()
+	m.albedo_color = col
+	m.metallic = 0.15
+	m.roughness = 0.45
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var mesh := st.commit()
+	mesh.surface_set_material(0, m)
+	_stars[key] = mesh
+	return mesh
+
+
+## A drooping horseshoe moustache: a bar under the nose and two ends hanging past the mouth.
+static func _mustache(col: Color) -> Mesh:
+	var key := col.to_html()
+	if _moustaches.has(key):
+		return _moustaches[key]
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	_box(st, Vector3(0, 0, 0), Vector3(0.12, 0.056, 0.03))
+	_box(st, Vector3(-0.084, -0.018, 0.002), Vector3(0.14, 0.05, 0.03), 0.5)
+	_box(st, Vector3(0.084, -0.018, 0.002), Vector3(0.14, 0.05, 0.03), -0.5)
+	var m := StandardMaterial3D.new()
+	m.albedo_color = col
+	m.roughness = 0.85
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var mesh := st.commit()
+	mesh.surface_set_material(0, m)
+	_moustaches[key] = mesh
+	return mesh
+
+
+## A box of `size` centred on `at`, turned `turn` radians about z, as triangles (see _star, _mustache).
+static func _box(st: SurfaceTool, at: Vector3, size: Vector3, turn := 0.0) -> void:
+	var h := size * 0.5
+	var rot := Basis(Vector3(0, 0, 1), turn)
+	var faces := [
+		[Vector3(0, 0, 1), Vector3(-h.x, -h.y, h.z), Vector3(h.x, -h.y, h.z), Vector3(h.x, h.y, h.z), Vector3(-h.x, h.y, h.z)],
+		[Vector3(0, 0, -1), Vector3(h.x, -h.y, -h.z), Vector3(-h.x, -h.y, -h.z), Vector3(-h.x, h.y, -h.z), Vector3(h.x, h.y, -h.z)],
+		[Vector3(1, 0, 0), Vector3(h.x, -h.y, h.z), Vector3(h.x, -h.y, -h.z), Vector3(h.x, h.y, -h.z), Vector3(h.x, h.y, h.z)],
+		[Vector3(-1, 0, 0), Vector3(-h.x, -h.y, -h.z), Vector3(-h.x, -h.y, h.z), Vector3(-h.x, h.y, h.z), Vector3(-h.x, h.y, -h.z)],
+		[Vector3(0, 1, 0), Vector3(-h.x, h.y, h.z), Vector3(h.x, h.y, h.z), Vector3(h.x, h.y, -h.z), Vector3(-h.x, h.y, -h.z)],
+		[Vector3(0, -1, 0), Vector3(-h.x, -h.y, -h.z), Vector3(h.x, -h.y, -h.z), Vector3(h.x, -h.y, h.z), Vector3(-h.x, -h.y, h.z)],
+	]
+	for f in faces:
+		var n: Vector3 = rot * f[0]
+		_face(st, at + rot * f[1], at + rot * f[2], at + rot * f[3], n)
+		_face(st, at + rot * f[1], at + rot * f[3], at + rot * f[4], n)
+
+
+static func _face(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, n: Vector3) -> void:
+	for v in [a, b, c]:
+		st.set_normal(n)
+		st.add_vertex(v)
+
+
+static func _quad(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3, n: Vector3) -> void:
+	_face(st, a, b, c, n)
+	_face(st, a, c, d, n)
 ## Robe emblems made so far (see _emblem), by shop and colour.
 static var _emblems := {}
 

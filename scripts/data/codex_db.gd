@@ -108,7 +108,7 @@ const TOPICS := {
 	"spells": {"title": "Elemental attacks", "group": "Gear and songs", "needs": "spells", "lines": [
 		"[excited] You know a spell! Choose your weapon beside your trainer, then Basic or an elemental attack. B goes back.",
 		"[neutral] An elemental attack hits with your weapon and the spell's element, so aim water at fire beasts. It costs MP; Basic is free.",
-		"[neutral] Carry a stone that matches the spell's element. Strong spells can need a stronger stone, like the Tide Stone for Torrent.",
+		"[neutral] A stone is a channel, not the magic. Most people feel nothing from one; a gifted few can stir a trace barehanded, and a stone turns that trace into a spell.",
 		"[happy] Your MP grows with your trainer level. Spirit Drops and other MP items work on you too. You keep two spells of each element."]},
 }
 

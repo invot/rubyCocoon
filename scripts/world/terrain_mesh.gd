@@ -17,7 +17,7 @@ extends RefCounted
 ## fills the gap, after the cosy island cliffs of life-sim games: the ground above rolls over its top in a rounded lip,
 ## and below it the rock stands in upright, rounded flutes, coloured and textured by the biome's look
 ## (WorldDB.CLIFF_LOOKS), darker towards its foot. Only grass rolls over a cliff's top: a path or sand at the edge
-## meets the rock in a sharp edge. Faces meeting at a corner share their end, mitred, so the lip and the
+## meets the rock in a sharp edge, capped flat out to the flutes so nobody sees down behind the face. Faces meeting at a corner share their end, mitred, so the lip and the
 ## rock run on round it unbroken. In a town that wants them, the cliffs are straight stone retaining walls instead.
 ## Where a river runs over a cliff, it falls down it as a sheet of water, in front of smooth rock.
 ## The ground carries on MARGIN tiles past the map's edge (copying the edge tiles), so there is no drop-off.
@@ -34,8 +34,9 @@ const CHUNK := 16
 const MARGIN := 16
 ## sRGB grey the ground textures average out at, in linear terms: dividing it out keeps each biome colour as authored.
 const TEX_LEVEL := 0.71
-## A cliff face is cut into rows about this tall...
+## A cliff face is cut into rows about this tall (a rugged look's, RUGGED_ROW, so its shelves and lumps show)...
 const FACE_ROW := 0.5
+const RUGGED_ROW := 0.3
 ## ...and into this many columns per unit along it (a flute is two or three columns across).
 const FACE_COLS := 8.0
 ## How far a cliff's flutes stand out from it at most (times the look's "flutes"), at a whole level's drop.
@@ -123,6 +124,8 @@ var regions: Array = []
 var walls := false
 ## how deeply the cliffs are fluted (the look's "flutes")
 var flutes := 1.0
+## how rugged the cliffs are (the look's "rugged", 0 = the plain fluted face): see _rugged
+var rugged := 0.0
 ## tile vertices worked out so far while generating (see _grid, _half_grid)
 var _grids := {}
 var _fall_offsets := {}
@@ -357,6 +360,13 @@ func _prepare_halves() -> void:
 					"top": _top(i) if liquid[i] != 0 else 0.0, "lifted": 0}
 				if layer[a] == layer[b]:
 					half["layer"] = layer[a]
+				else:
+					# (they differ, often because one is another cut tile: take the ground of the one that stands flat on
+					# this half's own level, so a terrace's top doesn't get a triangle of the low ground's sand)
+					var on_a := _diag(x + s[0].x, z + s[0].y) == 0 and is_equal_approx(base_lo[a], half["level"]) and is_equal_approx(base_hi[a], half["level"])
+					var on_b := _diag(x + s[1].x, z + s[1].y) == 0 and is_equal_approx(base_lo[b], half["level"]) and is_equal_approx(base_hi[b], half["level"])
+					if on_a != on_b:
+						half["layer"] = layer[a] if on_a else layer[b]
 				if liquid[a] == liquid[b] and liquid[a] != liquid[i]:
 					half["liquid"] = liquid[a]
 					half["top"] = maxf(_top(a), _top(b)) if liquid[a] != 0 else 0.0
@@ -490,6 +500,7 @@ func _hash(a: int, b: int) -> float:
 func build(parent: Node3D, tints: Array, water_col: Color, look: Dictionary, stone_walls := false, slice_us := 0) -> void:
 	walls = stone_walls
 	flutes = float(look.get("flutes", 1.0))
+	rugged = 0.0 if walls else float(look.get("rugged", 0.0))
 	_lower_dock_beds()
 	_prepare_water_bed()
 	_prepare_halves()
@@ -516,6 +527,19 @@ func build(parent: Node3D, tints: Array, water_col: Color, look: Dictionary, sto
 			else:
 				kinds.set_pixel(x, y, Color(layer[i] / 255.0, layer[i] / 255.0, 0))
 	mat.set_shader_parameter("kind_map", ImageTexture.create_from_image(kinds))
+	# per tile: the level its ground stands on (a ramp: half way up; a diagonal: R its high half's, G its low half's),
+	# so the grounds only run into one another on the same level, never up or down a cliff (terrain.gdshader)
+	var levels := Image.create(w + MARGIN * 2, h + MARGIN * 2, false, Image.FORMAT_RGF)
+	for y in levels.get_height():
+		for x in levels.get_width():
+			var i := _i(x - MARGIN, y - MARGIN)
+			var lv := (base_lo[i] + base_hi[i]) * 0.5
+			if halves.has(i) and _diag(x - MARGIN, y - MARGIN) != 0:
+				levels.set_pixel(x, y, Color(float(halves[i][0]["level"]), float(halves[i][1]["level"]), 0))
+			else:
+				levels.set_pixel(x, y, Color(lv, lv, 0))
+	mat.set_shader_parameter("level_map", ImageTexture.create_from_image(levels))
+	mat.set_shader_parameter("has_levels", true)
 	mat.set_shader_parameter("map_origin", Vector2(-MARGIN, -MARGIN))
 	mat.set_shader_parameter("map_size", Vector2(kinds.get_width(), kinds.get_height()))
 	# plain vectors, already linear: a colour array would be converted from sRGB a second time
@@ -550,7 +574,7 @@ func build(parent: Node3D, tints: Array, water_col: Color, look: Dictionary, sto
 
 ## Everything the ground's shape depends on (once build has prepared the beds, halves and corners).
 func shape_key() -> String:
-	var parts := [w, h, seed, walls, flutes, hash(layer), hash(height), hash(rough), hash(liquid), hash(lifted), hash(firm),
+	var parts := [w, h, seed, walls, flutes, rugged, hash(layer), hash(height), hash(rough), hash(liquid), hash(lifted), hash(firm),
 		hash(base_lo), hash(base_hi), hash(ramp), hash(elev_map.get("shoreline", []))]
 	if elev_map.has("cliff_openings"):
 		parts.append(elev_map["cliff_openings"])
@@ -1069,7 +1093,13 @@ func _face(fv: PackedVector3Array, fn: PackedVector3Array, fc: PackedColorArray,
 	var most := 0.0
 	for k in 3:
 		most = maxf(most, top[k].y - foot[k])
-	var rows := clampi(ceili(most / FACE_ROW), 1, 10)
+	var rough_face: bool = rugged > 0.0 and not flat and not f.get("waterfall", false)
+	var rows := clampi(ceili(most / RUGGED_ROW), 1, 16) if rough_face else clampi(ceili(most / FACE_ROW), 1, 10)
+	var turf_drop := LIFT + (absf(Shoreline.WADE_FLOOR) if elev_map.has("shoreline") else 0.0) + 0.03
+	# a rugged look's tall cliff: the sand or stone on top rolls over its edge in a lip, as grass does, rather than
+	# meeting the rock in a ruled edge
+	if rough_face and not turf and most > turf_drop:
+		turf = true
 	# the grooves between the flutes: at both ends, and one or two in between
 	var seed_k := int(round(top[0].x * 4.0)) * 31 + int(round(top[0].z * 4.0)) * 17
 	var grooves := [0.0]
@@ -1100,9 +1130,8 @@ func _face(fv: PackedVector3Array, fn: PackedVector3Array, fc: PackedColorArray,
 		var bare: Array = f.get("bare_ends", [0.0, 0.0])
 		var sheet: bool = f.get("waterfall", false) and u * length >= float(bare[0]) - 0.001 and (1.0 - u) * length >= float(bare[1]) - 0.001
 		cols.append({"p": p, "foot": ft, "dir": dir, "bump": bump, "end": k == 0 or k == n - 1, "turf": turf, "cliff": at_cliff,
-			"sheet": sheet})
+			"sheet": sheet, "rough": rough_face, "from_end": minf(u, 1.0 - u) * length})
 	# the turf's edge over a path at its level: its muffin top (TURF), then the soil under it tucking in to the foot
-	var turf_drop := LIFT + (absf(Shoreline.WADE_FLOOR) if elev_map.has("shoreline") else 0.0) + 0.03
 	if turf and most <= turf_drop:
 		var turf_base := fv.size()
 		var prof := TURF.size() + 4
@@ -1146,6 +1175,18 @@ func _face(fv: PackedVector3Array, fn: PackedVector3Array, fc: PackedColorArray,
 				fu.append(Vector2(c["p"].x * along.x + c["p"].z * along.y, c["p"].y - pt.y))
 		_grid_tris(fi, turf_base, n, prof, fv, out)
 		return
+	# a path, sand or rock at the edge: the rock's top stands out on its flutes past the ground's edge, so cap it with
+	# the ground (the lip's colouring, flat) from the edge out to it, leaving no slit to see down behind the face
+	if not flat and not turf and not f.get("waterfall", false):
+		var cap_base := fv.size()
+		for c: Dictionary in cols:
+			var lk := clampf((c["p"].y - c["foot"]) / 0.8, 0.25, 1.0)
+			for pt: Vector3 in [c["p"], _rock_point(c, 0, rows, lk)]:
+				fv.append(pt)
+				fn.append(Vector3.UP)
+				fc.append(Color(0.0, 1.0, out.x * 0.5 + 0.5, out.z * 0.5 + 0.5))
+				fu.append(Vector2(c["p"].x * along.x + c["p"].z * along.y, 0.0))
+		_grid_tris(fi, cap_base, n, 2, fv, Vector3.UP)
 	# the lip: rows of LIP's profile, then one more where the rock's top tucks in under it (only grass rolls over the
 	# edge: a path or sand at a cliff's edge meets the rock in a sharp edge)
 	if not flat and turf:
@@ -1154,6 +1195,9 @@ func _face(fv: PackedVector3Array, fn: PackedVector3Array, fc: PackedColorArray,
 			var drop: float = c["p"].y - c["foot"]
 			var lk := clampf(drop / 0.8, 0.25, 1.0)
 			var rag := 1.0 if c["end"] else 0.85 + 0.3 * _hash(int(round(c["p"].x * 24.0)), int(round(c["p"].z * 24.0)))
+			if rough_face:
+				# a rugged edge wanders in and out along its length (by where it is, so faces meeting at a corner agree)
+				rag *= lerpf(1.0 - 0.45 * rugged, 1.0 + 0.9 * rugged, _vnoise(c["p"].x * 1.6 + 4.1, c["p"].z * 1.6 - 2.3))
 			var dir: Vector3 = c["dir"]
 			var dir_n := Vector3(dir.x, 0, dir.z).normalized()
 			for r in LIP.size() + 1:
@@ -1216,9 +1260,28 @@ func _rock_point(c: Dictionary, r: int, rows: int, lk: float) -> Vector3:
 	var d: float = FLUTE * k * (0.18 + c["bump"]) * (0.6 + 0.4 * sin(PI * minf(1.0, t * 1.4)))
 	if not c["end"] and r > 0 and r < rows:
 		d += (_hash(int(round(p.x * 24.0)) + r * 7, int(round(p.z * 24.0)) + r * 13) - 0.5) * 0.03 * k
+	if c.get("rough", false):
+		# (the face's own height and foot only count away from its ends, where it meets the next face)
+		var inside := smoothstep(0.0, 0.35, float(c["from_end"]))
+		var lumps := _rugged(p, y, p.y - y) * lerpf(1.0, clampf(drop / 0.8, 0.0, 1.0), inside)
+		# its foot spreads as if rock had fallen there, over its lowest half unit
+		var foot_up := y - float(c["foot"])
+		d += lumps + rugged * 0.15 * pow(clampf(1.0 - foot_up / 0.45, 0.0, 1.0), 2.0) * inside
 	var at: Vector3 = p + (c["dir"] as Vector3) * d
 	at.y = y
 	return at
+
+
+## How far a rugged look's cliff stands out at point p of its top edge, at height y, `below` under its top: it swells
+## and hollows in broad lumps and stands out in shelves along its beds (the sandstone's strata, wavering a little),
+## less so just under its lip. Only where it is decides it, so faces meeting at a corner agree.
+func _rugged(p: Vector3, y: float, below: float) -> float:
+	var s := p.x + p.z * 0.83
+	var lump := (_vnoise(s * 0.7 + 1.7, y * 0.6 + 3.1) - 0.5) * 2.0
+	var bed := sin(y * TAU / 0.85 + (_vnoise(s * 0.35 + 9.2, y * 0.2) - 0.5) * 3.5)
+	var shelf := smoothstep(-0.1, 0.7, bed)
+	var body := 0.35 + 0.65 * smoothstep(0.0, 0.55, below)
+	return rugged * (0.13 * lump + 0.055 * shelf) * body
 
 
 ## Two triangles for each cell of a grid of `n` columns of `rows` vertices from index `base`, wound to face `out`.

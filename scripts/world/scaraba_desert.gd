@@ -6,8 +6,9 @@ extends RefCounted
 ## only while the hero is near it, and every section that lays the same tile the same way shares its meshes.
 ##
 ## A pale trail always runs from the Mesa Trail gate past Bever's Cliff Cave and the Dune Supply Stop to the five
-## plates, and stops there. Once the plates are pressed (SOLVED) it runs on north to Scaraba's gate, with a fork just
-## south of the gate out west to Valkoog, which is not in the desert at all until then.
+## plates, and stops there. Once the plates are pressed (SOLVED) it runs on north to Scaraba's gate. (Valkoog, the air
+## temple, is not out in the dunes at all: it stands on a map of its own west of the town, scripts/world/valkoog_road.gd,
+## laid from this map's old valkoog section.)
 const Old = preload("res://scripts/world/desert_layout.gd")
 const Tiles = preload("res://scripts/data/maps/desert_tiles.gd")
 const SECTION := 32
@@ -16,18 +17,24 @@ const SIZE := Vector2i(224, 288)
 const SOUTH := Vector2i(144, 287)
 const NORTH := Vector2i(112, 0)
 const STAR := Vector2i(144, 141)
-## The person who explains the plates, beside the end of the trail.
-const HINT := STAR + Vector2i(3, 7)
+## The carved clue tablet beside the end of the trail.
+const STAR_TABLET := STAR + Vector2i(7, 7)
+## Where Valkoog stood while it was out in the dunes. The temple is on its own map now (valkoog_road.gd); this only
+## keeps its building's slot in the desert's saved order (route5#0), so the others keep route5#1 to route5#3.
 const TEMPLE := Vector2i(32, 35)
 const SHOP := Vector2i(110, 201)
 const HIDEOUT := Vector2i(206, 141)
 const BEVER_CAVE := Vector2i(83, 271)
+## Scaraba's south wall along the desert's north edge once the trail runs to it (open): its end tiles, and the two
+## tiles of its gateway, where the trail goes through to the town (adobe_town.gd town_front).
+const TOWN_SPAN := Vector2i(98, 126)
+const GATEWAY := Vector2i(NORTH.x - 1, NORTH.x)
+const TOWN_WALL_TALL := 1.9
 const COIN_MACHINE := SOUTH + Vector2i(12, -6)
 const COIN_PERFORMERS := [COIN_MACHINE + Vector2i(1, -1), COIN_MACHINE + Vector2i(3, -1), COIN_MACHINE + Vector2i(5, -1)]
 const COIN_CLEARING := Rect2i(COIN_MACHINE + Vector2i(-2, -3), Vector2i(10, 7))
 const COIN_APPROACH := Rect2i(SOUTH + Vector2i(1, -4), Vector2i(COIN_MACHINE.x - SOUTH.x, 2))
 const PUZZLE_AREA := Rect2i(STAR - Vector2i(8, 8), Vector2i(17, 17))
-const TEMPLE_AREA := Rect2i(TEMPLE + Vector2i(5, 1), Vector2i(22, 22))
 const SOLVED := "desert_star_open"
 const ENTRY := "desert_entry"
 const PROGRESS := "desert_path_progress"
@@ -36,6 +43,7 @@ const LAYOUT_FLAG := "desert_sections"
 ## The lone palm first: its caravan chest holds the diamond. desert_sights.gd's GUIDES stand at these in this order.
 const OASES := [Vector2i(80, 142), Vector2i(175, 79), Vector2i(17, 110), Vector2i(47, 208), Vector2i(208, 268)]
 const DIAMOND := Vector2i(80, 145)
+const DIAMOND_CHEST_FLAG := "chest_route5_0"
 const SHRINE := Vector2i(208, 18)
 const SINGING_CACTUS := Vector2i(176, 208)
 const STATUES := [Vector2i(14, 270), Vector2i(16, 270), Vector2i(18, 270)]
@@ -44,20 +52,21 @@ const OASIS_GRASS := [Vector2i(-3, -1), Vector2i(-3, 1), Vector2i(3, 0), Vector2
 	Vector2i(2, 2), Vector2i(-2, 3)]
 ## Where the person in the large hat stands at each pool, on the sand just south of the water.
 const OASIS_GUIDE := Vector2i(1, 3)
-## The set pieces, by section. Valkoog's section is open dunes until the plates are pressed.
+## The set pieces, by section. (Valkoog is not one of them: the temple has its own map west of Scaraba, so its old
+## section, (1, 1), is open dunes like the rest.)
 const POIS := {
 	Vector2i(3, 0): "gate", Vector2i(6, 0): "shrine",
-	Vector2i(1, 1): "valkoog", Vector2i(5, 2): "oasis",
+	Vector2i(5, 2): "oasis",
 	Vector2i(0, 3): "oasis", Vector2i(2, 4): "oasis", Vector2i(4, 4): "star", Vector2i(6, 4): "hideout",
 	Vector2i(1, 6): "oasis", Vector2i(3, 6): "store", Vector2i(5, 6): "cactus",
 	Vector2i(0, 8): "statues", Vector2i(2, 8): "bever", Vector2i(4, 8): "entrance", Vector2i(6, 8): "oasis",
 }
 ## The trail's own sections between the set pieces: [section, tile, orientation] (desert_tiles.gd turn_point). TRAIL is
-## always there; OPEN_TRAIL, the way on to Scaraba and the fork to Valkoog, only once the plates are pressed.
+## always there; OPEN_TRAIL, the way on north to Scaraba, only once the plates are pressed.
 const TRAIL := [[Vector2i(3, 8), "trail_straight", 1], [Vector2i(2, 7), "trail_straight", 0],
 	[Vector2i(2, 6), "trail_bend", 0], [Vector2i(4, 6), "trail_bend", 2], [Vector2i(4, 5), "trail_straight", 0]]
 const OPEN_TRAIL := [[Vector2i(4, 3), "trail_bend", 1], [Vector2i(3, 3), "trail_bend", 3],
-	[Vector2i(3, 2), "trail_straight", 0], [Vector2i(3, 1), "trail_fork", 0], [Vector2i(2, 1), "trail_straight", 1]]
+	[Vector2i(3, 2), "trail_straight", 0], [Vector2i(3, 1), "trail_straight", 0]]
 ## The trail across each set piece's section, in section units, from the middle of one side to another's.
 const POI_TRAILS := {
 	"entrance": [[[16, 32], [16, 23], [11, 17], [5, 15], [0, 16]]],
@@ -68,7 +77,6 @@ const POI_TRAILS := {
 const POI_OPEN_TRAILS := {
 	"star": [[[16.5, 6], [16, 0]]],
 	"gate": [[[16, 32], [16, 0]]],
-	"valkoog": [[[32, 16], [29, 21], [24, 24.5], [16.5, 24.5], [16, 23]]],
 }
 const MESAS := [
 	# Bever's: taller terraces rise behind the cave while its opening stays at the foot of the mesa, on the trail.
@@ -99,11 +107,12 @@ static func source(flags: Dictionary) -> Dictionary:
 	for pool: Vector2i in OASES:
 		oases.append([pool.x - 2, pool.y - 2, 5, 3])
 	var looks := {"2": {"name": "Dune Supply Stop", "paint": "ochre"},
-		"3": {"name": "Bever's Cliff Cave", "rooms": ["scaraba_bever_cave"], "cliff_cave": true}}
+		"3": {"name": "Bever's Cliff Cave", "rooms": ["scaraba_bever_cave", "scaraba_bever_gallery", "scaraba_bever_dig"], "cliff_cave": true}}
 	return {"rows": (built["rows"] as Array).duplicate(), "heights": (built["heights"] as Array).duplicate(),
 		"anchors": {"1": "chest:desert_diamond#0"}, "desert_dry_grass": [], "palm_groves": oases,
 		"signs": built["signs"], "keep_order_ids": true, "sand_fill": true,
-		# (Valkoog keeps route5#0 even while it is out of the desert)
+		# (the temple's slot is kept: Valkoog has its own map now, valkoog_road.gd, and the three buildings still here
+		# keep route5#1 to route5#3, so their saved rooms and shards stay where they were)
 		"building_order": [[TEMPLE.x + 13, TEMPLE.y + 2], [HIDEOUT.x, HIDEOUT.y], [SHOP.x, SHOP.y],
 			[BEVER_CAVE.x, BEVER_CAVE.y]],
 		"building_looks": looks}
@@ -125,8 +134,6 @@ static func layout(is_open: bool) -> Dictionary:
 		for x in GRID.x:
 			var cell := Vector2i(x, y)
 			var rec := {"cell": cell, "origin": cell * SECTION, "poi": String(POIS.get(cell, "")), "trails": []}
-			if rec["poi"] == "valkoog" and not is_open:
-				rec["poi"] = ""
 			var run := _trail_tile(cell, is_open)
 			if run.is_empty():
 				var h := _hash(cell)
@@ -155,7 +162,13 @@ static func layout(is_open: bool) -> Dictionary:
 				signs.append([SOUTH + Vector2i(2, -8), "Mesa Trail lies behind you. Follow the pale track west, then north to the five stone plates."])
 				clear.append_array([COIN_CLEARING, COIN_APPROACH])
 			"gate":
-				_write(rows, NORTH + Vector2i(-1, 0), ",,,")
+				if is_open:
+					# the town's wall, its gateway on the trail
+					_write(rows, Vector2i(TOWN_SPAN.x, 0), "W".repeat(TOWN_SPAN.y - TOWN_SPAN.x + 1))
+					_write(rows, Vector2i(GATEWAY.x, 0), ",,")
+					clear.append(Rect2i(TOWN_SPAN.x - 1, 0, TOWN_SPAN.y - TOWN_SPAN.x + 3, 4))
+				else:
+					_write(rows, NORTH + Vector2i(-1, 0), ",,,")
 			"bever":
 				_shape_mesas(rows, heights, [MESAS[0]], rec["trails"])
 				_bever_cave(rows, heights)
@@ -170,7 +183,7 @@ static func layout(is_open: bool) -> Dictionary:
 				_write(rows, SHOP + Vector2i(-3, 1), "T")
 				_write(rows, SHOP + Vector2i(7, 2), "T")
 			"star":
-				clear.append_array([PUZZLE_AREA.grow(2), Rect2i(HINT - Vector2i(2, 2), Vector2i(5, 5))])
+				clear.append_array([PUZZLE_AREA.grow(2), Rect2i(STAR_TABLET - Vector2i(2, 2), Vector2i(5, 5))])
 			"oasis":
 				for pool: Vector2i in OASES:
 					if Rect2i(o, Vector2i(SECTION, SECTION)).has_point(pool):
@@ -184,13 +197,6 @@ static func layout(is_open: bool) -> Dictionary:
 				clear.append(Rect2i(SINGING_CACTUS - Vector2i(3, 3), Vector2i(7, 7)))
 			"statues":
 				clear.append(Rect2i(STATUES[0] - Vector2i(3, 3), Vector2i(11, 7)))
-			"valkoog":
-				# Keep Valkoog's authored terraces and entrance aligned with its interior.
-				var temple: Dictionary = Old.Sections.SECTIONS["valkoog"]
-				for y in range(2, 19):
-					_write(rows, TEMPLE + Vector2i(6, y), String(temple["rows"][y]).substr(6, 20).replace(".", "_"))
-					_write(heights, TEMPLE + Vector2i(6, y), String(temple["heights"][y]).substr(6, 20))
-				clear.append(TEMPLE_AREA.grow(3))
 	for sign: Array in signs:
 		_write(rows, sign[0], "+")
 	# Each set piece's detail rectangle: what it changed, and a margin of sand. Only these are built tile by tile.
@@ -458,7 +464,7 @@ static func finish_map(map: Dictionary, flags: Dictionary) -> void:
 	map["desert_sections"] = built["sections"]
 	map["detail_rects"] = built["details"]
 	map["puzzle_area"] = PUZZLE_AREA
-	map["spawns"].merge({"start": TEMPLE + Vector2i(16, 20) if is_open else SOUTH + Vector2i(0, -4),
+	map["spawns"].merge({"start": SOUTH + Vector2i(0, -4),
 		"south": SOUTH + Vector2i(0, -4), "north": NORTH + Vector2i(0, 3)}, true)
 	var edges := []
 	for x in SIZE.x:
@@ -466,6 +472,10 @@ static func finish_map(map: Dictionary, flags: Dictionary) -> void:
 	for y in range(1, SIZE.y - 1):
 		edges.append_array([Vector2i(0, y), Vector2i(SIZE.x - 1, y)])
 	for p: Vector2i in edges:
+		# (Scaraba's wall closes the edge either side of its gateway)
+		if p.y == 0 and is_open and p.x >= TOWN_SPAN.x and p.x <= TOWN_SPAN.y and (p.x < GATEWAY.x or p.x > GATEWAY.y):
+			map["exits"].erase(p)
+			continue
 		if map["exits"].has(p) and (p.y == 0 or p.y == SIZE.y - 1) and absi(p.x - (NORTH.x if p.y == 0 else SOUTH.x)) <= 1:
 			map["exits"][p]["desert_gate"] = "north" if p.y == 0 else "south"
 		else:
@@ -482,17 +492,9 @@ static func finish_map(map: Dictionary, flags: Dictionary) -> void:
 	]
 	if not is_open:
 		return
-	map["valkoog_origin"] = TEMPLE
-	map["desert_haze"] = not bool(flags.get("guardian_air", false))
-	# The sights and the ambush use the same local offsets as the old approach.
-	var temple: Dictionary = Old.Sections.SECTIONS["valkoog"]
-	for sight in temple["sights"]:
-		var at := TEMPLE + Vector2i(sight["at"][0], sight["at"][1])
-		map["desert_sights"].append(sight.merged({"at": [at.x, at.y]}, true))
-	if bool(flags.get("guardian_air", false)):
-		map["desert_sights"].append({"kind": "conduit", "at": [TEMPLE.x + 21, TEMPLE.y + 14]})
-	map["desert_pyramid"] = {"anchor": [TEMPLE.x + 15, TEMPLE.y + 3],
-		"rect": [TEMPLE.x + 6, TEMPLE.y + 2, 20, 17]}
+	# (lower than the town's own tall wall, so its houses and palms show over it from the trail)
+	map["town_wall"] = {"area": Rect2i(TOWN_SPAN.x, 0, TOWN_SPAN.y - TOWN_SPAN.x + 1, 1), "outside": Vector2i.DOWN, "tall": TOWN_WALL_TALL}
+	map["town_front"] = {"y": 0, "span": [TOWN_SPAN.x, TOWN_SPAN.y], "gate": [GATEWAY.x, GATEWAY.y], "tall": TOWN_WALL_TALL}
 
 
 static func _write(rows: Array, p: Vector2i, value: String) -> void:

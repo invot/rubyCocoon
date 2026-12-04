@@ -620,6 +620,7 @@ var stone_stairs := false
 var mission := false
 ## an adobe house's finish (Scaraba's rooms, map_loader.gd _interior): see _adobe_decor
 var adobe := false
+var scaraba_textiles := false
 ## a fortune teller's parlour (the template's "parlour"): see _parlour_decor
 var parlour := false
 ## where the parlour's candles stand (tops of its cupboards, its window sills)
@@ -705,6 +706,7 @@ static func _begin(m: Dictionary, p: Node3D, seed: int, extra: Dictionary) -> Re
 	rb.trim = Color(str(room.get("trim", "#5a3a26")))
 	rb.mission = room.get("mission", false)
 	rb.adobe = room.get("adobe", false)
+	rb.scaraba_textiles = room.get("scaraba_textiles", false)
 	rb.parlour = room.get("parlour", false)
 	if rb.parlour:
 		# (a parlour's walls take far more of its dusky colour)
@@ -746,6 +748,7 @@ func _special() -> bool:
 		_furniture()
 		# (a cave's own railings, scenes a rope bridge won't do for: the cave's builder has no rails of its own)
 		_rails()
+		_stairs()
 		var rail_mesh := floor_mesher.mesh()
 		if rail_mesh.get_surface_count() > 0:
 			var rails_node := MeshInstance3D.new()
@@ -760,6 +763,8 @@ func _build_steps() -> Array[Callable]:
 	var room: Dictionary = map.get("room", {})
 	var out: Array[Callable] = [_floors, _levels, _daises, _rails, _stairs, _plan_cubbies, _window_boxes, _walls, _furniture, _rugs,
 		_stalls, _counters]
+	if scaraba_textiles and not parlour and not room.get("art_walls", false):
+		out.append(_scaraba_wall_textiles)
 	if room.has("stage_gear"):
 		out.append(ConcertHall.dress_stage.bind(self))
 	if room.get("art_walls", false):
@@ -1445,12 +1450,13 @@ func _walls() -> void:
 						_balcony_door(x, y, horiz)
 					elif top < H:
 						_bars(x, y, 0.0, top, horiz, vert, e, wv, n, s)
-					elif map.get("room", {}).get("full_height_windows", false):
+					elif map.get("room", {}).get("full_height_windows", false) and not scaraba_textiles:
 						_window(x, y, horiz)
 					else:
 						# (its dark cut sits under the sill, which caps it, rather than flickering in the sill's top)
 						_bars(x, y, _foot(x, y), SILL + Elev.surface(map, Vector2i(x, y)), horiz, vert, e, wv, n, s, 0.06)
-						_bars(x, y, WIN_TOP + Elev.surface(map, Vector2i(x, y)), top, horiz, vert, e, wv, n, s)
+						var head := SCARABA_WIN_TOP if scaraba_textiles else WIN_TOP
+						_bars(x, y, head + Elev.surface(map, Vector2i(x, y)), top, horiz, vert, e, wv, n, s)
 						_window(x, y, horiz)
 				MapGen.IDOOR, MapGen.LOCKED:
 					if top > DOOR_H and dungeon:
@@ -2078,7 +2084,7 @@ func _door_leaf(m: Mesher, c: Vector3, horiz: bool, col: Color, glazed: bool) ->
 	for side in [-1.0, 1.0]:
 		var face: Vector3 = across * side * 0.042
 		m.box(key + "_panel", panel, c + face + Vector3(0, 0.52, 0), _axes(along, 0.56, 0.64, 0.02, horiz))
-		if glazed:
+		if glazed and not scaraba_textiles:
 			m.box("door_glass", _glass(), c + face + Vector3(0, 1.36, 0), _axes(along, 0.5, 0.62, 0.02, horiz))
 			m.box("frame", surface("frame", trim), c + across * side * 0.06 + Vector3(0, 1.36, 0), _axes(along, 0.035, 0.62, 0.018, horiz))
 		else:
@@ -2728,6 +2734,9 @@ func _mission_decor() -> void:
 
 const ADOBE_EARTH := Color("#c99a6c")
 const ADOBE_WOOD := Color("#5e3c24")
+const SCARABA_CLOTHS := [Color("#ad5341"), Color("#356e78"), Color("#c18d43"), Color("#5d526d")]
+const SCARABA_HANGING_Y := 1.68
+const TAPESTRY_ROD_Y := 0.36
 
 
 ## An adobe house's finish: a band of darker earth plaster along the foot of the walls under a slim wooden rail. (The
@@ -2735,10 +2744,12 @@ const ADOBE_WOOD := Color("#5e3c24")
 func _adobe_decor() -> void:
 	var earth := (load("res://scripts/gfx/house_builder.gd")).wall_material("adobe", ADOBE_EARTH) as Material
 	var wood := surface("mission_wood", ADOBE_WOOD)
+	var balconies: Dictionary = map.get("balcony_doors", {})
 	for y in h - 1:
 		var m := _row(y)
 		for x in w:
-			if not code(x, y) in [MapGen.IWALL, MapGen.IWINDOW]:
+			var tile := Vector2i(x, y)
+			if not code(x, y) in [MapGen.IWALL, MapGen.IWINDOW] or balconies.has(tile) or _blackw.has(tile) or _falsew.has(tile):
 				continue
 			for d in [Vector2i(0, 1), Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, -1)]:
 				if zone(x + d.x, y + d.y) == "":
@@ -2748,9 +2759,43 @@ func _adobe_decor() -> void:
 				var base := Vector3(x + 0.5, 0, y + 0.5) + nrm * (T / 2.0 + 0.012)
 				var a := base - along * 0.5
 				var b := base + along * 0.5
-				if code(x, y) == MapGen.IWALL:
-					m.quad("adobe_earth", earth, [a + Vector3.UP * 0.1, b + Vector3.UP * 0.1, b + Vector3.UP * 0.62, a + Vector3.UP * 0.62], nrm, along, Vector3.UP)
-					_along_box(m, "mission_wood", wood, base + Vector3.UP * 0.64, along, 1.0, 0.05, 0.04)
+				m.quad("adobe_earth", earth, [a + Vector3.UP * 0.1, b + Vector3.UP * 0.1, b + Vector3.UP * 0.62, a + Vector3.UP * 0.62], nrm, along, Vector3.UP)
+				_along_box(m, "mission_wood", wood, base + Vector3.UP * 0.64, along, 1.0, 0.05, 0.04)
+
+
+## Dress the back and side walls with dyed, woven hangings where they clear the furniture and windows.
+func _scaraba_wall_textiles() -> void:
+	var furn: Dictionary = map.get("furniture", {})
+	var reserved := {}
+	var count := 0
+	for inside in [Vector2i(0, 1), Vector2i(1, 0), Vector2i(-1, 0)]:
+		var along := Vector2i(inside.y, inside.x)
+		for y in h - 1:
+			for x in w:
+				var p := Vector2i(x, y)
+				if code(x, y) != MapGen.IWALL or _by_window.has(p) or _wall_used.has(p) or _cubbies.has(p) or reserved.has(p):
+					continue
+				var front: Vector2i = p + inside
+				var z := zone(front.x, front.y)
+				if z.is_empty() or z == "bathroom":
+					continue
+				if code(front.x, front.y) in [MapGen.SHELF, MapGen.BOOKSHELF, MapGen.BOARD, MapGen.TERMINAL, MapGen.HEALER,
+						MapGen.FIREPLACE, MapGen.COUNTER, MapGen.STAIRS_UP, MapGen.STAIRS_DOWN]:
+					continue
+				if not furn.get(front, "") in ["", "sofa", "armchair", "dresser", "basket", "pouf", "bed", "chair", "table", "coffee_table"]:
+					continue
+				var base := Elev.surface(map, p)
+				var colour: Color = SCARABA_CLOTHS[posmod(pick_seed + count, SCARABA_CLOTHS.size())]
+				_drape("tapestry", x, y, inside, base + SCARABA_HANGING_Y, 0.0, colour, _scaraba_hanging_scale(inside))
+				for offset in [-1, 0, 1]:
+					reserved[p + along * offset] = true
+				count += 1
+				if count >= clampi((w + h) / 4, 2, 7):
+					return
+
+
+static func _scaraba_hanging_scale(inside: Vector2i) -> float:
+	return 1.15 if inside.y != 0 else 0.95
 
 
 ## A mission lobby's reception desk in place of a shop's counters: panelled dark wood under a marble top, the
@@ -2803,8 +2848,12 @@ func _reception_desk() -> void:
 			# the guest book, open
 			for s in [-1.0, 1.0]:
 				_along_box(m, "page", surface("page", Color("#f6f0e0")), c + along * (0.35 + s * 0.09) + Vector3.UP * (DESK_TOP + 0.015), along, 0.17, 0.02, 0.24)
-	# the key board behind the clerk, on the back wall
-	var board := Vector3(3.5, 1.55, 0.5 + T / 2.0 + 0.03)
+	# In Scaraba's arena the usual board position is a window in the ring. Hang it behind the lobby clerk.
+	var board_x := 14 if scaraba_textiles and map.get("room_key", "") == "arena" else 3
+	var board := Vector3(board_x + 0.5, 1.55, 0.5 + T / 2.0 + 0.03)
+	if scaraba_textiles:
+		for dx in [-1, 0, 1]:
+			_wall_used[Vector2i(board_x + dx, 0)] = true
 	_row(0).box("mission_wood", wood, board, Vector3(1.4, 0.7, 0.05))
 	for i in 5:
 		for j in 2:
@@ -4090,6 +4139,8 @@ func _wall_decor() -> void:
 		for x in range(1, w - 1):
 			if code(x, y) != MapGen.IWALL:
 				continue
+			if scaraba_textiles and _wall_used.has(Vector2i(x, y)):
+				continue
 			for inside in [Vector2i(0, 1), Vector2i(1, 0), Vector2i(-1, 0)]:
 				var r: Vector2i = Vector2i(x, y) + inside
 				var z := zone(r.x, r.y)
@@ -4391,6 +4442,10 @@ const WAIST_GIVE := 1.12
 ## wall is T thick; the reveal carries on behind it, where nothing else is); the painted casing round it.
 const WIN_HALF := 0.36
 const WIN_DEPTH := 0.3
+const SCARABA_WIN_TOP := SILL + WIN_HALF * 2.0
+const SCARABA_REVEAL_SPLAY := 0.12
+const SCARABA_SILL_LIP := 0.045
+const SCARABA_CURTAIN_GAP := 0.27
 const CASING := 0.07
 ## A small cubby in a wall (a shelf niche) and a closet (a floor-to-head recess with shelves).
 const CUBBY := {"half": 0.3, "y0": 0.98, "y1": 1.62, "depth": 0.3}
@@ -4572,7 +4627,9 @@ func _stand(name: String, at: Vector3, yaw: float, sc := 1.0) -> MeshInstance3D:
 ## A hole through wall tile (x, y) from height y0 to y1, `half` wide either side of the tile's middle, lined `depth`
 ## deep from the room-side face (past the wall's back, where nothing else is): the wall either side of the hole on
 ## both faces, and the reveal (both sides and the head; the bottom and back too if `closed`) in `lining`.
-func _recess(x: int, y: int, inside: Vector2i, y0: float, y1: float, half: float, depth: float, closed: bool, lining: Material = null, span := 1) -> void:
+## A splayed reveal widens at the back so the view is visible from an angle.
+func _recess(x: int, y: int, inside: Vector2i, y0: float, y1: float, half: float, depth: float, closed: bool,
+		lining: Material = null, span := 1, splay := 0.0) -> void:
 	var m := _row(y)
 	var z := zone(x + inside.x, y + inside.y)
 	if z == "":
@@ -4585,25 +4642,28 @@ func _recess(x: int, y: int, inside: Vector2i, y0: float, y1: float, half: float
 	# (a hole `span` tiles wide is centred on the run of tiles from (x, y) on)
 	var c := Vector3(x + 0.5, 0, y + 0.5) + along * (span - 1) * 0.5
 	var up := Vector3.UP
+	var rear_half := half + splay
 	for f in [[c + inward * T / 2.0, inward], [c - inward * T / 2.0, -inward]]:
 		var o: Vector3 = f[0]
+		var edge := half if f[1] == inward else rear_half
 		for s in [-1.0, 1.0]:
 			var a: Vector3 = o + along * s * span * 0.5
-			var b: Vector3 = o + along * s * half
+			var b: Vector3 = o + along * s * edge
 			_face(m, z, [a + up * y0, b + up * y0, b + up * y1, a + up * y1], f[1], along)
 	var face := c + inward * T / 2.0
 	var back := face - inward * depth
 	for s in [-1.0, 1.0]:
 		var p: Vector3 = face + along * s * half
-		var q: Vector3 = back + along * s * half
-		m.quad(key, mat, [p + up * y0, q + up * y0, q + up * y1, p + up * y1], -along * s, inward, Vector3.DOWN, 0.86)
-	m.quad(key, mat, [face - along * half + up * y1, face + along * half + up * y1, back + along * half + up * y1,
-		back - along * half + up * y1], Vector3.DOWN, along, inward, 0.8)
+		var q: Vector3 = back + along * s * rear_half
+		var normal: Vector3 = (-along * s - inward * (splay / depth)).normalized()
+		m.quad(key, mat, [p + up * y0, q + up * y0, q + up * y1, p + up * y1], normal, inward, Vector3.DOWN, 0.86)
+	m.quad(key, mat, [face - along * half + up * y1, face + along * half + up * y1, back + along * rear_half + up * y1,
+		back - along * rear_half + up * y1], Vector3.DOWN, along, inward, 0.8)
 	if closed:
-		m.quad(key, mat, [face - along * half + up * y0, face + along * half + up * y0, back + along * half + up * y0,
-			back - along * half + up * y0], Vector3.UP, along, inward, 0.95)
-		m.quad(key, mat, [back - along * half + up * y0, back + along * half + up * y0, back + along * half + up * y1,
-			back - along * half + up * y1], inward, along, Vector3.DOWN, 0.82)
+		m.quad(key, mat, [face - along * half + up * y0, face + along * half + up * y0, back + along * rear_half + up * y0,
+			back - along * rear_half + up * y0], Vector3.UP, along, inward, 0.95)
+		m.quad(key, mat, [back - along * rear_half + up * y0, back + along * rear_half + up * y0, back + along * rear_half + up * y1,
+			back - along * rear_half + up * y1], inward, along, Vector3.DOWN, 0.82)
 
 
 ## A painted casing round a hole in wall tile (x, y): two jambs and a head on the room face, `half` from the middle
@@ -4669,7 +4729,7 @@ var _box_of := {}
 
 ## The size of window this room has (see BOX_SIZES).
 func _window_size() -> String:
-	return "tall" if map.get("room", {}).get("full_height_windows", false) else "window"
+	return "tall" if map.get("room", {}).get("full_height_windows", false) and not scaraba_textiles else "window"
 
 
 ## Plans the window boxes, back walls first (side walls' boxes stop where they meet them), marking the windows they
@@ -4686,7 +4746,7 @@ func _plan_boxes() -> Array:
 		for y in h - 1:
 			for x in w:
 				var t := Vector2i(x, y)
-				if _boxed.has(t) or not _box_window(t, out, balconies):
+				if _boxed.has(t) or not _box_window(t, out):
 					continue
 				# the deepest box (up to the size's own) that fits behind this window
 				var deep := int(size["deep"])
@@ -4699,16 +4759,16 @@ func _plan_boxes() -> Array:
 				var start := t
 				for i in past:
 					var q := start - along
-					if not _box_line_ok(q, out, balconies, claimed, deep):
+					if not _box_line_ok(q, out, claimed, deep):
 						break
 					start = q
 				var finish := t
 				var last := t
 				var windows := [t]
 				var q2 := t + along
-				while (q2 - last).length() <= past and _box_line_ok(q2, out, balconies, claimed, deep):
+				while (q2 - last).length() <= past and _box_line_ok(q2, out, claimed, deep):
 					finish = q2
-					if _box_window(q2, out, balconies):
+					if _box_window(q2, out):
 						last = q2
 						windows.append(q2)
 					q2 += along
@@ -4773,9 +4833,9 @@ static func window_boxes_of(m: Dictionary) -> Dictionary:
 	rb.w = m["w"]
 	rb.h = m["h"]
 	rb.default_zone = m.get("zone_default", "shop")
+	rb.scaraba_textiles = m.get("room", {}).get("scaraba_textiles", false)
 	rb._plan_boxes()
 	var found := {}
-	var balconies: Dictionary = m.get("balcony_doors", {})
 	for y in rb.h:
 		for x in rb.w:
 			var t := Vector2i(x, y)
@@ -4818,7 +4878,7 @@ func _outside(p: Vector2i) -> bool:
 
 ## A window (or a balcony's open doorway, which looks into a box too) with the room on its inside and the outside on
 ## side `out`.
-func _box_window(p: Vector2i, out: Vector2i, balconies: Dictionary) -> bool:
+func _box_window(p: Vector2i, out: Vector2i) -> bool:
 	return code(p.x, p.y) == MapGen.IWINDOW and zone(p.x + out.x, p.y + out.y) == "" \
 		and zone(p.x - out.x, p.y - out.y) != "" and _outside(p + out)
 
@@ -4834,10 +4894,10 @@ func _box_cells_free(p: Vector2i, out: Vector2i, claimed: Dictionary, deep := BO
 
 ## A box may carry on along its wall line over `p`: plain wall, a window facing the same way, or the outside, never a
 ## door or a diagonal, with free outside tiles beyond it.
-func _box_line_ok(p: Vector2i, out: Vector2i, balconies: Dictionary, claimed: Dictionary, deep := BOX_DEEP) -> bool:
+func _box_line_ok(p: Vector2i, out: Vector2i, claimed: Dictionary, deep := BOX_DEEP) -> bool:
 	if claimed.has(p):
 		return false
-	if not (_outside(p) or code(p.x, p.y) == MapGen.IWALL or _box_window(p, out, balconies)):
+	if not (_outside(p) or code(p.x, p.y) == MapGen.IWALL or _box_window(p, out)):
 		return false
 	return _box_cells_free(p, out, claimed, deep)
 
@@ -4863,13 +4923,14 @@ func _window_box(start: Vector2i, n: int, out: Vector2i, base: float, box_deep :
 		st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var white := Color.WHITE
 	var flat := [Vector2.ZERO, Vector2.RIGHT, Vector2.ONE, Vector2.DOWN]
-	# the grass floor, one repeat of its texture per two tiles
+	# The garden or street floor, one repeat of its texture per two tiles.
 	_st_quad(grass, [at.call(0.0, 0.0, 0.0), at.call(len_u, 0.0, 0.0), at.call(len_u, deep, 0.0), at.call(0.0, deep, 0.0)],
 		[Vector2(0, 0), Vector2(len_u / 2.0, 0), Vector2(len_u / 2.0, deep / 2.0), Vector2(0, deep / 2.0)], up, white)
 	# the landscape round the inside: up one end, along the back and down the other, continuous round the corners;
 	# black on the outside of each
 	var s0 := float(start.x + start.y) - deep
-	var v_top := 1.0 - VIEW_SHOWN
+	var v_top := 0.06 if scaraba_textiles else 1.0 - VIEW_SHOWN
+	var v_foot := 0.74 if scaraba_textiles else 1.0
 	var sides := [[0.0, 0.0, 0.0, deep, along], [0.0, deep, len_u, deep, -o3], [len_u, deep, len_u, 0.0, -along]]
 	var run := 0.0
 	for seg in sides:
@@ -4879,7 +4940,7 @@ func _window_box(start: Vector2i, n: int, out: Vector2i, base: float, box_deep :
 		var u0 := (s0 + run) / VIEW_SPAN
 		var u1 := (s0 + run + span) / VIEW_SPAN
 		var quad := [p0, p1, p1 + up * tall, p0 + up * tall]
-		_st_quad(view, quad, [Vector2(u0, 1.0), Vector2(u1, 1.0), Vector2(u1, v_top), Vector2(u0, v_top)], seg[4], white)
+		_st_quad(view, quad, [Vector2(u0, v_foot), Vector2(u1, v_foot), Vector2(u1, v_top), Vector2(u0, v_top)], seg[4], white)
 		_st_quad(black, quad, flat, -(seg[4] as Vector3), white)
 		run += span
 	# a black lid, and black across the box's front everywhere but its windows (behind the walls' own faces, and
@@ -4896,14 +4957,17 @@ func _window_box(start: Vector2i, n: int, out: Vector2i, base: float, box_deep :
 			_st_quad(black, [at.call(float(i), 0.0, low), at.call(float(i + 1), 0.0, low), at.call(float(i + 1), 0.0, tall),
 				at.call(float(i), 0.0, tall)], flat, -o3, white)
 	var gm := StandardMaterial3D.new()
-	gm.albedo_texture = load("res://assets/textures/surfaces/ground_grass.png")
+	gm.albedo_texture = preload("res://assets/textures/surfaces/ground_sand.png") if scaraba_textiles else load("res://assets/textures/surfaces/ground_grass.png")
 	# the region's own grass (the texture is grey), a little parched in dry regions
 	var turf := Color(str(biome.get("ground", "#7cc05a")))
-	gm.albedo_color = Color("#8cb85a").lerp(turf, 0.35) if bid in BOX_DRY else turf.lightened(0.08)
+	if scaraba_textiles:
+		gm.albedo_color = Color(str(biome.get("sand", "#ecd8a0")))
+	else:
+		gm.albedo_color = Color("#8cb85a").lerp(turf, 0.35) if bid in BOX_DRY else turf.lightened(0.08)
 	gm.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	gm.roughness = 1.0
 	var vm := StandardMaterial3D.new()
-	var tex_path := VIEWS + bid + ".png"
+	var tex_path := VIEWS + ("scaraba" if scaraba_textiles else bid) + ".png"
 	vm.albedo_texture = load(tex_path if ResourceLoader.exists(tex_path) else VIEWS + "coast.png")
 	vm.albedo_color = Color("#e6ece6")
 	vm.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
@@ -4911,6 +4975,8 @@ func _window_box(start: Vector2i, n: int, out: Vector2i, base: float, box_deep :
 	vm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	var bm := surface("wall_plaster", BOX_BLACK).duplicate() as StandardMaterial3D
 	bm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	if scaraba_textiles:
+		bm.albedo_texture = null
 	var mesh := ArrayMesh.new()
 	var parts := [[grass, gm], [view, vm], [black, bm]]
 	if low > 0.0:
@@ -4941,7 +5007,7 @@ func _box_nature(start: Vector2i, n: int, out: Vector2i, at: Callable, biome: Di
 	var shrubs: Array = biome.get("shrubs", []).filter(func(s): return String(s).begins_with("bush") or String(s).begins_with("shrub"))
 	if shrubs.is_empty():
 		shrubs = ["bush_1", "bush_3"]
-	var fenced := n >= 3 and box_deep >= 2 and r.randf() < 0.4
+	var fenced := not scaraba_textiles and n >= 3 and box_deep >= 2 and r.randf() < 0.4
 	# across the middle of the second row, a little nearer in a shallow box
 	var fence_v := 1.9 if box_deep >= 3 else 1.4
 	var f0 := r.randi_range(0, maxi(0, n - 3))
@@ -4966,7 +5032,7 @@ func _box_nature(start: Vector2i, n: int, out: Vector2i, at: Callable, biome: Di
 			var size := 0.0
 			if j == box_deep - 1 and roll < 0.5:
 				name = trees[r.randi_range(0, trees.size() - 1)]
-				size = r.randf_range(1.4, 2.3)
+				size = r.randf_range(0.55, 0.9) if scaraba_textiles else r.randf_range(1.4, 2.3)
 			elif roll < 0.5:
 				name = shrubs[r.randi_range(0, shrubs.size() - 1)]
 				size = r.randf_range(0.35, 0.75)
@@ -5075,7 +5141,7 @@ func _full_glass(p: Vector2i) -> bool:
 ## deep sill runs out under it into the room, a painted casing frames it, and curtains (living rooms and bedrooms)
 ## hang from a rod above it, either side of it, never across the glass or the reveal.
 func _recessed_window(x: int, y: int, inside: Vector2i) -> void:
-	if map.get("room", {}).get("full_height_windows", false):
+	if map.get("room", {}).get("full_height_windows", false) and not scaraba_textiles:
 		_nature_window(x, y, inside)
 		return
 	var m := _row(y)
@@ -5087,9 +5153,21 @@ func _recessed_window(x: int, y: int, inside: Vector2i) -> void:
 	# Line the whole opening in the frame finish, as with full-height windows. Leaving the reveal in the wall
 	# material exposes a strip of wallpaper inside the casing, especially when viewed from the side.
 	var frame := _trim_mat()
-	_recess(x, y, inside, SILL + base_y, WIN_TOP + base_y, WIN_HALF, WIN_DEPTH, false, frame)
+	var top := SCARABA_WIN_TOP if scaraba_textiles else WIN_TOP
+	var depth := T if scaraba_textiles else WIN_DEPTH
+	var splay := SCARABA_REVEAL_SPLAY if scaraba_textiles else 0.0
+	_recess(x, y, inside, SILL + base_y, top + base_y, WIN_HALF, depth, false, frame, 1, splay)
 	var c := Vector3(x + 0.5, base_y, y + 0.5)
-	var back := c + inward * (T / 2.0 - WIN_DEPTH)
+	var back := c + inward * (T / 2.0 - depth)
+	# The sill runs the depth of the reveal, with a lip under the casing.
+	var sill_d := depth + (SCARABA_SILL_LIP if scaraba_textiles else 0.1)
+	var sill_w := WIN_HALF * 2.0 + (splay * 2.0 if scaraba_textiles else 0.16)
+	m.box("window_frame", frame, back + inward * (sill_d / 2.0) + Vector3.UP * (SILL - 0.025),
+		_axes(along, sill_w, 0.05, sill_d, horiz))
+	_casing(x, y, inside, SILL + base_y, top + base_y, WIN_HALF, false)
+	if scaraba_textiles:
+		_curtains(x, y, inside)
+		return
 	var mid := (SILL + WIN_TOP) / 2.0
 	var tall := WIN_TOP - SILL
 	if not _boxed.has(Vector2i(x, y)):
@@ -5110,40 +5188,49 @@ func _recessed_window(x: int, y: int, inside: Vector2i) -> void:
 		m.box("window_frame", frame, sash + Vector3.UP * (mid + s * (tall / 2.0 - 0.03)), _axes(along, WIN_HALF * 2.0, 0.06, 0.05, horiz))
 	m.box("window_frame", frame, sash + Vector3.UP * mid, _axes(along, 0.035, tall, 0.04, horiz))
 	m.box("window_frame", frame, sash + Vector3.UP * (mid + 0.1), _axes(along, WIN_HALF * 2.0, 0.035, 0.04, horiz))
-	# the deep sill, from the glass out past the casing into the room
-	var sill_d := WIN_DEPTH + 0.1
-	m.box("window_frame", frame, c + inward * (T / 2.0 - WIN_DEPTH + sill_d / 2.0) + Vector3.UP * (SILL - 0.025),
-		_axes(along, WIN_HALF * 2.0 + 0.16, 0.05, sill_d, horiz))
-	_casing(x, y, inside, SILL + base_y, WIN_TOP + base_y, WIN_HALF, false)
 	if home and rng.randf() < 0.6:
 		# a little plant or a bud vase on the sill
 		var yaw := atan2(float(inside.x), float(inside.y))
 		_stand(["home/plant_succulent", "home/vase_bud", "home/plant_succulent"][rng.randi_range(0, 2)],
 			c + inward * (T / 2.0 - 0.08) + along * rng.randf_range(-0.18, 0.18) + Vector3.UP * SILL, yaw)
 	if z in ["living", "bedroom"] or parlour:
-		# windows side by side share one rod, hung by the first of them, with a panel at each outer end
-		var step := Vector2i(absi(inside.y), absi(inside.x))
-		if code(x - step.x, y - step.y) != MapGen.IWINDOW:
-			var n := 1
-			while code(x + step.x * n, y + step.y * n) == MapGen.IWINDOW:
-				n += 1
-			_curtains(x, y, inside, n)
+		_window_curtains(x, y, inside)
+
+
+## Adjacent windows share one rod.
+func _window_curtains(x: int, y: int, inside: Vector2i) -> void:
+	var step := Vector2i(absi(inside.y), absi(inside.x))
+	if code(x - step.x, y - step.y) != MapGen.IWINDOW:
+		var n := 1
+		while code(x + step.x * n, y + step.y * n) == MapGen.IWINDOW:
+			n += 1
+		_curtains(x, y, inside, n)
 
 
 ## Curtains for a run of `n` recessed windows from (x, y): a turned rod above their casings and a pleated panel
-## either side of the run, never over the glass. A parlour's are drawn shut across the glass instead (the user's
-## 2026-11-16 direction), hung a little further out so they fall clear of the sill.
+## either side of the run. Parlour curtains meet and Scaraba's drapes part slightly over each opening.
 func _curtains(x: int, y: int, inside: Vector2i, n := 1) -> void:
 	var step := Vector2i(absi(inside.y), absi(inside.x))
 	_by_window[Vector2i(x, y) - step] = true
 	_by_window[Vector2i(x, y) + step * n] = true
+	var closed := parlour or scaraba_textiles
 	var mi := MeshInstance3D.new()
-	mi.mesh = _curtain_mesh(WIN_HALF + CASING + (n - 1) * 0.5, WIN_TOP + 0.2, SILL - (0.3 if parlour else 0.16), parlour)
+	if scaraba_textiles:
+		mi.name = "WindowDrapes_%d_%d" % [x, y]
+		var rod_y := SCARABA_HANGING_Y + TAPESTRY_ROD_Y * _scaraba_hanging_scale(inside)
+		mi.mesh = _curtain_mesh(0.41, rod_y - CURTAIN_ROD_OFFSET, SILL - 0.3, true, SCARABA_CURTAIN_GAP)
+	else:
+		mi.mesh = _curtain_mesh(WIN_HALF + CASING + (n - 1) * 0.5, WIN_TOP + 0.2, SILL - (0.3 if closed else 0.16), closed)
 	var cloth := _sch("fabric") if home else Color(CLOTH[absi(hash(str(map.get("room_key", "")))) % CLOTH.size()])
+	if scaraba_textiles:
+		cloth = SCARABA_CLOTHS[posmod(pick_seed, SCARABA_CLOTHS.size())]
 	if parlour:
 		cloth = PARLOUR_CURTAIN
 	mi.material_override = HomeDecor.atlas_material(scheme, {"fabric": "#" + cloth.to_html(false)})
-	mi.position = Vector3(x + 0.5, Elev.surface(map, Vector2i(x, y)), y + 0.5) + Vector3(inside.x, 0, inside.y) * (T / 2.0 + (0.14 if parlour else 0.07)) 		+ Vector3(step.x, 0, step.y) * (n - 1) * 0.5
+	var wall_gap := SCARABA_SILL_LIP + 0.012 if scaraba_textiles else (0.14 if closed else 0.07)
+	mi.position = Vector3(x + 0.5, Elev.surface(map, Vector2i(x, y)), y + 0.5) \
+		+ Vector3(inside.x, 0, inside.y) * (T / 2.0 + wall_gap) \
+		+ Vector3(step.x, 0, step.y) * (n - 1) * 0.5
 	mi.rotation.y = atan2(float(inside.x), float(inside.y))
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_attach(x, y, mi)
@@ -5153,6 +5240,7 @@ static var _curtain_meshes := {}
 ## The decor atlas's pleated-cloth and turned-wood cells (assets/interiors/home/ layout; x0, y0, x1, y1).
 const PLEAT_UV := [0.1309, 0.0059, 0.2441, 0.1191]
 const WOOD_UV := [0.1309, 0.2559, 0.2441, 0.3691]
+const CURTAIN_ROD_OFFSET := 0.02
 
 
 ## Adds a quad (corners in order) facing `n` to `st`, every corner with vertex colour `col` and the uv given.
@@ -5170,25 +5258,36 @@ static func _st_quad(st: SurfaceTool, q: Array, uvs: Array, n: Vector3, col: Col
 
 ## The rod and two pleated panels, facing +z, centred on x = 0, in the decor kit's atlas (the panels tinted by its
 ## fabric channel, the rod by its wood): the panels hang beside x = +-inner (the casing's outer edge), top to foot,
-## or (closed) meet in the middle and cover the window and its casing.
-static func _curtain_mesh(inner: float, top: float, foot: float, closed := false) -> ArrayMesh:
-	var key := "%.3f:%.3f:%.3f:%s" % [inner, top, foot, closed]
+## or (closed) cover the casing, with an optional opening between their inner edges.
+static func _curtain_mesh(inner: float, top: float, foot: float, closed := false, gap := 0.0) -> ArrayMesh:
+	var key := "%.3f:%.3f:%.3f:%s:%.3f" % [inner, top, foot, closed, gap]
 	if _curtain_meshes.has(key):
 		return _curtain_meshes[key]
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var panel_w := 0.3 if not closed else inner + 0.2
 	var folds := 6 if not closed else 9
+	var inner_edge := inner - 0.04
+	var outer_edge := inner_edge + panel_w
+	var half := outer_edge + 0.10
+	if gap > 0.0:
+		inner_edge = gap / 2.0
+		outer_edge = inner
+		half = inner + 0.015
+	elif closed:
+		inner_edge = -0.015
+		outer_edge = panel_w - 0.015
+		half = panel_w + 0.06
 	var red := Color(1, 0, 0, 0)
 	var blue := Color(0, 0, 1, 0)
 	for s in [-1.0, 1.0]:
-		var x0: float = s * (inner - 0.04) if not closed else s * -0.015
-		var x1: float = s * (inner - 0.04 + panel_w) if not closed else s * (panel_w - 0.015)
+		var x0: float = s * inner_edge
+		var x1: float = s * outer_edge
 		for i in folds * 2:
 			var ta := float(i) / float(folds * 2)
 			var tb := float(i + 1) / float(folds * 2)
 			# (drawn panels overlap in the middle: the right one hangs a little in front)
-			var zo := 0.014 if closed and s > 0.0 else 0.0
+			var zo := 0.014 if closed and gap == 0.0 and s > 0.0 else 0.0
 			var za := (0.035 if i % 2 == 0 else 0.0) + zo
 			var zb := (0.0 if i % 2 == 0 else 0.035) + zo
 			var xa := lerpf(x0, x1, ta)
@@ -5205,9 +5304,8 @@ static func _curtain_mesh(inner: float, top: float, foot: float, closed := false
 			var qb := q.map(func(v): return v + Vector3(0, 0, -0.004))
 			_st_quad(st, qb, uvs, -n, red)
 	# the rod (a square bar) and a knob on each end
-	var half := inner + panel_w + 0.06 if not closed else panel_w + 0.06
 	var r := 0.022
-	var rod := Vector3(0, top + 0.02, 0.02)
+	var rod := Vector3(0, top + CURTAIN_ROD_OFFSET, 0.02)
 	var mid_uv := Vector2(lerpf(WOOD_UV[0], WOOD_UV[2], 0.5), lerpf(WOOD_UV[1], WOOD_UV[3], 0.5))
 	var wood_uvs := [mid_uv, mid_uv, mid_uv, mid_uv]
 	for f in [[Vector3.UP, Vector3.BACK], [Vector3.BACK, Vector3.DOWN], [Vector3.DOWN, Vector3.FORWARD], [Vector3.FORWARD, Vector3.UP]]:
@@ -5900,7 +5998,11 @@ func _home_wall_decor() -> void:
 		var cx := lo.x + size.x / 2.0
 		var tx := int(floor(cx))
 		var ty := lo.y - 1
-		if not [tx - 1, tx, tx + 1].all(func(q): return code(q, ty) == MapGen.IWALL and not _cubbies.has(Vector2i(q, ty)) and not _by_window.has(Vector2i(q, ty))):
+		var wall_clear := [tx - 1, tx, tx + 1].all(func(q):
+			var p := Vector2i(q, ty)
+			return code(q, ty) == MapGen.IWALL and not _cubbies.has(p) and not _by_window.has(p) \
+				and not (scaraba_textiles and _wall_used.has(p)))
+		if not wall_clear:
 			continue
 		var side := cx - (tx + 0.5)
 		if kind == "bunk":
@@ -5926,6 +6028,8 @@ func _home_wall_decor() -> void:
 	for y in range(0, h - 1):
 		for x in range(0, w):
 			if code(x, y) != MapGen.IWALL or hung.has(Vector2i(x, y)) or _cubbies.has(Vector2i(x, y)) or _by_window.has(Vector2i(x, y)):
+				continue
+			if scaraba_textiles and _wall_used.has(Vector2i(x, y)):
 				continue
 			for inside in [Vector2i(0, 1), Vector2i(1, 0), Vector2i(-1, 0)]:
 				var t: Vector2i = Vector2i(x, y) + inside
@@ -5962,6 +6066,7 @@ func _home_wall_decor() -> void:
 							for dx in [1, 2]:
 								var q := Vector2i(x + dx, y)
 								if code(q.x, q.y) != MapGen.IWALL or _cubbies.has(q) or _by_window.has(q) or hung.has(q) \
+										or (scaraba_textiles and _wall_used.has(q)) \
 										or not furn.get(q + inside, "") in low_front or code(q.x, q.y + 1) in [MapGen.STAIRS_UP, MapGen.STAIRS_DOWN]:
 									run3 = false
 							if run3 and roll < 0.45:

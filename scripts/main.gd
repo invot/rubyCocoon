@@ -4406,7 +4406,7 @@ func _battlecmd_test() -> void:
 			await _battle_choice_input(device, false)
 			check.call(not p.picking and p.focus == 0, "%s cancels weapon aim" % device)
 		GameState.learn_spell("water")
-		# (no element's magic without its stone, GameState.has_stone: Dale hands over the Water Stone)
+		# (no element's magic without its stone, GameState.has_stone: the Temple of Tides hands over the Water Stone)
 		GameState.receive_item("water_stone")
 		var wopts: Array = bt._weapon_options()
 		var wlabels: Array = wopts.map(func(o): return String(o["label"]))

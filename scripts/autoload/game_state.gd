@@ -553,16 +553,15 @@ func learned_spell(id: String) -> bool:
 	return known_spells.has(id) or flag("learned_" + id)
 
 
-## A stone covers its own rank and all lower ranks of the same element.
-func has_stone(el: String, rank := 1) -> bool:
-	var stones: Array = ItemDB.ELEMENT_STONES.get(el, [])
-	for i in range(rank - 1, stones.size()):
-		if item_count(stones[i]) > 0:
+## One stone per element casts every spell of that element (the stone channels the gift; it has no rank).
+func has_stone(el: String) -> bool:
+	for stone in ItemDB.ELEMENT_STONES.get(el, []):
+		if item_count(String(stone)) > 0:
 			return true
 	return false
 
 func has_spell_stone(spell: String) -> bool:
-	return has_stone(SpellDB.element(spell), SpellDB.stone_rank(spell))
+	return has_stone(SpellDB.element(spell))
 
 
 ## The known spells of one element.
@@ -1089,7 +1088,7 @@ func save_game(slot := -2, shot: Image = null) -> bool:
 		"seen": seen, "caught": caught, "play_time": play_time, "steps": steps,
 		"eggs": eggs, "shards": shards, "shards_spent": shards_spent, "max_shield": max_shield,
 		"beast_slots": beast_slots, "trainer_level": trainer_level, "trainer_xp": trainer_xp, "ladder": ladder, "ladder_roster": 2,
-		"known_spells": known_spells, "trainer_mp": trainer_mp, "ranked_stones": true,
+		"known_spells": known_spells, "trainer_mp": trainer_mp, "single_stones": true,
 		"ring_side": ring_side,
 		"preferred_ring_side": preferred_ring_side,
 		"saved_at": Time.get_unix_time_from_system(),
@@ -1144,6 +1143,28 @@ func _scaraba_route() -> void:
 	# (the north gate's soldiers now stand on Scaraba's gate tiles: a game saved on one steps a tile into town)
 	if map_id == "sundown" and not flag("north_road_open") and pos.y >= 0 and pos.y <= 2 and pos.x in [14, 15]:
 		pos = Vector2i(pos.x, 3)
+
+
+## Valkoog has a map of its own now (valkoog_road, west out of Scaraba): a game saved in its halls, whose rooms were
+## route5#0's, comes back in the same room of valkoog_road#0, and the rooms' own flags (their items, chests and
+## trainers) move with it. Saves made since carry the "valkoog_road_map" flag.
+func _valkoog_road() -> void:
+	if flags.has("valkoog_road_map"):
+		return
+	flags["valkoog_road_map"] = true
+	# (only a save made since the desert was laid out in sections had the temple at route5#0: in an older save that room
+	# was the Jackals' hideout, which Desert.migrate moves to route5#1)
+	if flags.has(preload("res://scripts/world/scaraba_desert.gd").Old.KEY):
+		return
+	if map_id.begins_with("route5#0"):
+		map_id = map_id.replace("route5#0", "valkoog_road#0")
+	var old := []
+	for key in flags:
+		if String(key).contains("route5#0"):
+			old.append(key)
+	for key in old:
+		flags[String(key).replace("route5#0", "valkoog_road#0")] = flags[key]
+		flags.erase(key)
 
 
 ## Convert local section coordinates and the old shared interior index once.
@@ -1267,18 +1288,20 @@ func load_game(slot := -2) -> bool:
 	# now. A journey that heard Dale out before then has its well flowing.)
 	if flag("dale_heard"):
 		set_flag("well_restored")
-	# The well's redesign (22 November 2026): magic needs its element's stone, and Dale hands over the water stone. A
-	# journey that learned water spells before stones existed keeps them working.
-	var saved_spells: Array = d.get("known_spells", [])
-	if not d.get("ranked_stones", false):
-		if not has_stone("water"):
-			for s in ["water", "torrent", "ice", "blizzard"]:
-				if flag("learned_" + s) or saved_spells.has(s):
-					inventory["water_stone"] = 1
-					break
-		# Preserve casting for journeys that finished Torrent before the stronger stone existed.
-		if flag("learned_torrent") or saved_spells.has("torrent") or flag("river_restored"):
-			inventory["tide_stone"] = maxi(1, item_count("tide_stone"))
+	# The caves' redesign (3 December 2026): one stone per element, and a stone channels the gift rather than ranking
+	# it. The temple's old rank 2 Tide Stone is gone; a journey that carried it keeps a Water Stone instead.
+	if not d.get("single_stones", false):
+		if item_count("tide_stone") > 0:
+			inventory["water_stone"] = maxi(1, item_count("water_stone"))
+			inventory.erase("tide_stone")
+		# A journey that learned water spells before stones existed keeps them working.
+		var learned_any := false
+		for s in ["water", "torrent", "ice", "blizzard"]:
+			if flag("learned_" + s) or d.get("known_spells", []).has(s):
+				learned_any = true
+				break
+		if learned_any and not has_stone("water"):
+			inventory["water_stone"] = 1
 	if not flags.has("river_restored") and not BuildEdition.is_demo() and (
 		visited.has("sundown") or flag("met_sheriff") or flag("dance_shoes_returned")
 			or flag("well_restored") and String(d.get("map_id", "")).get_slice("#", 0) == "route4"):
@@ -1316,6 +1339,7 @@ func load_game(slot := -2) -> bool:
 		pos.x += WorldDB.SHELLHAVEN_WEST_PADDING
 	flags["shellhaven_west_marina"] = true
 	_scaraba_route()
+	_valkoog_road()
 	_continuous_desert()
 	var fc: Array = d.get("facing", [0, 1])
 	facing = Vector2i(int(fc[0]), int(fc[1]))

@@ -137,9 +137,9 @@ static func talk(world, n: Dictionary) -> void:
 ## What the person in the hat tells you, after the silly line: the next thing the desert asks of you.
 static func _guide_tip() -> String:
 	if not GameState.flag("band_freed"):
-		return "The pale track from the Mesa Trail ends at five stone plates. Five folk must stand on them at once. Four musicians would just do it, if someone settled their tab at the Oasis Saloon."
+		return "The pale track from the Mesa Trail ends at five stone plates. There's a carved tablet beside them, if you want to see what the caravan left behind."
 	if not Desert.open(GameState.flags):
-		return "Now ask each of the Rubywave Five for a different plate, then take the one left over. The way north opens from there."
+		return "I saw the Rubywave Five near the stone plates. Ask what they've learned, and take a look at the carved tablet."
 	if not GameState.flag("desert_crossed"):
 		return "The trail to Scaraba is the pale sand. Stick to it. Out in the open dunes, the desert walks you in circles."
 	return "Scaraba's gate is north of here. Rosa's saloon in town pours the coldest drink in the desert."

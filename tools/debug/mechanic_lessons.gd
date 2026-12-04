@@ -157,8 +157,8 @@ func _walk_sanctuary(tile: Vector2i) -> void:
 
 func _tides_lesson() -> void:
 	GameState.gear["flute"] = "reed_flute"
-	GameState.learn_spell("water")
-	GameState.receive_item("water_stone")
+	# (the panel answers the hero's trace, before the temple's stone)
+	GameState.set_flag("well_restored")
 	GameState.set_flag("tides_falls_solved")
 	GameState.set_flag("tides_maze_solved")
 	var hall := ML.interior_of("reef", "temple")
@@ -190,20 +190,27 @@ func _tides_lesson() -> void:
 	main.world.facing = Vector2i.LEFT
 	UI.auto_answers = [1]
 	await main.world._interact()
-	check(not GameState.flag("torrent_demoed") and GameState.item_count("tide_stone") == 0, "declining Torrent leaves the lesson and gift for another visit")
+	check(not GameState.flag("torrent_demoed") and GameState.item_count("water_stone") == 0, "declining Torrent leaves the lesson and the stone for another visit")
 	UI.auto_answers = [0, 0]
 	_fountain_shot("torrent_demonstration")
 	await main.world._interact()
-	check(GameState.item_count("tide_stone") == 1 and GameState.flag("torrent_demoed") and not GameState.learned_spell("torrent"), "Nerine gives the Tide Stone before the hero's turn")
+	check(GameState.item_count("water_stone") == 1 and GameState.flag("torrent_demoed") and not GameState.learned_spell("torrent"), "Nerine gives the Water Stone before the hero's turn")
 	var fountain: Dictionary = npc("torrent_fountain")
 	check(not fountain.is_empty() and fountain.has("story_mark") and fountain["story_mark"].visible, "a yellow marker shows where to practise Torrent at the basin")
-	await _walk_sanctuary(fountain["pos"] + Vector2i.DOWN)
-	main.world.facing = Vector2i.UP
+	var basin_rect: Rect2i = main.world.map["room"]["fountain_rect"]
+	var answers := true
+	for y in range(basin_rect.position.y, basin_rect.end.y):
+		for x in range(basin_rect.position.x, basin_rect.end.x):
+			answers = answers and main.world.npc_footprints.get(Vector2i(x, y), Vector2i(x, y)) == fountain["pos"]
+	check(answers, "every tile of the basin answers for the fountain")
+	# (the far, north rim: any edge of the fountain will do)
+	await _walk_sanctuary(Vector2i(basin_rect.position.x + 2, basin_rect.position.y - 1))
+	main.world.facing = Vector2i.DOWN
 	await shot("torrent_rim")
 	UI.auto_answers = [0, 0]
 	_fountain_shot("torrent_practice")
 	await main.world._interact()
-	check(GameState.learned_spell("torrent") and GameState.has_spell_stone("torrent"), "raising the fountain with the Tide Stone teaches Torrent")
+	check(GameState.learned_spell("torrent") and GameState.has_spell_stone("torrent"), "raising the fountain with the Water Stone teaches Torrent")
 
 
 ## Dustwell's studio, cave, saloon and riverboat. The runner retains the original "dance" part name.
@@ -216,10 +223,10 @@ func dance() -> void:
 	check(npc("dance_blocker").is_empty(), "nobody blocks the north road any more")
 	var north: Dictionary = main.world.map["exits"][Vector2i(23, 0)]
 	check(north["to"] == "dustwell_channel" and await Story.can_use_exit(main.world, north), "the north road is enterable during the drought")
-	await main._go(north["to"], Vector2i(18, 10))
+	await main._go(north["to"], Vector2i(18, 18))
 	main.world.frozen = true
-	check(main.world._walkable(Vector2i(12, 8)), "the exposed riverbed can be walked")
-	check(not main.world._walkable(Vector2i(23, 10)), "the beached hull occupies the mud beneath it")
+	check(main.world._walkable(Vector2i(12, 16)), "the exposed riverbed can be walked")
+	check(not main.world._walkable(Vector2i(23, 18)), "the beached hull occupies the mud beneath it")
 	await Story.talk(main.world, npc("riverboat_captain"))
 	check(main._pending_goto.is_empty() and main.world.map_id == "dustwell_channel", "the captain cannot sail from the dry channel")
 	await shot("dry_road")
@@ -284,12 +291,12 @@ func dance() -> void:
 	await _tides_lesson()
 	# the rock shelf at the lake's south end (river_lip), which only answers once the Dustwell Well runs again
 	GameState.set_flag("well_restored")
-	await main._go("dustwell_channel", Vector2i(15, 19))
+	await main._go("dustwell_channel", Vector2i(15, 27))
 	main.world.frozen = true
 	UI.auto_answers = [0]
 	UI.auto_flute = [{"acc": 0.9, "mistakes": 0}]
 	main.world.facing = Vector2i.UP
-	var spring: Dictionary = main.world.npcs.get(Vector2i(15, 18), {})
+	var spring: Dictionary = main.world.npcs.get(Vector2i(15, 26), {})
 	check(spring.get("id", "") == "water_target" and spring.has("story_mark") and spring["story_mark"].visible, "a yellow marker shows where to cast Torrent")
 	await shot("spring_marker")
 	_lake_fill_shots()
@@ -298,10 +305,10 @@ func dance() -> void:
 		if not main._transitioning and main._pending_goto.is_empty():
 			break
 		await main._wait(0.025)
-	check(GameState.flag("river_restored") and main.world._walkable(Vector2i(15, 19)) and main.world._walkable(Vector2i(27, 11)), "Torrent leaves a dry route back to the landing")
-	check(MG.get_t(main.world.map, 12, 8) == MG.WATER and not main.world._walkable(Vector2i(12, 8)), "the restored channel is deep water")
+	check(GameState.flag("river_restored") and main.world._walkable(Vector2i(15, 27)) and main.world._walkable(Vector2i(27, 19)), "Torrent leaves a dry route back to the landing")
+	check(MG.get_t(main.world.map, 12, 16) == MG.WATER and not main.world._walkable(Vector2i(12, 16)), "the restored channel is deep water")
 	check(not GameState.flag("band_freed"), "restoring the river leaves the band's debt in place")
-	await main._go("dustwell_channel", Vector2i(18, 10))
+	await main._go("dustwell_channel", Vector2i(18, 18))
 	main.world.frozen = true
 	await shot("riverboat")
 	if BuildEdition.is_demo():

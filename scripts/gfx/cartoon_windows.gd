@@ -260,6 +260,36 @@ static func paint(kit, p: Vector3, n: Vector3, w: float, h: float, trim: Color, 
 			arr[3].append(Vector2.ZERO)
 
 
+## Scaraba's square window, facing +z. The fabric folds sit within the plaster reveal, clear of the sill.
+static func curtained(mesh: ArrayMesh, size: float, xf: Transform3D) -> void:
+	var frame := Shape.new()
+	frame.xf = xf
+	var hem := size / 2.0
+	var trim := Color("#c6a17a")
+	var rim := minf(size * 0.10, 0.07)
+	for side in [-1.0, 1.0]:
+		frame.block(Vector3(side * hem, 0, 0), Vector3(rim, size, 0.09), trim, 0.01)
+	frame.block(Vector3(0, hem, 0), Vector3(size + rim, rim, 0.09), trim, 0.01)
+	frame.block(Vector3(0, -hem, 0.015), Vector3(size + rim * 2.0, rim * 1.3, 0.28), trim.lightened(0.18), 0.018)
+	frame.surface(mesh, "window_frame")
+	var cloth := Shape.new()
+	cloth.xf = xf
+	var fabric := Color("#994c38")
+	# Two panels overlap at the centre, with a raised fold on each edge.
+	for side: float in [-1.0, 1.0]:
+		var bias := 0.016 if side > 0.0 else 0.0
+		for i in 10:
+			var a := lerpf(-0.025, hem, float(i) / 10.0) * side
+			var b := lerpf(-0.025, hem, float(i + 1) / 10.0) * side
+			var za := -0.115 + bias + (0.023 if i % 2 == 0 else 0.0)
+			var zb := -0.115 + bias + (0.0 if i % 2 == 0 else 0.023)
+			var normal := Vector3((za - zb) * signf(b - a), 0, absf(b - a)).normalized()
+			var colour := fabric if i % 2 == 0 else fabric.darkened(0.18)
+			cloth.face([Vector3(a, -hem, za), Vector3(b, -hem, zb),
+				Vector3(b, hem, zb), Vector3(a, hem, za)], normal, colour)
+	cloth.surface(mesh, "window_cloth")
+
+
 ## A window's own seed (0..1) from where it stands, kept in its glass's vertex alpha: window_glass.gdshader varies
 ## the shimmer's alignment and strength by it, so neighbouring windows don't shimmer alike.
 static func seed_of(p: Vector3) -> float:

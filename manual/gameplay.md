@@ -224,7 +224,7 @@ The two puzzle rooms are where strong water beasts prowl in plain sight. `--scen
 
 ### Valkoog
 
-**The air temple** stands on its stepped pyramid in the Scaraba Desert (`route5`'s `valkoog` section), with a storm-haze of blowing grit over the approach until its guardian is won. Tam and Saffi's stones gust the doors open (`valkoog_doors`).
+**The air temple** stands on its stepped pyramid at the end of **Valkoog Approach** (`valkoog_road`), a stretch of dunes west out of Scaraba's town centre, with a storm-haze of blowing grit over the whole approach until its guardian is won. Tam and Saffi's stones gust the doors open (`valkoog_doors`).
 
 - **The keepers' halls** (`valkoog_1..4`): four cut-sandstone halls, each with a sand curtain hanging across its stone flight up. Vents breathe wind across the floor; bronze fans turn a quarter when pushed and send it on; with the twins along, a push slides a sand jar until something stops it, and a jar stops the wind. The curtain falls once every pinwheel it needs spins and no wind still feeds it (`air_temple.gd`, the rules in `wind_puzzle.gd`). The halls grow from four moves to six; talk to Tam or Saffi for a hint, or if a jar's stuck somewhere useless they notice and blow the hall back as it started. A solved hall stays solved (`valkoog_wind_<room>`).
 - Above them the keepers' chamber (`valkoog_keepers`): five bald mages in thick hoods at the star's points, Khepri speaking. She gives the air stone, watches the hero's first cast, and answers questions about the arch-wizard; the four singing stones and their tablet teach the Song of Winds, and the song opens the wind-cut seam to the summit.
@@ -400,13 +400,14 @@ All three are key items with no bag stack cost.
 
 ### Elemental stones and trainer spells
 
-To cast a learned trainer spell, carry a stone of the same element that meets the spell's minimum rank. A stronger stone also powers the lower-rank spells of its own element. Spells use your equipped weapon in battle and spend trainer MP. Field spells work at specific targets and remain available if you forget them for battle.
+A stone is a channel, not the magic itself. Most people feel nothing from one, however long they hold it. A gifted few can stir a trace of their element barehanded, and a stone in that hand turns the trace into a real spell. The hero is one of the gifted, and over the game proves they can channel every element, which is unheard of.
 
-| Stone | Rank | Where you get it | Spells it powers |
+To cast a learned trainer spell, carry the one stone of its element. There is no stronger stone to find: the same Water Stone casts every water spell. Spells use your equipped weapon in battle and spend trainer MP. Field spells work at specific targets and remain available if you forget them for battle.
+
+| Stone | Element | Where you get it | Spells it powers |
 |---|---|---|---|
-| **Water Stone** | 1, water | Dale in the Dustwell Well cave | Water and Ice |
-| **Tide Stone** | 2, water | Keeper Nerine in the Temple of Tides sanctuary | Water, Ice, Torrent and Blizzard |
-| **Air Stone** | 1, air | Khepri at Valkoog | Gust |
+| **Water Stone** | water | Keeper Nerine in the Temple of Tides sanctuary | Water, Ice, Torrent and Blizzard |
+| **Air Stone** | air | Khepri at Valkoog | Gust |
 
 A scroll teaches its spell. The battle menu shows the required stone if you try to use a spell before getting it.
 

@@ -87,7 +87,7 @@ The runner supplies isolated save and preferences paths under `build/` when a sc
 
 ## Story, maps and world
 
-**Demo.** `bash tools/run_tests.sh demo demo-touch` checks the studio, the cave entrance, the band's debt after the well and river are restored, Torrent, and the demo captain's board-or-stay choice. Both demo checks walk to Nerine and the fountain rim and verify the Tide Stone gift. Run the same scene with `--part=tides` for a focused view of the sanctuary and lesson. The full-game `mechanic-lessons` check also covers paying the debt with the Scaraba Desert diamond, the saloon music switch, and the band's return in Cogsworth.
+**Demo.** `bash tools/run_tests.sh demo demo-touch` checks the studio, the cave entrance, the band's debt after the well and river are restored, Torrent, and the demo captain's board-or-stay choice. Both demo checks walk to Nerine and the fountain rim and verify the Water Stone gift. Run the same scene with `--part=tides` for a focused view of the sanctuary and lesson. The full-game `mechanic-lessons` check also covers paying the debt with the Scaraba Desert diamond, the saloon music switch, and the band's return in Cogsworth.
 
 Capture the demo with:
 

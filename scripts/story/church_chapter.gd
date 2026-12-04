@@ -1,6 +1,6 @@
 extends RefCounted
 ## The Dustwell church and its undercroft (docs/scaraba-implementation-plan.md WP8; the outline's §5).
-##   - After P7's report, Grubb waits at the church door and unlocks it with his inspector's key (church_entered).
+##   - After P7's report, Grubb waits at the church door and unlocks it with the town's keys (church_entered).
 ##     Hoss and Clem are inside: Hoss by his strongbox with the old mage story, Clem quiet by the well, Grubb at the
 ##     door. Worn stone steps beside the well go down into the undercroft (the church's floors descend).
 ##   - The undercroft is the mages' old cut-stone vaults, torch-lit: the Jackals' sentries, the five beavers
@@ -52,7 +52,7 @@ static func npcs(map: Dictionary) -> Array:
 	var id := String(map.get("id", ""))
 	var room := String(map.get("room_key", ""))
 	if id == "dustwell":
-		# the inspector waits by the door until it's open
+		# Grubb waits by the door until it's open
 		if GameState.flag("grubb_report") and not GameState.flag("church_entered"):
 			out.append(_grubb(OUT_GRUBB, false))
 		if GameState.flag("hoss_confessed") and not GameState.flag("trainers_freed"):
@@ -142,17 +142,18 @@ static func _grubb(at: Vector2i, inside: bool) -> Dictionary:
 
 
 static func _grubb_look() -> Dictionary:
-	return {"skin": "#d8a880", "hair": "#4a3a2a", "shirt": "#e8c040", "pants": "#4a4a52", "hat": "#e8c040", "outfit": "coat"}
+	# the same sheriff who stands in Scaraba (ScarabaTown.GRUBB_LOOK), so he looks the same at the church door
+	return ScarabaTown.GRUBB_LOOK
 
 
 static func _unlock(world, n: Dictionary) -> void:
 	if GameState.flag("church_entered"):
 		await Story.say(["Grubb has his notebook out at the door, writing down the state of the lock."], "Inspector Grubb")
 		return
-	await Story.say(["There you are. The church has been barred since before I got to Dustwell. From the inside.", "Inspector's key. Old building, older lock. Stand back."], "Inspector Grubb")
+	await Story.say(["There you are. This church has been barred since before the first trainer went missing. From the inside.", "The town's keys. Old building, older lock. Stand back."], "Inspector Grubb")
 	Sfx.play("door")
 	GameState.set_flag("church_entered")
-	await Story.say(["The door swings in on a cold, dry nave. Two men are already standing at the far end, and neither of them looks pleased to see you.", "I'll stay at the door. A company inspector does not climb down wells."], "Inspector Grubb")
+	await Story.say(["The door swings in on a cold, dry nave. Two men are already standing at the far end, and neither of them looks pleased to see you.", "I'll stay at the door. A sheriff keeps the door, not the well."], "Inspector Grubb")
 	UI.toast("The church is open.")
 	if is_instance_valid(world) and world.npcs.values().has(n):
 		world.remove_npc(n)

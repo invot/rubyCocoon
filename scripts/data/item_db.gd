@@ -95,7 +95,7 @@ const ITEMS := {
 		"desc": "It shines in the deep like a little moon. The rarest water beasts rise to it."},
 	"bridge_log": {"name": "Log", "kind": "key", "price": 0, "tier": 99, "desc": "A sturdy log from a tree the storm knocked down. Five of them would bridge the creek on the Coastal Path."},
 	"bridge_planks": {"name": "Bridge Planks", "kind": "key", "price": 0, "tier": 99, "desc": "A bundle of sturdy planks, just right for patching a footbridge."},
-	"desert_diamond": {"name": "Diamond", "kind": "key", "price": 0, "tier": 99, "desc": "A brilliant diamond from a caravan chest. It could pay off the Rubywave Five's debt."},
+	"desert_diamond": {"name": "Diamond", "kind": "key", "price": 0, "tier": 99, "desc": "A brilliant desert diamond. It could pay off the Rubywave Five's debt."},
 	"rubywave_tickets": {"name": "Rubywave Five Tickets", "kind": "key", "price": 0, "tier": 99, "desc": "Two complimentary tickets to see the Rubywave Five in Cogsworth."},
 	"card_ledger": {"name": "Card Ledger", "kind": "key", "price": 0, "tier": 99, "desc": "Barkeep Dusty's record of the Oasis Saloon's card games. Slim's name is on every hand, all night long, the night the trainers vanished: he couldn't have taken them."},
 	"miner_pass": {"name": "Miner's Pass", "kind": "key", "price": 0, "tier": 99, "desc": "Signed by Foreman Gorran. Lets you through the Mine Road checkpoint."},
@@ -113,10 +113,10 @@ const ITEMS := {
 	"well_key": {"name": "Well Key", "kind": "key", "price": 0, "tier": 99, "desc": "An old iron key, a little nibbled. It opens a locked door in the well's great chamber."},
 	"well_rope": {"name": "Beaver Rope", "kind": "key", "price": 0, "tier": 99, "desc": "A long coil of knotted rope. Enough for the two rope bridges still down in the well."},
 	"well_ladder": {"name": "Beaver Ladder", "kind": "key", "price": 0, "tier": 99, "desc": "A sturdy wooden ladder. The well's great chamber has a fallen one that needs replacing."},
-	## An element's stone lets the hero use that element's magic, like the stones on beasts' heads.
-	"water_stone": {"name": "Water Stone", "kind": "key", "price": 0, "tier": 99, "desc": "Dale's rank 1 water stone. It lets you cast Water and Ice once you've learned them."},
-	"tide_stone": {"name": "Tide Stone", "kind": "key", "price": 0, "tier": 99, "desc": "A rank 2 water stone from the Temple of Tides. It lets you cast Torrent and Blizzard as well as Water and Ice once you've learned them."},
-	"air_stone": {"name": "Air Stone", "kind": "key", "price": 0, "tier": 99, "desc": "A pale rank 1 air stone from Valkoog. It lets you cast Gust in battle and in the field once you've learned it."},
+	## An element's stone channels a gifted hand's magic, like the stones on beasts' heads. One stone casts every spell of
+	## its element: the gift does the asking, the stone carries it.
+	"water_stone": {"name": "Water Stone", "kind": "key", "price": 0, "tier": 99, "desc": "A smooth blue stone from the Temple of Tides. It channels your gift into water magic: Water, Ice, Torrent and Blizzard, once you've learned them."},
+	"air_stone": {"name": "Air Stone", "kind": "key", "price": 0, "tier": 99, "desc": "A pale stone from the hill behind Valkoog. It channels your gift into air magic: Gust, once you've learned it."},
 	"conduit_rubbing": {"name": "Conduit Rubbing", "kind": "key", "price": 0, "tier": 99, "desc": "A charcoal rubbing of the stamp on the gear-iron pipe the wind bared below Valkoog: a gear in a circle, and under it COGWORKS FREIGHT, SUBLEVEL 4."},
 	## Trainer weapons appear on the trainer's battle bar and are never sold or used up.
 	## weapon: target ("enemy": one foe, or an open trainer; "enemies": every foe on the side facing you), power (each
@@ -150,8 +150,8 @@ const ITEMS := {
 const SLOT_NAMES := {"flute": "Flute", "head": "Head", "feet": "Feet", "acc": "Accessory"}
 ## the trainer weapons, in the order your battle bar lists them
 const WEAPONS := ["slingshot", "boomerang", "bat"]
-## Each element's stones, in ascending rank. A higher rank also covers the ranks below it.
-const ELEMENT_STONES := {"water": ["water_stone", "tide_stone"], "air": ["air_stone"]}
+## The one stone that channels each element's spells.
+const ELEMENT_STONES := {"water": ["water_stone"], "air": ["air_stone"]}
 
 
 ## A weapon's battle data (see "weapon" above), or {} for anything else.
@@ -168,7 +168,7 @@ static func get_item(id: String) -> Dictionary:
 		# a spell scroll (spell_db.gd): found in chests and puzzles, read from the bag to learn the spell
 		var spell := id.substr(7)
 		var scroll := SpellDB.scroll_item(spell)
-		scroll["desc"] += " Casting needs the %s or a stronger stone of the same element." % spell_stone_name(spell)
+		scroll["desc"] += " Casting it needs the %s." % spell_stone_name(spell)
 		return scroll
 	return ITEMS.get(id, {"name": id, "kind": "none", "price": 0, "desc": ""})
 
@@ -179,8 +179,7 @@ static func item_name(id: String) -> String:
 
 static func spell_stone_name(spell: String) -> String:
 	var stones: Array = ELEMENT_STONES.get(SpellDB.element(spell), [])
-	var rank := SpellDB.stone_rank(spell)
-	return item_name(stones[rank - 1]) if rank <= stones.size() else "%s stone" % SpellDB.element(spell)
+	return item_name(stones[0]) if not stones.is_empty() else "%s stone" % SpellDB.element(spell)
 
 
 static func tome(move_id: String) -> Dictionary:

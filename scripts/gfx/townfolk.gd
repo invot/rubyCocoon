@@ -1355,6 +1355,10 @@ static func assemble(parts: Array, colours: Dictionary) -> Node3D:
 ##   trousers and boots, the camo brown for a warm "shirt" colour (reds to yellows), else green, and a pack.
 ## A look's "cap" (true) swaps their hat for the kit's baseball cap (CAP), in the "hat" colour; "glasses" false takes
 ## their glasses off.
+## A story's own look can dress its person itself (not the hero): "hairdo" a HAIRDOS index instead of their own hair,
+## "shoes_style" a Wardrobe.SHOES index (that person's shoes, in the look's "shoes"), "hat_style" a Wardrobe.HATS index
+## (that hat, in "hat") and "shoe_trim" its shoes' trim; voxel_person.gd draws a "vest", "star" and "mustache" over
+## them too (Dustwell's sheriff).
 ## A look's "pack" (1 on; 0 none) puts the pack on their back, in its "pack_colour"; anyone else in the pack (some of
 ## the kit's people wear it) has it in their top's colour.
 ## Temple robes a look can wear (its "robe"), as townfolk.json part ids: "plain" the long robe with a gold collar and
@@ -1483,23 +1487,47 @@ static func outfit(look: Dictionary) -> Dictionary:
 			parts.append(CAP)
 		if not look.get("glasses", true):
 			parts = parts.filter(func(id) -> bool: return kinds[int(id)]["kind"] != "glasses")
-		# a temple robe over whoever they are (ROBES): their own face and hair, the robe's top, skirt and sleeves
-		if ROBES.has(String(look.get("robe", ""))):
-			var robe: Array = (ROBES[String(look["robe"])] as Array).map(part_id)
-			parts = parts.filter(func(id) -> bool: return not kinds[int(id)]["kind"] in ["top", "bottom", "arms", "back", "hat", "hood"])
-			parts.append_array(robe)
-			if look["robe"] == "hooded":
-				# a mage: bald under the hood, with no hat and no glasses, robed in their element's two beast colours
-				parts = parts.filter(func(id) -> bool: return not kinds[int(id)]["kind"] in ["hair", "glasses"])
-				var tones: Array = BeastLooks.SKIN_PALETTES.get(String(look.get("element", "")), [])
-				if tones.size() >= 2:
-					colours["top"] = Color(tones[MAGE_COLOURS[0]])
-					colours["trim"] = Color(tones[MAGE_COLOURS[1]])
-				elif look.has("trim"):
-					colours["trim"] = Color(look["trim"])
-			# bareheaded: anyone whose hat was all the hair they had gets a hairdo (long for long hair)
-			elif not parts.any(func(id) -> bool: return kinds[int(id)]["kind"] == "hair"):
-				parts.append_array(hairdo_parts(4 if int(look.get("hair_style", 0)) == 1 else 0))
+	# A robe over whoever they are (ROBES): their own face and hair, the robe's top, skirt and sleeves. It fits a kit
+	# "model" too, so a story look can wear a long coat over a person of its choosing.
+	if ROBES.has(String(look.get("robe", ""))):
+		var robe: Array = (ROBES[String(look["robe"])] as Array).map(part_id)
+		parts = parts.filter(func(id) -> bool: return not kinds[int(id)]["kind"] in ["top", "bottom", "arms", "back", "hat", "hood"])
+		parts.append_array(robe)
+		if look["robe"] == "hooded":
+			# a mage: bald under the hood, with no hat and no glasses, robed in their element's two beast colours
+			parts = parts.filter(func(id) -> bool: return not kinds[int(id)]["kind"] in ["hair", "glasses"])
+			var tones: Array = BeastLooks.SKIN_PALETTES.get(String(look.get("element", "")), [])
+			if tones.size() >= 2:
+				colours["top"] = Color(tones[MAGE_COLOURS[0]])
+				colours["trim"] = Color(tones[MAGE_COLOURS[1]])
+			elif look.has("trim"):
+				colours["trim"] = Color(look["trim"])
+		# bareheaded: anyone whose hat was all the hair they had gets a hairdo (long for long hair)
+		elif not parts.any(func(id) -> bool: return kinds[int(id)]["kind"] == "hair"):
+			parts.append_array(hairdo_parts(4 if int(look.get("hair_style", 0)) == 1 else 0))
+	# A story's own look can dress its person itself (not the hero): a hairdo of its choosing, the wardrobe's shoes and
+	# hat (Wardrobe.SHOES, HATS) and a bare face, over whatever person it wears.
+	if not hero:
+		if look.has("hairdo"):
+			parts = parts.filter(func(id) -> bool: return kinds[int(id)]["kind"] != "hair")
+			parts.append_array(hairdo_parts(int(look["hairdo"]), -1))
+		if look.has("shoes_style"):
+			var si := int(look["shoes_style"])
+			var shoes_list: Array = Wardrobe.SHOES.get(String(look.get("body", "male")), Wardrobe.SHOES["male"])
+			if si >= 0 and si < shoes_list.size():
+				parts = parts.filter(func(id) -> bool: return kinds[int(id)]["kind"] != "shoes")
+				var who: int = int((shoes_list[si] as Array)[1])
+				for id in data()["people"][who]["parts"]:
+					if String(kinds[int(id)]["kind"]) == "shoes":
+						parts.append(int(id))
+		# (only a number: the shopkeepers' older looks still carry a "visor" or "band" there, which is no index)
+		if look.has("hat_style") and (look["hat_style"] is int or look["hat_style"] is float):
+			var wi := int(look["hat_style"])
+			if wi >= 0 and wi < Wardrobe.HATS.size():
+				parts = parts.filter(func(id) -> bool: return kinds[int(id)]["kind"] != "hat")
+				parts.append_array(Wardrobe.HATS[wi][1])
+		if look.has("glasses") and not look.get("glasses", true):
+			parts = parts.filter(func(id) -> bool: return kinds[int(id)]["kind"] != "glasses")
 	_second_colours(colours, look, hero and not m.begins_with("tf"), swim)
 	if look.get("islander", false):
 		# The village's woven wrap skirt and sleeveless top, on everyone's own head and hair.
@@ -1535,7 +1563,7 @@ static func hairdos_for(gender: String) -> Array:
 ## The wardrobe's second colours (see SLEEVE_SLOT): the hero's shirt's second colour ("top2", their top's in a look
 ## from before it) on its sleeves or trim (and its stripes, for a striped shirt: Wardrobe.SHIRTS), their pants',
 ## shoes' and hat's trim in their own colours; anyone else's plain sleeves in their top's, the rest of the trim as the
-## kit painted it; bare feet (a bathing suit) all skin.
+## kit painted it (a look with "shoe_trim" has that on its shoes); bare feet (a bathing suit) all skin.
 static func _second_colours(colours: Dictionary, look: Dictionary, hero: bool, swim: bool) -> void:
 	if hero and not swim:
 		var top2: Color = Color(look["top2"]) if look.has("top2") else colours.get("top", Color(0, 0, 0, 0))
@@ -1553,6 +1581,9 @@ static func _second_colours(colours: Dictionary, look: Dictionary, hero: bool, s
 		return
 	if colours.has("top"):
 		colours["sleeve"] = colours["top"]
+	# a look that says its shoe trim (Dustwell's sheriff) gets dark laces and soles rather than the kit's
+	if look.has("shoe_trim"):
+		colours["shoe_trim"] = Color(look["shoe_trim"])
 	if swim:
 		colours["shoe_trim"] = colours["shoes"]
 

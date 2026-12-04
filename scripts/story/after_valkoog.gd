@@ -6,21 +6,21 @@ extends RefCounted
 ##   - Grubb's report (scaraba_town.gd _grubb) sets grubb_report: the title means nothing to him; he asks about the
 ##     missing trainers, and the church trip is on.
 ##   - The cistern under Grubb's house has been searched: the Jackals' bundle of handbills is the evidence, and a
-##     loose stone under the bedrolls keeps the crew's stash (the optional aftermath).
+##     loose stone under the beds keeps the crew's stash (the optional aftermath).
 ##   - The gate wagon skips the desert: Scaraba's south gate to Reed's west landing (and back), with Reed's boat across
 ##     the lake from the landing. The trip is two legs on real maps, so a save at the landing comes back to it.
 const ScarabaTown = preload("res://scripts/story/scaraba_town.gd")
 
-## Where Bart and two of his crew wait, just below the temple's stair.
-const AMBUSH_AT := [Vector2i(15, 8), Vector2i(13, 9), Vector2i(17, 9)]
+## Where Bart and two of his crew wait, just below the temple's stair (valkoog_road.gd ORIGIN is the sand below it).
+const AMBUSH_AT := [Vector2i(0, -1), Vector2i(-2, 0), Vector2i(2, 0)]
 ## The parked gate wagon: a driver and his cart inside Scaraba's south gate, and the pair at Reed's west landing.
 ## (TOWN_WAGON and LANDING_WAGON are where the hero steps down, clear of the driver.)
 const TOWN_WAGON := Vector2i(18, 26)
 const TOWN_DRIVER := Vector2i(19, 26)
 const TOWN_CART := Vector2i(20, 26)
-const LANDING_WAGON := Vector2i(4, 10)
-const LANDING_DRIVER := Vector2i(3, 10)
-const LANDING_CART := Vector2i(2, 11)
+const LANDING_WAGON := Vector2i(4, 18)
+const LANDING_DRIVER := Vector2i(3, 18)
+const LANDING_CART := Vector2i(2, 19)
 ## The searched cistern's loose stone (the handbills, then the stash).
 const CISTERN_SEARCH := Vector2i(7, 4)
 const WAGON_LOOK := {"skin": "#c8946a", "hair": "#3a2a1a", "shirt": "#b8823a", "pants": "#4a3a2a", "hat": "#e0cc90"}
@@ -34,7 +34,7 @@ static func ambush_ready() -> bool:
 static func npcs(map: Dictionary) -> Array:
 	var out := []
 	var id := String(map.get("id", ""))
-	if id == "route5" and map.has("valkoog_origin") and ambush_ready():
+	if id == "valkoog_road" and map.has("valkoog_origin") and ambush_ready():
 		for i in AMBUSH_AT.size():
 			out.append({"kind": "story", "id": "jackal_road", "name": "Bart the Jackal" if i == 0 else "Jackal",
 				"pos": map["valkoog_origin"] + AMBUSH_AT[i], "look": ScarabaTown.BART_LOOK if i == 0 else ScarabaTown.JACKAL_LOOKS[i - 1],
@@ -66,7 +66,7 @@ static func talk(world, n: Dictionary) -> void:
 
 ## The first step off the temple stair: they were waiting for the hero all along.
 static func on_enter(world) -> void:
-	if world.map_id != "route5" or not world.map.has("valkoog_origin"):
+	if world.map_id != "valkoog_road" or not world.map.has("valkoog_origin"):
 		return
 	if world.player_pos.distance_to(world.map["valkoog_origin"] + AMBUSH_AT[0]) > 13.0 or not ambush_ready() or GameState.flag("jackals_ambush_met"):
 		return
@@ -98,7 +98,7 @@ static func ambush_def() -> Dictionary:
 		"defeat": "Enough! Enough. The temple's yours."}
 
 
-## Beaten, the gang runs north for Scaraba (body and spirit; the road is open again).
+## Beaten, the gang runs back east for Scaraba (body and spirit; the road is open again).
 static func won(world) -> void:
 	GameState.set_flag("jackals_ambush")
 	await Story.say(["Bart spits in the sand and gets up. The crew scrambles after him, back up the road toward Scaraba.",
@@ -108,9 +108,9 @@ static func won(world) -> void:
 	for n in gang:
 		var path := []
 		for k in range(1, 5):
-			path.append(Vector2i(n["pos"].x, n["pos"].y - k))
+			path.append(Vector2i(n["pos"].x + k, n["pos"].y))
 		if is_instance_valid(world):
-			world.walk_npc_aside(n, path, Vector2i(0, -1))
+			world.walk_npc_aside(n, path, Vector2i(1, 0))
 	if is_instance_valid(world):
 		await world.get_tree().create_timer(1.0).timeout
 	for n in gang:
@@ -126,7 +126,7 @@ static func _search() -> void:
 		GameState.receive_item("jackal_handbills")
 		Sfx.play("item")
 		UI.toast("Received the Jackals' Handbills!")
-		await Story.say(["The cistern has been turned over. Bedrolls kicked into the corners, the blanket basket emptied, the twins' things scattered.",
+		await Story.say(["The cistern has been turned over. The beds shoved out of line, the blanket basket emptied, the twins' things scattered.",
 			"Under a cracked tile, a bundle of handbills, the same print as the one Bart gave you at the gate. Dozens of them, with a list of the houses the twins were \"seen\" near, written in a confident hand.",
 			"It's the whole lie, written down before the town ever told it. The handbills go in your bag."])
 		return
@@ -137,7 +137,7 @@ static func _search() -> void:
 	UI.gold(220)
 	UI.pickup("minor_potion", 2, "pickup")
 	await Story.say(["The loose stone comes away under your hand. Behind it the crew kept what they took when they moved the twins out: a handful of coins in a rag, a pair of potions, and a child's wooden animal carved badly.",
-		"You put it back on the shelf where Saffi's bedroll was."])
+		"You put it back on the shelf by Saffi's bed."])
 
 
 # ---------------------------------------------------------------- the gate wagon

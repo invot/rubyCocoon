@@ -71,7 +71,7 @@ func run(main, opts: Dictionary) -> void:
 	GameState.inventory.erase("water_stone")
 	await Story._dale(fake_world, {"name": "Dale"})
 	_check(GameState.flag("dale_met") and GameState.flag("well_restored") and GameState.flag("dale_heard"), "Dale's own spell restores the well in one talk")
-	_check(GameState.has_stone("water") and GameState.flag("learned_water"), "Dale hands over a water stone and teaches Water, with no flute")
+	_check(not GameState.has_stone("water") and not GameState.flag("learned_water"), "Dale demonstrates the magic and sends the hero to the temple without a stone")
 	_check(GameState.flag("well_bridge_4"), "Dale lowers the bridge to his chest")
 	var rooms_src := FileAccess.get_file_as_string("res://scripts/data/maps/interior_maps.gd")
 	_check(rooms_src.contains("\"chest:wellspring_pendant#0\"") and not rooms_src.contains("chest:water_stone")
@@ -91,7 +91,7 @@ func run(main, opts: Dictionary) -> void:
 		_check(not GameState.flag("water_mages_found"), "declining the spell leaves the panel shut")
 		UI.auto_answers = [0]
 		await Story._water_target(fake_world, panel)
-	_check(GameState.flag("water_mages_found"), "Water opens the temple panel")
+		_check(GameState.flag("water_mages_found"), "the hero's trace opens the temple panel")
 	var stone := Vector2i(0, 10)
 	_check(not hall["exits"].has(stone) and hall["stone_doors"].has(stone), "the closed panel is a stone door flush in the wall, with no passage")
 	var opened := Maps.load_map(hall["id"], {"tides_falls_solved": true, "tides_maze_solved": true, "water_mages_found": true})

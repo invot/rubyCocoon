@@ -7,7 +7,7 @@ static var _meshes := {}
 
 
 static func has(name: String) -> bool:
-	return Manifest.ASSETS.has(name) or PROCEDURAL.has(name)
+	return Manifest.ASSETS.has(name) or PROCEDURAL.has(name) or BARE.has(name)
 
 
 static func names_with(prefix: String) -> Array:
@@ -20,6 +20,9 @@ static func names_with(prefix: String) -> Array:
 
 ## Models drawn in code rather than loaded (nothing in the packs fits): name -> [builder, variant].
 const PROCEDURAL := {"cactus_1": ["cactus", 0], "cactus_2": ["cactus", 1], "cactus_3": ["cactus", 2]}
+## Models stripped of their leaves (the triangles painted green): name -> the model it is made from. The pack's dead
+## tree keeps a few leafy tufts on its branch tips; a dry land's dead trees (world.gd "dead_groves") stand bare.
+const BARE := {"dead_tree_bare": "dead_tree"}
 
 
 ## The model's mesh (with the materials it was baked with).
@@ -30,6 +33,9 @@ static func mesh(name: String) -> Mesh:
 		var VP = load("res://scripts/gfx/voxel_props.gd")
 		var p: Array = PROCEDURAL[name]
 		_meshes[name] = VP.call(p[0], p[1])
+		return _meshes[name]
+	if BARE.has(name):
+		_meshes[name] = _bare(mesh(BARE[name]))
 		return _meshes[name]
 	var path: String = Manifest.ASSETS.get(name, "")
 	if path == "" or not ResourceLoader.exists(path):
@@ -54,6 +60,40 @@ static func mesh(name: String) -> Mesh:
 	return m
 
 
+## `m` without its green triangles (judged by its texture at each triangle's middle), on the same materials.
+static func _bare(m: Mesh) -> Mesh:
+	var out := ArrayMesh.new()
+	for si in m.get_surface_count():
+		var arrays := m.surface_get_arrays(si)
+		var mat := m.surface_get_material(si)
+		var img: Image = null
+		if mat is BaseMaterial3D and (mat as BaseMaterial3D).albedo_texture:
+			img = (mat as BaseMaterial3D).albedo_texture.get_image()
+			if img and img.is_compressed():
+				img.decompress()
+		var uv: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV] if arrays[Mesh.ARRAY_TEX_UV] != null else PackedVector2Array()
+		if img == null or uv.is_empty():
+			out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+			out.surface_set_material(out.get_surface_count() - 1, mat)
+			continue
+		var idx: PackedInt32Array = arrays[Mesh.ARRAY_INDEX] if arrays[Mesh.ARRAY_INDEX] != null else PackedInt32Array()
+		if idx.is_empty():
+			for i in uv.size():
+				idx.append(i)
+		var kept := PackedInt32Array()
+		for t in range(0, idx.size(), 3):
+			var mid := (uv[idx[t]] + uv[idx[t + 1]] + uv[idx[t + 2]]) / 3.0
+			var c := img.get_pixel(clampi(int(fposmod(mid.x, 1.0) * img.get_width()), 0, img.get_width() - 1),
+				clampi(int(fposmod(mid.y, 1.0) * img.get_height()), 0, img.get_height() - 1))
+			if c.g > c.r * 1.15 and c.g > c.b * 1.1:
+				continue
+			kept.append_array([idx[t], idx[t + 1], idx[t + 2]])
+		arrays[Mesh.ARRAY_INDEX] = kept
+		out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+		out.surface_set_material(out.get_surface_count() - 1, mat)
+	return out
+
+
 ## The plants: their leaves wear the painted leaf texture, each plant a shade of its own (foliage.gdshader).
 const FOLIAGE := ["tree_", "palm", "shrub_", "bush_", "grass_leaf_"]
 const FoliageShader = preload("res://scripts/gfx/foliage.gdshader")
@@ -76,6 +116,20 @@ static func dry_grass(variant: int) -> Mesh:
 		for i in grass.get_surface_count():
 			var mat: ShaderMaterial = grass.surface_get_material(i).duplicate()
 			mat.set_shader_parameter("straw", DRY_GRASS_COLORS[variant])
+			grass.surface_set_material(i, mat)
+		_meshes[key] = grass
+	return _meshes[key]
+
+
+## Grass blade mesh `variant` (grass_leaf_0..2) in a dry land's straw colour instead of green: a biome's "straw"
+## (WorldDB.BIOMES), for its tall grass and tufts.
+static func straw_grass(variant: int, col: Color) -> Mesh:
+	var key := "straw_grass_%d_%s" % [variant, col.to_html(false)]
+	if not _meshes.has(key):
+		var grass: Mesh = mesh("grass_leaf_%d" % variant).duplicate()
+		for i in grass.get_surface_count():
+			var mat: ShaderMaterial = grass.surface_get_material(i).duplicate()
+			mat.set_shader_parameter("straw", col)
 			grass.surface_set_material(i, mat)
 		_meshes[key] = grass
 	return _meshes[key]

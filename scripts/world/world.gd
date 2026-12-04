@@ -640,7 +640,6 @@ func spawn_at(key, face := Vector2i.ZERO) -> void:
 	cam_target = player.position
 	if map.has("streamed_desert"):
 		(_ground_mesh as DesertTerrain).stream_at(self, player_pos, true)
-		_update_desert_haze()
 	_place_camera(true)
 	# Set the arrival pose before the viewport wakes. Main releases the walk with the fade-in.
 	if typeof(key) == TYPE_STRING and key == "from_spiral" and map.has("spiral_building"):
@@ -934,21 +933,8 @@ const STORM_SAND := Color("#d2a86a")
 
 
 ## The sandstorm's blowing sand, carried along by the camera so it's always round you: fine grit streaming past, and
-## big soft puffs of dust rolling through. `light` is Valkoog's storm-haze: fewer grains, slower, so the pyramid's
-## approach stays readable.
-var _desert_haze: Node3D
-var _desert_haze_active := false
-
-
-func _update_desert_haze() -> void:
-	if _desert_haze == null:
-		return
-	var active: bool = DesertCrossing.Desert.TEMPLE_AREA.grow(5).has_point(player_pos)
-	if active == _desert_haze_active:
-		return
-	_desert_haze_active = active
-	for emitter: CPUParticles3D in _desert_haze.get_children():
-		emitter.emitting = active
+## big soft puffs of dust rolling through. `light` is Valkoog's storm-haze over its own approach (valkoog_road): fewer
+## grains, slower, so the pyramid stays readable through it.
 
 
 func _build_sandstorm(light := false, parent: Node3D = null) -> void:
@@ -1058,7 +1044,9 @@ func _desert_edge_nearness() -> float:
 	var w: int = map["w"]
 	var h: int = map["h"]
 	var nearest := INF
-	if absi(p.x - ScarabaDesert.NORTH.x) > 3:
+	# (nor along Scaraba's wall once it stands there: the town, not open sand)
+	var walled: bool = map.has("town_front") and p.x >= ScarabaDesert.TOWN_SPAN.x - 1 and p.x <= ScarabaDesert.TOWN_SPAN.y + 1
+	if absi(p.x - ScarabaDesert.NORTH.x) > 3 and not walled:
 		nearest = minf(nearest, float(p.y))
 	if absi(p.x - ScarabaDesert.SOUTH.x) > 3:
 		nearest = minf(nearest, float(h - 1 - p.y))
@@ -1159,7 +1147,8 @@ func _build_terrain() -> void:
 						puzzle_rocks.append(center)
 					rock_tops[Vector2i(x, y)] = top
 				MapGen.WALL:
-					kind = "paving"
+					# (Scaraba's wall seen from the desert stands on the sand)
+					kind = "sand" if map.has("streamed_desert") else "paving"
 					walls.append(center)
 				MapGen.OBSTACLE:
 					var grp: Dictionary = map["obstacles"].get(Vector2i(x, y), {})
@@ -1218,6 +1207,9 @@ func _build_terrain() -> void:
 	var look: Dictionary = WorldDB.CLIFF_LOOKS.get(biome["id"], WorldDB.CLIFF_LOOKS["coast"]).duplicate()
 	# the soil under the turf's edges: the biome's own, in shadow
 	look["soil"] = Color(biome["side"]).darkened(0.3).to_html(false)
+	# (a map may make its cliffs more or less weathered and uneven than its land's: terrain_mesh.gd _rugged)
+	if map.has("rugged_cliffs"):
+		look["rugged"] = float(map["rugged_cliffs"])
 	if stone_walls:
 		look["tint"] = Color(rock_hex).lerp(Color(biome["side"]), 0.3).to_html(false)
 	await t.build(self, tints, Color(biome["water"]), look, stone_walls, _build_slice_us if _cooperative_build else 0)
@@ -1253,6 +1245,9 @@ func _build_terrain() -> void:
 		tw.mesh = AdobeTown.wall(map, _lift)
 		add_child(tw)
 		wx.clear()
+	if map.has("town_front"):
+		# the rest of a walled town seen from outside it, past the map's edge (Scaraba from the desert)
+		add_child(AdobeTown.town_front(map["town_front"]))
 	_multimesh(wk.mesh(), wx)
 	var rk := VBld.Kit.new()
 	rk.box("ground_rock", Vector3(0, 0.45, 0), Vector3(0.96, 0.9, 0.96), Color(rock_hex))
@@ -1415,6 +1410,9 @@ func _build_backdrop() -> void:
 				continue
 			# an exit: the road leads on, clear
 			if MapGen.walkable(edge) and edge != MapGen.SAND:
+				continue
+			# behind Scaraba's wall seen from the desert: the town (adobe_town.gd town_front), no boulders
+			if edge == MapGen.WALL and map.has("town_front"):
 				continue
 			# just south of a road leading out at the sides, low things only too, so the road stays in plain sight
 			# Continue low planted borders as low planting, including beside a road out of town.
@@ -1767,6 +1765,23 @@ func _cactus(by_asset: Dictionary, c: Vector3, rng: RandomNumberGenerator, lo: f
 	var name := "cactus_%d" % rng.randi_range(1, 3)
 	var s := VA.fit_scale(name, rng.randf_range(lo, hi))
 	_add_plant(by_asset, name if shadow else name + SHADOWLESS, _xf(c - Vector3.UP * VA.aabb(name).position.y * s, rng.randf() * TAU, s))
+
+
+## A dry land's scrub ("dead_groves"): its trees, mostly dead, and its bushes.
+const DEAD_GROVE_TREES := [["dead_tree_bare", 5], ["cactus_1", 1]]
+const DEAD_GROVE_SCRUB := ["bush_2"]
+
+
+## How much room a rock tile has for a big rock ("big_rocks"): 0 where walkable ground lies up to three rows north of
+## it, not much higher (a rock there would hide it from the camera), 1 where walkable ground lies beside it, 2 else.
+func _rock_room(p: Vector2i) -> int:
+	var here := Elev.surface(map, p)
+	for dy in range(1, 4):
+		for dx in range(-1, 2):
+			var q := p + Vector2i(dx, -dy)
+			if MapGen.walkable(MapGen.get_t(map, q.x, q.y)) and Elev.surface(map, q) < here + 1.5:
+				return 0
+	return 1 if _open_ground_near(p.x, p.y, 1) else 2
 
 
 ## Two or three small stones lying together on the ground at c.
@@ -2336,6 +2351,14 @@ func _cliff_rocks() -> void:
 			by_name[name].append(Transform3D(basis, Vector3(at.x, _lift(p) + rise - tall - bb.position.y * tall / maxf(bb.size.y, 0.001), at.y)))
 	if by_name.is_empty():
 		return
+	var mat := _cliff_rock_mat()
+	for name in by_name:
+		# (no shadows: they stand in deep water, where a shadow barely shows)
+		_multimesh(VA.mesh(name), by_name[name], mat, false)
+
+
+## A rock in the cliffs' own stone: their texture (CLIFF_LOOKS), laid on from every side, in their colour.
+func _cliff_rock_mat() -> StandardMaterial3D:
 	var mat := StandardMaterial3D.new()
 	mat.albedo_texture = VT.texture("cliff_" + String(cliff_look.get("tex", "rock")))
 	mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
@@ -2349,9 +2372,99 @@ func _cliff_rocks() -> void:
 	lin = Vector3(pow(minf(lin.x, 1.0), 1.3), pow(minf(lin.y, 1.0), 1.3), pow(minf(lin.z, 1.0), 1.3)) * 0.75
 	mat.albedo_color = Color(lin.x, lin.y, lin.z).linear_to_srgb()
 	mat.roughness = 1.0
-	for name in by_name:
-		# (no shadows: they stand in deep water, where a shadow barely shows)
-		_multimesh(VA.mesh(name), by_name[name], mat, false)
+	return mat
+
+
+## Weathered cliffs (a rugged look, CLIFF_LOOKS "rugged", unless the map says "cliff_dressing": false): rocks fallen against the foot of its taller cliffs, in the cliffs' own
+## stone, with stones and dry grass about them; and up on its terraces' rock tiles, dry grass, scrub, stones and now
+## and then a small cactus. Walkable ground at a cliff's foot gets only low things, tucked right against the rock.
+## Nothing on the back two rows (the map's back stays bare) or on a diagonal's tile; nothing here blocks anyone.
+const CLIFF_FALLEN := ["rock_big", "beach_rock", "field_rock"]
+
+
+func _cliff_dressing(by_asset: Dictionary) -> void:
+	# (the streamed Scaraba Desert keeps its own rocks and scrub, and its mesas' puzzles clear)
+	var wanted: bool = float(cliff_look.get("rugged", 0.0)) > 0.0 and not map.has("streamed_desert")
+	if not map.get("cliff_dressing", wanted) or not Elev.has(map):
+		return
+	var rng := RandomNumberGenerator.new()
+	rng.seed = map_id.hash() + 4127
+	var fallen := {}
+	var dry := [[], []]
+	var grass_h := [VA.dry_grass(0).get_aabb().size.y, VA.dry_grass(1).get_aabb().size.y]
+	var ground := func(at: Vector2, p: Vector2i) -> float:
+		return _ground_mesh.ground_y(at.x, at.y) if _ground_mesh else _lift(p)
+	var tuft := func(at: Vector2, p: Vector2i, lo: float, hi: float) -> void:
+		var v := rng.randi_range(0, 1)
+		dry[v].append(_xf(Vector3(at.x, ground.call(at, p), at.y), rng.randf() * TAU, rng.randf_range(lo, hi) / float(grass_h[v])))
+	for y in range(2, map["h"]):
+		for x: int in _span_cols(y):
+			var p := Vector2i(x, y)
+			var t := MapGen.get_t(map, x, y)
+			var rock := t == MapGen.ROCK
+			if Elev.diagonal(map, p) != 0 or not (rock or t == MapGen.GRASS) or Elev.ramp_dir(map, p) != Vector2i.ZERO:
+				continue
+			var mid := Vector2(x + 0.5, y + 0.5)
+			var at_foot := false
+			for d: Vector2i in [Vector2i.UP, Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT]:
+				var q: Vector2i = p + d
+				# (a cliff to the south looks away from the camera: whatever lay at its foot would be hidden by it)
+				if d == Vector2i.DOWN or q.x < 0 or q.y < 0 or q.x >= map["w"] or q.y >= map["h"]:
+					continue
+				if Elev.edge(map, q, -d) - Elev.edge(map, p, d) < 0.9:
+					continue
+				at_foot = true
+				# along the cliff's foot, somewhere along this side of the tile
+				var along := Vector2(-d.y, d.x) * rng.randf_range(-0.32, 0.32)
+				if rock:
+					if rng.randf() < 0.55:
+						var name: String = CLIFF_FALLEN[rng.randi_range(0, CLIFF_FALLEN.size() - 1)]
+						var bb := VA.aabb(name)
+						var sc := VA.fit_scale(name, -1.0, rng.randf_range(0.4, 0.85))
+						var squat := minf(1.0, 0.5 / maxf(0.001, bb.size.y * sc))
+						var at := mid + Vector2(d) * rng.randf_range(0.12, 0.28) + along
+						var basis := Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(sc, sc * squat, sc))
+						var sink := bb.size.y * sc * squat * 0.25
+						if not fallen.has(name):
+							fallen[name] = []
+						fallen[name].append(Transform3D(basis, Vector3(at.x, ground.call(at, p) - bb.position.y * sc * squat - sink, at.y)))
+					if rng.randf() < 0.5:
+						var at2 := mid + Vector2(d) * rng.randf_range(-0.1, 0.15) - along
+						_pebbles(by_asset, Vector3(at2.x, ground.call(at2, p), at2.y), rng)
+					for k in rng.randi_range(0, 2):
+						var at3 := mid + Vector2(d) * rng.randf_range(0.0, 0.3) + Vector2(-d.y, d.x) * rng.randf_range(-0.4, 0.4)
+						tuft.call(at3, p, 0.3, 0.55)
+				elif rng.randf() < 0.35:
+					# walkable ground: a tuft or two of dry grass right in against the rock
+					for k in rng.randi_range(1, 2):
+						var at4 := mid + Vector2(d) * rng.randf_range(0.36, 0.42) + Vector2(-d.y, d.x) * rng.randf_range(-0.4, 0.4)
+						tuft.call(at4, p, 0.25, 0.42)
+			if at_foot or not rock or Elev.surface(map, p) < 0.5:
+				continue
+			# up on a terrace (on the front rows, which the camera looks over, only low things)
+			var front: bool = y >= int(map["h"]) - 2
+			var roll := rng.randf()
+			var c := mid + Vector2(rng.randf_range(-0.25, 0.25), rng.randf_range(-0.25, 0.25))
+			var c3 := Vector3(c.x, ground.call(c, p), c.y)
+			if roll < 0.24:
+				var many := rng.randi_range(1, 2) if front else rng.randi_range(2, 3)
+				for k in many:
+					var at5 := mid + Vector2(rng.randf_range(-0.35, 0.35), rng.randf_range(-0.35, 0.35))
+					tuft.call(at5, p, 0.25 if front else 0.3, 0.4 if front else 0.55)
+			elif roll < 0.36:
+				_pebbles(by_asset, c3, rng)
+			elif front:
+				continue
+			elif roll < 0.42:
+				_ring_shrub(by_asset, ["bush_2"], c3, rng, 0.35, 0.55)
+			elif roll < 0.46:
+				_cactus(by_asset, c3, rng, 0.6, 1.1, true)
+	for v in dry.size():
+		_multimesh(VA.dry_grass(v), dry[v], null, false, VA.WIND_CULL_MARGIN)
+	if not fallen.is_empty():
+		var mat := _cliff_rock_mat()
+		for name in fallen:
+			_multimesh(VA.mesh(name), fallen[name], mat, true)
 
 
 ## Shrubs frame planted beds in single-tile lines. Keep the map's solid footprint: thinning a tutorial
@@ -2404,6 +2517,14 @@ func _build_scatter() -> void:
 	var groves := []
 	for r in map.get("palm_groves", []):
 		groves.append(Rect2i(int(r[0]), int(r[1]), int(r[2]), int(r[3])))
+	# a dry land's scrub ("dead_groves", [x, y, w, d]): dead trees (now and then a cactus) on its tree tiles, desert
+	# bushes on its hedge tiles and dry grass and stones on its open ground, in place of the boulders and rock lines
+	var dead_woods := []
+	for r in map.get("dead_groves", []):
+		dead_woods.append(Rect2i(int(r[0]), int(r[1]), int(r[2]), int(r[3])))
+	var in_dead := func(x: int, y: int) -> bool:
+		return dead_woods.any(func(r: Rect2i) -> bool: return r.has_point(Vector2i(x, y)))
+	var dry_scrub := []
 	for y in h:
 		await _build_checkpoint()
 		for x: int in _span_cols(y):
@@ -2419,6 +2540,12 @@ func _build_scatter() -> void:
 				MapGen.FLOWERS:
 					flowers[rng.randi_range(0, 1)].append(_xf(center, _voxel_rot(rng)))
 				MapGen.TREE:
+					if in_dead.call(x, y):
+						_ring_tree(by_asset, DEAD_GROVE_TREES, center + Vector3(rng.randf_range(-0.15, 0.15), 0, rng.randf_range(-0.15, 0.15)), rng, 1.9, 3.0, true)
+						if rng.randf() < 0.6:
+							_ring_shrub(by_asset, DEAD_GROVE_SCRUB, center + Vector3(rng.randf_range(-0.35, 0.35), 0, rng.randf_range(-0.35, 0.35)), rng, 0.35, 0.6)
+						dry_scrub.append(Vector2i(x, y))
+						continue
 					var grove := groves.any(func(r: Rect2i) -> bool: return r.has_point(Vector2i(x, y)))
 					if map.has("streamed_desert") and not grove:
 						var cactus := "cactus_%d" % rng.randi_range(1, 3)
@@ -2495,9 +2622,16 @@ func _build_scatter() -> void:
 					var key := name if _open_ground_near(x, y, 2) else name + SHADOWLESS
 					_add_plant(by_asset, key, _tree_xf(center + Vector3(rng.randf_range(-0.14, 0.14), -bb.position.y * s, rng.randf_range(-0.14, 0.14)), rng.randf() * TAU, s, girth))
 				MapGen.BUSH:
+					if in_dead.call(x, y):
+						_ring_shrub(by_asset, DEAD_GROVE_SCRUB, center + Vector3(rng.randf_range(-0.12, 0.12), 0, rng.randf_range(-0.12, 0.12)), rng, 0.55, 0.9)
+						if rng.randf() < 0.5:
+							dry_scrub.append(Vector2i(x, y))
+						continue
 					# a walled desert town's gardens (inside its "palm_groves"): low shrubs on bare earth
 					var garden := groves.any(func(r: Rect2i) -> bool: return r.has_point(Vector2i(x, y)))
-					if garden and rng.randf() < 0.6:
+					# (the shrub bed behind a town well, Scaraba's, is always planted: it is what keeps you from standing
+					# hidden behind the well, so it shouldn't look like open ground)
+					if garden and rng.randf() < 0.6 and _well_at(Vector2i(x, y + 1)).is_empty() and _well_at(Vector2i(x, y + 2)).is_empty():
 						continue
 					if not garden and not hedge_lines.has(Vector2i(x, y)):
 						continue
@@ -2521,6 +2655,14 @@ func _build_scatter() -> void:
 						var rn: String = rocks[rng.randi_range(0, rocks.size() - 1)]
 						var top := -0.035
 						var s2 := VA.fit_scale(rn, -1.0, rng.randf_range(0.88, 1.14))
+						if map.has("big_rocks"):
+							# (bigger rocks only where nothing walkable lies beside them or just north, which they would hide)
+							var room := _rock_room(Vector2i(x, y))
+							if room == 0:
+								_low_rock(by_asset, center, rng)
+								continue
+							if room == 2:
+								s2 = VA.fit_scale(rn, -1.0, rng.randf_range(float(map["big_rocks"][0]), float(map["big_rocks"][1])))
 						var yaw := _voxel_rot(rng)
 						var xf := _beach_rock_transform(rn, Vector2i(x, y), s2, yaw) if _beach_verge(x, y) else _xf(center + Vector3(0, top - VA.aabb(rn).position.y * s2, 0), yaw, s2)
 						_add_asset(by_asset, rn, xf)
@@ -2529,7 +2671,14 @@ func _build_scatter() -> void:
 					if rng.randf() < 0.08 and Elev.ramp_dir(map, Vector2i(x, y)) == Vector2i.ZERO:
 						_pebbles(by_asset, center + Vector3(rng.randf_range(-0.3, 0.3), 0, rng.randf_range(-0.3, 0.3)), rng)
 				MapGen.GRASS:
-					if _lush(x, y) and not _sandy():
+					if not dead_woods.is_empty() and in_dead.call(x, y):
+						# the scrub's open ground: dry grass now and then, a few stones
+						var roll := rng.randf()
+						if roll < 0.2:
+							dry_scrub.append(Vector2i(x, y))
+						elif roll < 0.28:
+							_pebbles(by_asset, center + Vector3(rng.randf_range(-0.3, 0.3), 0, rng.randf_range(-0.3, 0.3)), rng)
+					elif _lush(x, y) and not _sandy():
 						# a lush patch: tufts of long grass sprouting from the darker ground, lower and thinner than
 						# the tall grass beasts hide in
 						for k in rng.randi_range(1, 2):
@@ -2548,13 +2697,15 @@ func _build_scatter() -> void:
 					ladders.append(_on_slope(Vector2i(x, y), 0.01))
 				MapGen.SIGN:
 					signs.append(center)
+	var straws: Array = biome.get("straw", [])
 	for i in 3:
-		# grass tufts are too small to need shadows
-		_multimesh(VA.mesh("grass_leaf_%d" % i), _plants_off_paving(VA.mesh("grass_leaf_%d" % i), tufts[i]), null, false, VA.WIND_CULL_MARGIN)
-	if map.has("desert_dry_grass"):
+		# grass tufts are too small to need shadows; a dry land's grass (its "straw") is brown, not green
+		var blade: Mesh = VA.straw_grass(i, Color(straws[i % straws.size()])) if not straws.is_empty() else VA.mesh("grass_leaf_%d" % i)
+		_multimesh(blade, _plants_off_paving(blade, tufts[i]), null, false, VA.WIND_CULL_MARGIN)
+	if map.has("desert_dry_grass") or not dry_scrub.is_empty():
 		var dry := [[], []]
 		var heights := [VA.dry_grass(0).get_aabb().size.y, VA.dry_grass(1).get_aabb().size.y]
-		for p: Vector2i in map["desert_dry_grass"]:
+		for p: Vector2i in map.get("desert_dry_grass", []) + dry_scrub:
 			var center := tile_pos(p) + Vector3(rng.randf_range(-0.17, 0.17), 0, rng.randf_range(-0.17, 0.17))
 			var variant := (p.x + p.y) % 2
 			dry[variant].append(_xf(center, rng.randf() * TAU, rng.randf_range(0.30, 0.56) / float(heights[variant])))
@@ -2565,6 +2716,7 @@ func _build_scatter() -> void:
 	_shore_rocks(by_asset)
 	_rocky_beaches(by_asset)
 	_cliff_rocks()
+	_cliff_dressing(by_asset)
 	var pads := Shoreline.lily_pads(map, _ground_mesh.ground_y if _ground_mesh else Callable())
 	if not pads.is_empty():
 		_multimesh(VP.lily_pad(), pads, null, false, VP.LILY_SWELL_BOUND)
@@ -2892,10 +3044,18 @@ const STREET_FRONT_HOUSE := ["planter", "barrel", "bench", "crate", "planter"]
 const STREET_SIDE := ["barrel", "crate", "crate_open", "keg", "barrel"]
 ## street furniture longer than a tile: how many tiles east from its own it takes (Dustwell's wagon and trough, and a
 ## bench, which seats two)
+## Plants a desert yard's street_props may name (Dustwell's cottages): stood in the middle of their tile, each turned its
+## own way.
+const YARD_PLANTS := {"saguaro": ["cactus", 0], "saguaro_one": ["cactus", 1], "barrel_cactus": ["cactus", 2],
+	"agave": ["yard_plant", 0], "prickly_pear": ["yard_plant", 1]}
 const STREET_WIDE := {"wagon": 2, "water_trough": 2, "bench": 2, "frontier_garden_bed": 2}
 
 
 func _street_mesh(name: String) -> Mesh:
+	if YARD_PLANTS.has(name):
+		# a desert yard's cacti (voxel_props.gd) and succulents (frontier_builder.gd yard_plant)
+		var plant: Array = YARD_PLANTS[name]
+		return VP.cactus(plant[1]) if plant[0] == "cactus" else Frontier.yard_plant(plant[1])
 	if name == "frontier_garden_bed":
 		return Frontier.garden_bed()
 	if name.begins_with("adobe_"):
@@ -2994,7 +3154,8 @@ func _build_street_props() -> void:
 		placed.append([t, Vector2i.DOWN, String(entry[2]), int(entry[3])])
 	before = _reachable(start)
 	for b in map["buildings"]:
-		if b["shop"] in ["decor", "hideout", "temple"]:
+		# (a yard dressed by hand, Dustwell's cottages, takes no random clutter)
+		if b["shop"] in ["decor", "hideout", "temple"] or b.get("yard", false):
 			continue
 		await _build_checkpoint()
 		var commercial: bool = b["shop"] in VBld.COMMERCIAL or b["shop"] in ["center", "electronics", "arena", "museum", "music_hall", "dojo"]
@@ -3084,6 +3245,9 @@ func _build_street_props() -> void:
 		var fit := minf(1.0, (0.92 + span - 1) / maxf(bb.size.x, bb.size.z))
 		mi.scale = Vector3.ONE * fit
 		mi.position = tile_pos(t) - Vector3(face.x, 0, face.y) * maxf(0.0, 0.5 - (minf(bb.size.x, bb.size.z) if span > 1 else bb.size.z) * fit / 2.0 - 0.05)
+		if YARD_PLANTS.has(e[2]):
+			mi.position = tile_pos(t)
+			mi.rotation.y = float(posmod(t.x * 37 + t.y * 11, 8)) * TAU / 8.0
 		if span > 1:
 			# lengthwise along its tiles
 			mi.position.x += (span - 1) / 2.0
@@ -3180,7 +3344,7 @@ func _building_node(b: Dictionary, style: String) -> Node3D:
 			# every town's Beast Center is the same little temple (beast_temple.gd); its step reaches down to the ground
 			# in front of its raised doorstep
 			b["step_drop"] = _lift(b["door"]) - _lift(b["door"] + Vector2i(0, 1))
-			node = BeastTemple.build(b)
+			node = BeastTemple.build(b, style == "adobe")
 		elif b["shop"] == "kennel":
 			# the roads' kennel barns look the same everywhere, but for a region's paint (barn_builder.gd)
 			node = BarnBuilder.build(b, String(biome.get("id", "coast")))
@@ -4089,7 +4253,8 @@ func _walkable(p: Vector2i) -> bool:
 		return false
 	if not MapGen.walkable(MapGen.get_t(map, p.x, p.y)):
 		return false
-	if npcs.has(p) or items.has(p) or opened_chests.has(p) or shards.has(p) or pushables.has(p):
+	# (a spell mark that draws nothing, like the lake's rock shelf, is walked on like the square it marks)
+	if (npcs.has(p) and not npcs[p].get("walk_over", false)) or items.has(p) or opened_chests.has(p) or shards.has(p) or pushables.has(p):
 		return false
 	return true
 
@@ -4160,7 +4325,6 @@ func _process(delta: float) -> void:
 		return
 	if map.has("streamed_desert"):
 		(_ground_mesh as DesertTerrain).stream_at(self, player_pos)
-		_update_desert_haze()
 		_update_edge_veil(delta)
 	_courier_tick(delta)
 	_animate_npcs(delta)
@@ -5004,6 +5168,14 @@ func _trainer_approach(n: Dictionary, p: Vector2i, dist: int) -> void:
 
 
 func _interact() -> void:
+	# (standing on a spell mark that draws nothing, like the lake's rock shelf: its square is cast from on the spot)
+	var on_mark: Dictionary = npcs.get(player_pos, {})
+	if not on_mark.is_empty() and on_mark.get("walk_over", false):
+		busy = true
+		_clear_path()
+		await _talk(on_mark)
+		busy = false
+		return
 	if weapon_obstacles != null:
 		var fixture: Dictionary = weapon_obstacles.from_facing()
 		if not fixture.is_empty():
@@ -5723,13 +5895,14 @@ func _roam_free(t: Vector2i, from: Vector2i, n: Dictionary, check_step := true) 
 
 
 ## Someone standing in the way walks off it, tile by tile along `path` (their last tile is where they then stay),
-## at a stroll, and turns to `face` there; whatever they blocked is free to walk on from then.
-func walk_npc_aside(n: Dictionary, path: Array, face: Vector2i) -> void:
+## at a stroll, and turns to `face` there; whatever they blocked is free to walk on from then. `through_player`
+## lets them go by the hero's own tile, for someone leaving with the hero stood in the lane they leave by.
+func walk_npc_aside(n: Dictionary, path: Array, face: Vector2i, through_player := false) -> void:
 	var node: Node3D = n.get("node", null)
 	if diagonal_movement:
 		var previous: Vector2i = n["pos"]
 		var free := func(p: Vector2i) -> bool:
-			return p != player_pos and (p == n["pos"] or p in n.get("blocks", []) or _walkable(p))
+			return (through_player or p != player_pos) and (p == n["pos"] or p in n.get("blocks", []) or _walkable(p))
 		for t: Vector2i in path:
 			if not _walker_can_step(previous, t, free):
 				return
@@ -5773,14 +5946,19 @@ func walk_npc_aside(n: Dictionary, path: Array, face: Vector2i) -> void:
 	_face_npc(n, face, true)
 
 
-func remove_npc(n: Dictionary) -> void:
+## Someone gone from the map. With `fade` they shrink away where they stand, which suits what appears out of
+## nowhere; anyone leaving on their feet is walked off first and then `fade` false, so nobody shrinks in the street.
+func remove_npc(n: Dictionary, fade := true) -> void:
 	for occupied in n.get("blocks", []):
 		npc_footprints.erase(occupied)
 	var node: Node3D = n.get("node", null)
 	if node:
-		var tw := create_tween()
-		tw.tween_property(node, "scale", Vector3(0.05, 0.05, 0.05), 0.4)
-		tw.tween_callback(node.queue_free)
+		if not fade:
+			node.queue_free()
+		else:
+			var tw := create_tween()
+			tw.tween_property(node, "scale", Vector3(0.05, 0.05, 0.05), 0.4)
+			tw.tween_callback(node.queue_free)
 	npcs.erase(n["pos"])
 
 
@@ -6023,6 +6201,11 @@ func _pick(screen: Vector2) -> Dictionary:
 	for p in npcs:
 		if npcs[p].get("id", "") == "tide_switch" and not (npcs[p]["node"] as Node3D).visible:
 			continue
+		if npcs[p].has("pick_bounds"):
+			var bounds: AABB = npcs[p]["pick_bounds"]
+			bounds.position += (npcs[p]["node"] as Node3D).position
+			boxes.append([bounds, p, "npc"])
+			continue
 		var offset: Vector3 = npcs[p].get("pick_offset", npcs[p].get("visual_offset", Vector3.ZERO))
 		boxes.append([AABB(Vector3(p.x + 0.15, _lift(p), p.y + 0.15) + offset, Vector3(0.7, 1.9, 0.7)), p, "npc"])
 	for w in wilds:
@@ -6110,9 +6293,15 @@ func _go_use(t: Vector2i, kind: String, run: bool) -> void:
 	elif kind == "door":
 		spots = [t + Vector2i(0, 1)]
 	else:
+		# (something with a footprint, such as the water temple's fountain, is reached from beside any of its tiles)
+		var body: Array = [t] + (npcs[t].get("blocks", []) if npcs.has(t) else [])
+		for c: Vector2i in body:
+			for d in [Vector2i(0, 1), Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, -1)]:
+				if c != t and not (c + d) in body and Elev.joined(map, c + d, c):
+					spots.append(c + d)
 		for d in [Vector2i(0, 1), Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, -1)]:
 			# (not from up or down a cliff; a boat floating on the water is reached from the bank or step beside it)
-			if Elev.joined(map, t + d, t) or (_floats(t) and _walkable(t + d)):
+			if (Elev.joined(map, t + d, t) or (_floats(t) and _walkable(t + d))) and not (t + d) in body:
 				spots.append(t + d)
 			# people behind a counter are reached from the other side of it
 			if _counter_like(t + d):
@@ -6135,6 +6324,9 @@ func _use_from_here(t: Vector2i, kind: String) -> void:
 			if _well_at(player_pos + side) == b:
 				d = side
 				break
+	elif absi(d.x) + absi(d.y) != 1 and npcs.has(t) and npcs[t].has("blocks") and _footprint_side(t) != Vector2i.ZERO:
+		# face whichever tile of the footprint is beside you
+		d = _footprint_side(t)
 	elif absi(d.x) + absi(d.y) == 2:
 		d /= 2
 	facing = d
@@ -6144,6 +6336,14 @@ func _use_from_here(t: Vector2i, kind: String) -> void:
 		_step(d, false)
 	else:
 		_interact()
+
+
+## The direction from the hero to a tile of `anchor`'s footprint right beside them, or zero if none is.
+func _footprint_side(anchor: Vector2i) -> Vector2i:
+	for side in [Vector2i(0, -1), Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1)]:
+		if npc_footprints.get(player_pos + side, Vector2i(-999, -999)) == anchor:
+			return side
+	return Vector2i.ZERO
 
 
 ## Finds a path to the nearest of `goals` and starts following it.

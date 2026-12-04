@@ -17,6 +17,7 @@ const VBld = preload("res://scripts/gfx/voxel_buildings.gd")
 const HouseBuilder = preload("res://scripts/gfx/house_builder.gd")
 const VT = preload("res://scripts/gfx/voxel_textures.gd")
 const VP = preload("res://scripts/gfx/voxel_props.gd")
+const VM = preload("res://scripts/gfx/lowpoly_mesher.gd")
 const TrainerCell = preload("res://scripts/story/trainer_cell.gd")
 
 ## siding paints: a sunset street
@@ -32,6 +33,7 @@ const SIDING_UV := Vector3(1.0 / 2.3, 1.0 / 8.5, 1.0 / 2.3)
 const TIMBER_UV := Vector3(1.0 / 4.0, 1.0 / 0.8, 1.0)
 static var _timber_material: StandardMaterial3D
 static var _garden_bed: ArrayMesh
+static var _yard_plants := {}
 const WOOD := Color("#8a5a36")
 const DECK := Color("#b9844f")
 const TIN := Color("#b4aca6")
@@ -413,6 +415,51 @@ static func garden_bed() -> ArrayMesh:
 			k.box("color", root + Vector3.UP * 0.50, Vector3(0.075, 0.06, 0.075), Color("#f2bc70"))
 	_garden_bed = k.mesh()
 	return _garden_bed
+
+
+## Low-poly plants for Dustwell's cottage yards, in the look of voxel_props.gd's cacti (world.gd YARD_PLANTS):
+## 0 an agave (a rosette of blue-green spikes with dry tips), 1 a prickly pear (flat pads stacked up, some turned
+## side-on, with pink fruit along their tops).
+static func yard_plant(variant: int) -> ArrayMesh:
+	if _yard_plants.has(variant):
+		return _yard_plants[variant]
+	var mesh: ArrayMesh
+	if variant == 0:
+		var g := VM.Grid.new(24, 14, 24)
+		var leaf := g.add_color(Color("#72a08a"))
+		var shade := g.add_color(Color("#4f7c68"))
+		var tip := g.add_color(Color("#c49a5a"))
+		var c := Vector3(12, 1, 12)
+		# a low ring of long leaves, and a steeper ring of short ones inside it: [leaves, reach, rise, turn]
+		for ring in [[9, 9.5, 3.5, 0.0], [6, 6.0, 10.0, 0.35]]:
+			for i in int(ring[0]):
+				var a: float = TAU * i / float(ring[0]) + float(ring[3])
+				var end := c + Vector3(cos(a) * float(ring[1]), float(ring[2]), sin(a) * float(ring[1]))
+				g.capsule(c, end, 1.9, 0.6, leaf)
+				g.ellipsoid(end, Vector3(0.9, 0.9, 0.9), tip)
+		g.paint_if(shade, leaf, func(x, y, z): return y <= 2 or (x * 3 + z) % 5 == 0)
+		mesh = VM.build(g, VP.VS)
+	else:
+		var g := VM.Grid.new(22, 26, 22)
+		var pad := g.add_color(Color("#6aa84e"))
+		var dark := g.add_color(Color("#4a8238"))
+		var fruit := g.add_color(Color("#d8457a"))
+		# [middle, half sizes]: pads face the front, or turn side-on
+		var pads := [[Vector3(11, 6, 11), Vector3(4.5, 6, 1.6)], [Vector3(7, 15, 11), Vector3(3.8, 5, 1.5)],
+			[Vector3(15, 14, 11), Vector3(1.5, 5, 3.8)], [Vector3(10, 21, 11), Vector3(3, 4, 1.4)],
+			[Vector3(16, 6, 8), Vector3(1.5, 4.5, 3.2)]]
+		for p in pads:
+			g.ellipsoid(p[0], p[1], pad)
+		g.paint_if(dark, pad, func(x, y, z): return (x + y * 2 + z) % 4 == 0)
+		for p in pads:
+			var size: Vector3 = p[1]
+			var top: Vector3 = p[0] + Vector3(0, size.y - 0.5, 0)
+			var along := Vector3(1.5, 0, 0) if size.x > size.z else Vector3(0, 0, 1.5)
+			g.ellipsoid(top - along, Vector3(1.1, 1.2, 1.1), fruit)
+			g.ellipsoid(top + along - Vector3(0, 0.6, 0), Vector3(1.1, 1.2, 1.1), fruit)
+		mesh = VM.build(g, VP.VS)
+	_yard_plants[variant] = mesh
+	return mesh
 
 
 ## The balcony rail carries a wide burgundy sign with two banks of warm marquee bulbs.

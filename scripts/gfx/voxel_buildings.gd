@@ -10,6 +10,7 @@ const RaceDB = preload("res://scripts/data/race_db.gd")
 const HouseBuilder = preload("res://scripts/gfx/house_builder.gd")
 const HouseModels = preload("res://scripts/gfx/house_models.gd")
 const Windows = preload("res://scripts/gfx/cartoon_windows.gd")
+const ScarabaTrim = preload("res://scripts/gfx/scaraba_trim.gd")
 
 const SHADE := {Vector3(0, 1, 0): 1.0, Vector3(0, -1, 0): 0.6, Vector3(1, 0, 0): 0.86, Vector3(-1, 0, 0): 0.86, Vector3(0, 0, 1): 0.95, Vector3(0, 0, -1): 0.78}
 
@@ -230,7 +231,7 @@ static func build(b: Dictionary, style_name: String) -> Node3D:
 		return node
 	match shop:
 		"skytower":
-			_pack_skytower(node, st, w, d, door_lx)
+			_pack_skytower(node, st, w, d, door_lx, style_name == "adobe")
 			return node
 		"arena":
 			_pack_arena(node, style_name, w, d, door_lx, locked)
@@ -741,16 +742,17 @@ static func shrine_roof(k: Kit, w: float, d: float, top: float, tex: String, col
 
 ## The Sky Tower: an eight-sided lookout of the house pack's walls in the town's wall finish, three storeys that step
 ## in as they rise (the door on the front face, small windows round about, a rib up every corner and a ledge at every
-## floor), then a gallery on brackets with a railing all round, a glazed lantern room under a pointed roof with a
+## floor), then a gallery on brackets with a railing all round, a lantern room under a pointed roof with a
 ## weathervane, a windsock, and Tempestrix (the owl line's last form) hovering at the gallery.
-static func _pack_skytower(node: Node3D, st: Dictionary, w: float, d: float, door_lx: float) -> void:
+static func _pack_skytower(node: Node3D, st: Dictionary, w: float, d: float, door_lx: float, scaraba := false) -> void:
 	var hb = HouseBuilder.new()
 	hb.node = node
 	hb.w = w
 	hb.d = d
+	hb.curtained_windows = scaraba
 	var k := Kit.new()
-	var trim := Color(st["trim"])
-	var mat: Material = HouseBuilder.wall_material(String(st["wall"][0]), Color(st["wall"][1]))
+	var trim := Color("#bb875e") if scaraba else Color(st["trim"])
+	var mat: Material = HouseBuilder.wall_material(ScarabaTrim.CLAY if scaraba else String(st["wall"][0]), Color(st["wall"][1]))
 	# centred on the door, so the front face (and its door) stands on the door's tile
 	var c := Vector2(clampf(door_lx, -w / 2.0 + 1.5, w / 2.0 - 1.5), 0.0)
 	var r0 := (d / 2.0 - HouseBuilder.INSET) / cos(PI / 8.0)
@@ -772,11 +774,18 @@ static func _pack_skytower(node: Node3D, st: Dictionary, w: float, d: float, doo
 				piece = "win_small_2" if f < 2 else "win_small_3"
 			hb.span(piece, a, b, y, mat, c)
 		for p in pts:
-			_column(k, "planks", Vector3(p.x, y, p.y), 0.1, HouseBuilder.STOREY, 4, trim, PI / 4.0)
+			var foot := Vector3(p.x, y, p.y)
+			_column(k, ScarabaTrim.CLAY if scaraba else "planks", foot, 0.18 if scaraba else 0.1, HouseBuilder.STOREY, 8 if scaraba else 4, trim, PI / 4.0)
+			if scaraba:
+				_column(k, ScarabaTrim.CLAY, foot, 0.23, 0.20, 8, trim.lightened(0.2))
+				_column(k, ScarabaTrim.CLAY, foot + Vector3.UP * (HouseBuilder.STOREY - 0.24), 0.23, 0.24, 8, trim.lightened(0.2))
 		y += HouseBuilder.STOREY
 		# the ledge where the next storey steps in
 		var nr := r * 0.9 if f < 2 else r
-		_ledge(k, "planks", _loop(c, r + 0.1, r + 0.1, 8, PI / 8.0), _loop(c, nr - 0.05, nr - 0.05, 8, PI / 8.0), c, y, 0.14, trim)
+		var cornice := _loop(c, r + 0.1, r + 0.1, 8, PI / 8.0)
+		_ledge(k, ScarabaTrim.CLAY if scaraba else "planks", cornice, _loop(c, nr - 0.05, nr - 0.05, 8, PI / 8.0), c, y, 0.14, trim)
+		if scaraba:
+			ScarabaTrim.ring(k, cornice, c, y + 0.01, 0.12)
 		y += 0.14
 		r = nr
 	# the entrance: a little porch in front of the front face, wide enough for the door panel at its own width (on the
@@ -787,7 +796,10 @@ static func _pack_skytower(node: Node3D, st: Dictionary, w: float, d: float, doo
 	hb.span(PACK_DOORS[3], Vector2(c.x - DOOR_PANEL_W / 2.0, pz), Vector2(c.x + DOOR_PANEL_W / 2.0, pz), 0.24, mat, Vector2(c.x, front_z - 1.0), ph)
 	for sx in [-1.0, 1.0]:
 		k.box("stone", Vector3(c.x + sx * (DOOR_PANEL_W / 2.0 - 0.04), 0.24 + ph / 2.0, (front_z + pz) / 2.0 - 0.08), Vector3(0.12, ph, pz - front_z + 0.3), Color(st["base"]).lightened(0.15))
-	k.box("planks", Vector3(c.x, 0.24 + ph + 0.06, (front_z + pz) / 2.0 - 0.05), Vector3(DOOR_PANEL_W + 0.2, 0.12, pz - front_z + 0.42), trim)
+	var fascia := Vector3(c.x, 0.24 + ph, (front_z + pz) / 2.0 - 0.05)
+	var fascia_size := Vector3(DOOR_PANEL_W + 0.2, 0.54 if scaraba else 0.12, pz - front_z + 0.42)
+	fascia.y += fascia_size.y / 2.0
+	k.box("planks", fascia, fascia_size, trim)
 	hb.finish()
 	# the gallery, on a bracket under every corner
 	var deck_r := r0 + 0.55
@@ -810,11 +822,12 @@ static func _pack_skytower(node: Node3D, st: Dictionary, w: float, d: float, doo
 			_column(k, "color", Vector3(p.x, gy, p.y), 0.04, 0.95, 4, trim)
 		for h in [0.45, 0.95]:
 			_beam(k, "color", Vector3(ai.x, gy + h, ai.y), Vector3(bi.x, gy + h, bi.y), 0.07, trim)
-	# the lantern room: glazed all round
+	# the lantern room: windows all round
 	var lr := r0 * 0.62
 	var lpts := _loop(c, lr, lr, 8, PI / 8.0)
 	var lb = HouseBuilder.new()
 	lb.node = node
+	lb.curtained_windows = scaraba
 	for i in 8:
 		lb.span("win_3", lpts[(i + 7) % 8], lpts[i], gy, mat, c, 2.1)
 	lb.finish()
@@ -845,8 +858,16 @@ static func _pack_skytower(node: Node3D, st: Dictionary, w: float, d: float, doo
 	node.add_child(bird)
 	# its sign over the door
 	var icon := MeshInstance3D.new()
+	icon.name = "SkyTowerSign"
 	icon.mesh = VP.icon("skytower")
-	icon.position = Vector3(c.x, 0.24 + 2.55, _on_face(icon.mesh, d / 2.0 - HouseBuilder.INSET))
+	if scaraba:
+		# Mount the sign on the projecting fascia, clear of the doorway and cornice.
+		const SIGN_SCALE := 0.83
+		icon.scale = Vector3.ONE * SIGN_SCALE
+		icon.position = fascia
+		icon.position.z += fascia_size.z / 2.0 - icon.mesh.get_aabb().position.z * SIGN_SCALE + 0.004
+	else:
+		icon.position = Vector3(c.x, 0.24 + 2.55, _on_face(icon.mesh, d / 2.0 - HouseBuilder.INSET))
 	node.add_child(icon)
 	var km := MeshInstance3D.new()
 	km.mesh = k.mesh()
@@ -863,14 +884,17 @@ const ARENA_STONE := {"western": "#dcb890", "adobe": "#e0bc8c", "mining": "#b8b4
 ## on masts round the rim. At the front, on the door's tile, a crenellated
 ## gatehouse with the great carved door, banners and the arena's sign, between two round turrets with pointed roofs.
 static func _pack_arena(node: Node3D, style_name: String, w: float, d: float, door_lx: float, locked: bool) -> void:
+	var scaraba := style_name == "adobe"
+	var finish := ScarabaTrim.CLAY if scaraba else "stone"
 	var stone := Color(ARENA_STONE.get(style_name, "#d8ccb4"))
 	var dark := stone.darkened(0.22)
 	var brand := Color("#c8a030")
 	var flags := [Color("#c83a3a"), Color("#3a6ac8"), Color("#e8c040")]
-	var mat: Material = HouseBuilder.wall_material("stone", stone)
+	var mat: Material = HouseBuilder.wall_material(finish, stone)
 	var k := Kit.new()
 	var hb = HouseBuilder.new()
 	hb.stone_windows = true
+	hb.curtained_windows = scaraba
 	hb.node = node
 	hb.w = w
 	hb.d = d
@@ -900,20 +924,26 @@ static func _pack_arena(node: Node3D, style_name: String, w: float, d: float, do
 		hb.span("win_small_1", a, b, y0 + HouseBuilder.STOREY, mat, c)
 	for p in ring:
 		if not hidden.call(p):
-			_column(k, "stone", Vector3(p.x, y0, p.y), 0.17, HouseBuilder.STOREY * 2.0, 6, stone.lightened(0.06))
+			var foot := Vector3(p.x, y0, p.y)
+			_column(k, finish, foot, 0.26 if scaraba else 0.17, HouseBuilder.STOREY * 2.0, 8 if scaraba else 6, stone.lightened(0.06))
+			if scaraba:
+				_column(k, finish, foot, 0.32, 0.26, 8, dark)
+				_column(k, finish, foot + Vector3.UP * (HouseBuilder.STOREY * 2.0 - 0.24), 0.32, 0.24, 8, stone.lightened(0.18))
 	# a cornice between the storeys and round the top, and the parapet
 	for cy in [y0 + HouseBuilder.STOREY, top]:
 		_ledge(k, "stone", _scaled(ring, c, 1.045), ring, c, cy - 0.08, 0.16, dark)
-	_skirt(k, "stone", ring, top, 0.62, stone, c)
+	_skirt(k, finish, ring, top, 0.62, stone, c)
+	if scaraba:
+		ScarabaTrim.ring(k, ring, c, top + 0.13)
 	var inner := _scaled(ring, c, 0.95)
 	_skirt(k, "stone", inner, top, 0.62, stone.darkened(0.12), c, true)
 	_band(k, "stone", _scaled(ring, c, 1.01), inner, top + 0.62, stone.lightened(0.05))
-	# the flat roof inside the parapet, and a low glazed skylight over the ring in its middle
+	# the flat roof inside the parapet, with a low raised cap over the ring in its middle
 	_band(k, "tin", inner, _fill(c, n), top + 0.12, Color("#6e6a64"))
 	var sky := _scaled(ring, c, 0.42)
 	_skirt(k, "stone", sky, top + 0.12, 0.3, dark, c)
 	_band(k, "stone", _scaled(ring, c, 0.46), sky, top + 0.42, stone.lightened(0.05))
-	_band(k, "color", sky, _fill(c, n), top + 0.4, Color("#9cc0d0"))
+	_band(k, "color", sky, _fill(c, n), top + 0.4, stone if scaraba else Color("#9cc0d0"))
 	# masts round the rim, every other one flying a pennant
 	var i2 := 0
 	for i in n:
@@ -937,7 +967,9 @@ static func _pack_arena(node: Node3D, style_name: String, w: float, d: float, do
 	hb.finish()
 	# an attic over the gatehouse, so its battlements stand above the oval's parapet
 	var gtop := top + 0.95
-	k.box("stone", Vector3(gc.x, (top + gtop) / 2.0, gc.y + 0.02), Vector3(gx1 - gx0 - 0.02, gtop - top + 0.02, gz1 - gz0 - 0.02), stone)
+	k.box(finish, Vector3(gc.x, (top + gtop) / 2.0, gc.y + 0.02), Vector3(gx1 - gx0 - 0.02, gtop - top + 0.02, gz1 - gz0 - 0.02), stone)
+	if scaraba:
+		ScarabaTrim.frieze(k, Vector3(gx0, top + 0.31, gz1 + 0.028), Vector3(gx1, top + 0.31, gz1 + 0.028), Vector3.BACK)
 	k.box("stone", Vector3(gc.x, gtop + 0.06, gc.y), Vector3(gx1 - gx0 + 0.12, 0.12, gz1 - gz0 + 0.12), dark)
 	k.box("stone", Vector3(gc.x, y0 + HouseBuilder.STOREY, gz1 + 0.04), Vector3(gx1 - gx0 + 0.1, 0.14, 0.12), dark)
 	var mx := gx0 + 0.15
@@ -967,8 +999,11 @@ static func _pack_arena(node: Node3D, style_name: String, w: float, d: float, do
 	for gx in [gx0, gx1]:
 		var tc := Vector3(gx, 0.0, gz1 - 0.55)
 		var th := top + 1.75
-		_column(k, "stone", tc, 0.66, y0, 8, dark, PI / 8.0)
-		_column(k, "stone", tc + Vector3(0, y0, 0), 0.6, th - y0, 8, stone.lightened(0.04), PI / 8.0)
+		_column(k, finish, tc, 0.66, y0, 8, dark, PI / 8.0)
+		_column(k, finish, tc + Vector3(0, y0, 0), 0.6, th - y0, 8, stone.lightened(0.04), PI / 8.0)
+		if scaraba:
+			var centre := Vector2(tc.x, tc.z)
+			ScarabaTrim.ring(k, _loop(centre, 0.6, 0.6, 8, PI / 8.0), centre, th - 0.37)
 		# arrow slits up the front
 		for sy in [1.3, 3.6, 5.9]:
 			k.box("color", Vector3(gx, sy, tc.z + 0.57), Vector3(0.1, 0.55, 0.04), Color("#2a221c"))

@@ -111,7 +111,8 @@ const SCARABA := {
 	"first": ["Lock up your purses. The wind twins are about. The Jackals' handbills are on every post.",
 		"Three caravans gone in one week. Captain Dalton hasn't slept since Tuesday.",
 		"Windcaller Sable's arena is shut. She sits at the ringside every morning, waiting for her juniors.",
-		"The Jackals say there's treasure in Valkoog. Nobody's ever come back out of Valkoog to say there isn't."],
+		"The Jackals say there's treasure in Valkoog. Nobody's ever come back out of Valkoog to say there isn't.",
+		"They've got themselves a den, the house off the south street. None of us has asked them to leave."],
 	"valkoog": ["The Jackals tore their own handbills down overnight. Funny how that works.",
 		"Real wizards, living in the pyramid all this time! My grandad said so. Nobody believed him either.",
 		"The twins are home with their uncle. Hadiza's pretending she never shouted at them."],
@@ -174,6 +175,83 @@ const RESIDENTS := [
 	["Earth beasts can protect the whole team. I always bring one along.", "Mostly to carry my snacks. Very sturdy snack carriers."],
 	["You can stay for tea! I only have hot water and good intentions, though."],
 ]
+
+## Named townsfolk at home (an interior's "npcs" role "folk", map_loader.gd _room_npc), keyed by room and then by the
+## room's anchor digit: their name, what they wear over a random look, and what they say as the story goes on
+## (folk_lines): "lines" while the town well is dry, "flowing" once Dale's Water has filled it, "freed" once the missing
+## trainers are home (each falls back to the one before). Dustwell's cottage folk tell of the town and of the old church
+## on the square: the elemental mages built it and kept the town's water, then scattered long ago, and the church stood
+## empty till Hoss and Clem barred it.
+const HOME_FOLK := {
+	"dustwell_mint": {
+		"1": {"name": "Granny Mae", "look": {"hair": "#e8e8f0", "shirt": "#8a6a9a", "pants": "#4a3a2a", "outfit": "coat"},
+			"lines": ["Come in, come in, dear. Mind the sand. It follows everybody in.",
+				"That old blue church on the square? The mages built it, long before this town had a name. My granny's granny swept its steps.",
+				"They'd ring its bell when a sandstorm was coming, and the wind sign over the door would turn the dust right round the town.",
+				"Then one summer the mages simply went away. Scattered, every last one of them. The church has stood empty ever since.",
+				"Well. Empty till those two bandits moved in and barred the doors. Now they say wizards are snatching our young trainers. Hmph."],
+			"flowing": ["Did you hear it? The well's singing again! First time since I was a girl.",
+				"The mages kept this town's water, you know. They built that blue church on the square and rang its bell before every sandstorm.",
+				"Then they scattered, long ago, and the church stood empty. Now those bandits sit in it telling folks wizards snatch trainers.",
+				"Water doesn't come back on its own, dear. Somebody helped it. Mark my words."],
+			"freed": ["Those bandits had the missing trainers locked in the vaults under the church. Under the mages' own church! Shameful.",
+				"All that talk of wizards stealing trainers was their own fib, to keep us all looking the wrong way.",
+				"The church is empty again. I'd like to hear its bell before I go. Maybe the mages will come home and ring it."]},
+		"2": {"name": "Wes", "look": {"hair": "#a06030", "shirt": "#c84040", "pants": "#2e3448"},
+			"lines": ["Granny won't let me past the water trough till the missing trainers turn up.",
+				"Clem told me there's tunnels under the church, cut from old stone. Then he said he never told me that."],
+			"freed": ["The missing trainers came up out of the tunnels under the church! Right under our noses the whole time.",
+				"I knew Clem wasn't fibbing about those tunnels. He's gone off to the mountains now. Said he'd write."]},
+	},
+	"dustwell_iris": {
+		"1": {"name": "Hattie", "look": {"hair": "#5a3a20", "shirt": "#30a0a0", "pants": "#4a3a2a"},
+			"lines": ["I teach the town's little ones their letters, and their history when they'll sit still for it.",
+				"Lesson one: Dustwell grew up round an oasis pool, right where the well stands now. Every wagon on the Dune Road stopped to fill up.",
+				"Lesson two: the pool shrank, so we dug the well. Then the well went dry too. Dust, well. Somebody had a sense of humour.",
+				"Lesson three is the church, and I can't teach it properly. The bandits won't let my class in to see the old wind carvings."],
+			"flowing": ["I've had to rewrite lesson two! The well's full again, and the children want to know who did it.",
+				"Lesson three is still the church. The mages built it and kept our water flowing, then scattered long ago.",
+				"I'd love to show my class the old wind carvings inside. The bandits won't open the doors for a schoolteacher."],
+			"freed": ["I've added a lesson four: the Jackals, the church vaults and the trainers who came home. The children call it 'the exciting one'.",
+				"And at last I can take my class inside the church to see the wind carvings the mages left. We go on Tuesday."]},
+		"2": {"name": "Cal", "look": {"hair": "#2a1a10", "shirt": "#e0a030", "pants": "#3a4a30", "hat": "#5a3a22"},
+			"lines": ["I drove the freight wagon down the Dune Road till the trainers started going missing. Now the boss won't send anyone out alone.",
+				"Funny thing. My last trip, I saw fresh wagon ruts turning off the road and out into the desert. Nobody I know drives that way."],
+			"freed": ["The trainers are home, and I'm back on the Dune Road. Never thought I'd miss the bumps.",
+				"Those wagon ruts were the Jackals' all along. Glad somebody followed them further than I dared."]},
+	},
+	"dustwell_peach": {
+		"1": {"name": "Old Amos", "look": {"hair": "#e8e8f0", "shirt": "#606060", "pants": "#4a3a2a", "hat": "#8a6a4a", "outfit": "coat"},
+			"lines": ["Name's Amos. I dug half the wells in this valley, and the town well's the deepest of the lot.",
+				"Funny thing. Way down, I broke through into old stonework. Steps, arches, a wind sign cut into a lintel.",
+				"Mage work, the old folks said. Same hands that built the church. I reckon it's all joined up down there somehow.",
+				"Then the water went, and folks say there's something with teeth at the bottom now. I'm retired. I'm staying retired."],
+			"flowing": ["Water's back in the well! Somebody cleared it out good and proper. Wasn't me. Retired.",
+				"When I dug that well I broke into old mage stonework, way down. A wind sign, like the one on the church door.",
+				"I always reckoned the well and the church were joined up down there somehow. Mages liked their tunnels."],
+			"freed": ["So the bandits kept those poor youngsters in the old mage vaults under the church.",
+				"I told folks it was all joined up down there! Nobody listens to a well-digger."]},
+		"2": {"name": "Nell", "look": {"hair": "#c04030", "shirt": "#e07090", "pants": "#5a5a70"},
+			"lines": ["Don't get Amos started on wells. He'll be at it till supper.",
+				"The church? Our mother was married in it, back when the whole town used it for weddings and dances. Prettiest blue paint you ever saw."],
+			"freed": ["Hoss owned up to the whole thing on the church steps, and the Jackals cleared out by nightfall.",
+				"We'll have weddings and dances in the church again. Amos says he'll dance. Amos does not dance."]},
+	},
+}
+
+
+## What one of HOME_FOLK says now, from the story's flags (a flag id -> bool lookup, as map_loader.gd has them).
+static func folk_lines(folk: Dictionary, flags: Dictionary) -> Array:
+	var stage := ["lines"]
+	if flags.get("well_restored", false):
+		stage.push_front("flowing")
+	if flags.get("trainers_freed", false):
+		stage.push_front("freed")
+	for key in stage:
+		if folk.has(key):
+			return folk[key]
+	return folk["lines"]
+
 
 ## Permanent residents behind the red exterior doors, keyed by saved building
 ## identity so revisiting or rearranging a town never changes who answers.
@@ -306,7 +384,7 @@ const HINTS := {
 	"dustwell_arrival": ["Follow the Dune Road north from Bellerive to Dustwell Oasis."],
 	"desert_diamond": ["Look a long way west of the five stone plates for a lone palm. A caravan buried a chest there."],
 	"desert_debt": ["Take the diamond to Rosa's office at the Oasis Saloon. It can pay the Rubywave Five's debt."],
-	"desert_band": ["Meet the Rubywave Five at the stone pentagon. Ask each musician to take a plate, then stand on the fifth yourself."],
+	"desert_band": ["Find the Rubywave Five at the stone pentagon. Follow the tablet to assign the four musicians, then step on the last plate."],
 	"desert_trail": ["Follow the pale track north from the stone plates to reach Scaraba."],
 	"visit_rosa": ["Rosa sells water at the Oasis Saloon. Ask her where the well water went."],
 	"well_planks": ["Pebble's planks should mend the broken rope bridge east of the well's great chamber."],
@@ -317,18 +395,18 @@ const HINTS := {
 	"well_ladder": ["Set Crumb's ladder where the old one fell, down to the great chamber's bottom floor."],
 	"well_velvet": ["The last beaver keeps watch past the long hall at the bottom of the great chamber."],
 	"well_wizard": ["Velvet says a wizard lives past the last beaver's cave. Go and meet him, gently."],
-	"water_stone": ["Cross the bridge the wizard lowered and open the chest on the other side."],
+	"water_stone": ["Dale says a stone would channel your gift. The water mages keep them in the Temple of Tides, past Kelpwick."],
 	"dale": ["Talk to the wizard again. He has more to say."],
 	"sanctuary": ["Step through the open panel and speak to Keeper Nerine."],
 	"meet_dalton": ["Find Captain Dalton at the Scaraba gate and ask about the Jackals."],
-	"grubb": ["There's a Gearheart inspector in town. Grubb, I think. He stands outside a little house by the west wall, looking worried.",
+	"grubb": ["There's a sheriff from Dustwell in town. Grubb, I think. He stands outside a little house by the west wall, asking after the missing trainers.",
 		"The twins on those handbills? Somebody said they're Inspector Grubb's niece and nephew. Ask him."],
 	"twins": ["Grubb's house sits right on top of the old cistern, they say. Kids love a cistern.",
 		"If the twins are hiding anywhere, it's under Grubb's house. Go gently. They're only eight."],
 	"board_riverboat": ["Captain Reed's riverboat crosses the north landing's lake. From the far shore, the Mesa Trail runs north into the Scaraba Desert."],
 	"well": ["Dustwell's well went dry years back, and the river with it. Folk say there's something living down that well. Something with teeth.",
 		"Nobody can get north of Dustwell till the river's back. Have a look down the old well in the middle of town."],
-	"torrent": ["Folk say water mages once hid in the Temple of Tides, back past Kelpwick. Try Water on the stone panel in its drained great hall."],
+	"torrent": ["Folk say water mages once hid in the Temple of Tides, back past Kelpwick. The stone that channels a water gift is kept in their sanctuary, behind the panel in the drained great hall."],
 	"river": ["Captain Reed's boat needs the lake back. Cast Torrent from the rock shelf at the lake's south end."],
 	"demo_freeplay": ["The river's back! Captain Reed can show you the credits, or you can stay and keep exploring."],
 	"egg": ["Elder Rowan's waiting in the plaza with a beast egg for you. She's been polishing it all morning. It's very shiny now.",
@@ -407,8 +485,8 @@ const MOM_TIPS := {
 		["If you get turned around, follow the pale track to the plates first. The palm is due west of there."]],
 	"desert_debt": [["Take that diamond to Rosa at the Oasis Saloon. She can use it to clear the band's debt."],
 		["Rosa is usually in her office. The door is behind the bar at the Oasis Saloon."]],
-	"desert_band": [["Ask each musician to stand on a different plate. That leaves the fifth for you."],
-		["The plates need five people. Put all four musicians in position, then step onto the empty plate."]],
+	"desert_band": [["Ask the musicians what happened at the stone pentagon. Then read the tablet beside the plates."],
+		["Start at the diamond on the tablet. Have the musicians take the first four points along the carving, then take the last point yourself."]],
 	"desert_trail": [["Stay on the pale track all the way to Scaraba. The open dunes will lead you in circles if you stray."],
 		["The track forks just before Scaraba's gate. The town is straight on."]],
 	"visit_rosa": [["Rosa sells water at the Oasis Saloon. Ask her where the well water went."],
@@ -429,7 +507,7 @@ const MOM_TIPS := {
 		["Your father found a beaver tooth in the garden once. We still don't know how it got there."]],
 	"well_wizard": [["A wizard? Down a well? Be nice to him, sweetie. People who live down wells usually have their reasons."],
 		["Grandma says to bring him something. A scone, maybe. Wizards always like scones."]],
-	"water_stone": [["If a wizard says a chest is yours, it's yours, dear. Go and open it."],
+	"water_stone": [["A stone that channels magic? Go and ask the mages nicely, dear. The temple's past Kelpwick."],
 		["The stones on water beasts' heads have always looked like little gems to me. Grandma has a brooch just like one."]],
 	"dale": [["Go back and see the wizard, sweetie. It sounds like he wasn't finished."],
 		["Grandma asks if the wizard is single. I told her to mind her own business."]],
@@ -437,7 +515,7 @@ const MOM_TIPS := {
 		["Grandma wants to know who lives behind that door. Go introduce yourself before she takes the ferry and does it for you."]],
 	"meet_dalton": [["The Scaraba gate watch wants to hear from visiting trainers. Ask for Captain Dalton."],
 		["They showed those Jackals on the news again. Stop at the gate watch before you go looking for them."]],
-	"grubb": [["I was watching TV, and the news showed a Gearheart inspector in Scaraba. Inspector Grubb. He looked like he wanted to tell somebody something."],
+	"grubb": [["I was watching TV, and the news showed a sheriff from Dustwell in Scaraba. Inspector Grubb. He looked like he wanted to tell somebody something."],
 		["Grandma wants you to know that a handbill is just somebody's side of the story. Find out who those twins really are."]],
 	"twins": [["Grandma wants you to know that scared children hide somewhere close to home. Look under Inspector Grubb's house."],
 		["I was watching TV, and the news said the Jackals' bounty on those twins went up again. Find them before the Jackals do."]],
@@ -445,7 +523,7 @@ const MOM_TIPS := {
 		["Captain Reed rang the saloon to say his boat is afloat. You can board when you're ready, dear."]],
 	"well": [["I saw Dustwell on the TV news, sweetie. A drought! The town well's been dry for years. Maybe have a look down it?"],
 		["Grandma says a dry well is never just a dry well. There's always something at the bottom. Usually a cat."]],
-	"torrent": [["I saw a programme about the Temple of Tides, sweetie. They say water mages hid there once, behind a panel only water can open."],
+	"torrent": [["I saw a programme about the Temple of Tides, sweetie. They say water mages hid there once, behind a panel that opens to a hand that can ask water to move."],
 		["Grandma says to look in the chamber with the waterfalls after you've drained it. Old temples love a secret door."]],
 	"river": [["Try Torrent from the rock shelf over the lake's south end, north of Dustwell, sweetie. Then go and see the captain."],
 		["Captain Reed's boat is stuck in the mud. Bring the river back and he'll have you across in time for supper."]],
@@ -542,7 +620,7 @@ const MOM_AHEAD := {
 	"well_rope": "well_main", "well_crumb": "well_main", "well_ladder": "well_main", "well_velvet": "well_main",
 	"well_wizard": "well_main", "water_stone": "well_main", "dale": "well_main",
 	"rafe": "route1", "arena": "tidewater", "marina": "tidewater", "ferry": "route2", "chiefs": "route2", "warden": "kelpwick",
-	"temple": "reef", "desert": "route3", "bandits": "route4", "grubb": "route5", "twins": "route5", "winds": "route5", "north_gate": "sundown", "mine": "copperpick",
+	"temple": "reef", "desert": "route3", "bandits": "route4", "grubb": "route5", "twins": "route5", "winds": "valkoog_road", "north_gate": "sundown", "mine": "copperpick",
 	"gearhart": "route6", "rescue": "route6", "flame": "route7", "jungle": "route8", "relics": "route9", "roots": "route9",
 	"gravenmoor": "route10", "vexmora": "crypt_1",
 }

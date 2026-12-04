@@ -44,6 +44,10 @@ uniform bool scaraba_trail_open = false;
 uniform sampler2D scaraba_trail : filter_linear, repeat_disable;
 uniform vec2 scaraba_size = vec2(1.0);
 uniform float scaraba_depth = 0.0;
+// Per tile (terrain_mesh.gd build): the level its ground stands on, R (on a diagonal, R its high half's and G its low
+// half's). The grounds blend into one another only on one level: never over a cliff's edge.
+uniform bool has_levels = false;
+uniform sampler2D level_map : filter_nearest, repeat_disable;
 
 varying vec3 wpos;
 varying vec3 wnorm;
@@ -105,6 +109,28 @@ int _layer_at(vec2 p) {
 	return int(k.r * 255.0 + 0.5);
 }
 
+// The level of the ground at p (level_map; on a diagonal, of the half p is on).
+float _level_at(vec2 p) {
+	ivec2 t = clamp(ivec2(floor(p - map_origin)), ivec2(0), ivec2(map_size) - 1);
+	vec2 lv = texelFetch(level_map, t, 0).rg;
+	if (lv.r == lv.g) {
+		return lv.r;
+	}
+	int code = int(texelFetch(kind_map, t, 0).b * 255.0 + 0.5);
+	if (code < 5 || code >= 16) {
+		return lv.r;
+	}
+	vec2 f = p - floor(p);
+	bool high = code == 5 ? f.x + f.y <= 1.0 : (code == 6 ? f.x + f.y >= 1.0 : (code == 7 ? f.x >= f.y : f.x <= f.y));
+	return high ? lv.r : lv.g;
+}
+
+// Whether the ground at a and at b are on one level (a ramp, half way up, counts as on both its ends'): a border
+// between them may blend, one over a cliff's edge may not.
+bool _same_level(vec2 a, vec2 b) {
+	return !has_levels || abs(_level_at(a) - _level_at(b)) < 0.55;
+}
+
 // plaza, paving, ice (see VT.GROUND_LAYERS)
 bool _laid(int l) {
 	return l == 2 || l == 7 || l == 8;
@@ -135,8 +161,9 @@ vec3 _soil_mix(vec2 q, vec2 uv, int own) {
 	for (int k = 0; k < 9; k++) {
 		vec2 o = k == 8 ? vec2(0.0) : vec2(cos(float(k) * 0.785398), sin(float(k) * 0.785398)) * SOIL_REACH;
 		int l = _layer_at(c + o);
-		// (grass, water and the rest stand apart: their own edges are drawn elsewhere)
-		if (!_soil(l)) {
+		// (grass, water and the rest stand apart: their own edges are drawn elsewhere; and ground up or down a cliff
+		// is no neighbour)
+		if (!_soil(l) || !_same_level(c + o, q)) {
 			l = own;
 		}
 		for (int s = 0; s < 3; s++) {
@@ -197,6 +224,48 @@ vec2 _edge_at(vec2 q, int own) {
 	return q + j * edge_noise * 2.0 * amp;
 }
 
+// The ground's colour at q (layer `own` there), textured at uv; top: the ground faces up (bare grounds blend softly
+// only there). Its borders with the grounds round it wander, but only into ground on its own level.
+vec3 _ground(vec2 q, vec2 uv, int own, bool top) {
+	vec3 col;
+	if (_grassy(own)) {
+		vec2 at = _edge_at(q, own);
+		// the darker grass (round the trees and hedges, where the long grass grows) melts into the lawn over
+		// half a tile rather than along a line
+		float dark = 0.0;
+		for (int k = 0; k < 4; k++) {
+			vec2 o = vec2(k % 2 == 0 ? -1.0 : 1.0, k < 2 ? -1.0 : 1.0) * 0.26;
+			int l = _same_level(at + o, q) ? _layer_at(at + o) : own;
+			dark += (l == 9 || (!_grassy(l) && own == 9)) ? 0.25 : 0.0;
+		}
+		col = texture(layers, vec3(uv * tex_scale, 0.0)).rgb * mix(tints[0], tints[9], smoothstep(0.0, 1.0, dark));
+		col *= _mottle(q);
+	} else if (_soil(own) && top) {
+		// Soil blending has its own boundary search; the generic one never contributes to its result.
+		col = _soil_mix(q, uv, own);
+	} else {
+		vec2 at = _edge_at(q, own);
+		int ls[4];
+		for (int k = 0; k < 4; k++) {
+			vec2 o = vec2(k % 2 == 0 ? -1.0 : 1.0, k < 2 ? -1.0 : 1.0) * edge_soft * 0.5;
+			int l = _layer_at(at + o);
+			ls[k] = ((_laid(l) || l == 5 || l == 6 || _grassy(l) != _grassy(own) || !_same_level(at + o, q)) && l != own) ? own : l;
+		}
+		int layer = ls[0];
+		bool border = ls[1] != layer || ls[2] != layer || ls[3] != layer;
+		if (border) {
+			col = vec3(0.0);
+			for (int k = 0; k < 4; k++) {
+				col += texture(layers, vec3(uv * tex_scale, float(ls[k]))).rgb * tints[ls[k]];
+			}
+			col *= 0.25;
+		} else {
+			col = texture(layers, vec3(uv * tex_scale, float(layer))).rgb * tints[layer];
+		}
+	}
+	return col;
+}
+
 void fragment() {
 	// (the camera's view only: the sun's shadow pass looks straight down its own orthographic view)
 	if (hole.w > 0.5 && wpos.y > hole.y + 0.3 && PROJECTION_MATRIX[3][3] < 0.5) {
@@ -245,12 +314,10 @@ void fragment() {
 	} else if (cliff) {
 		vec2 face = COLOR.ba * 2.0 - 1.0;
 		if (COLOR.g > 0.5) {
-			// the lip: the ground just back from the edge, mapped from above as it is, rolling over the top
-			int l = _layer_at(wpos.xz - face * 0.4);
-			vec3 col = texture(layers, vec3(wpos.xz * tex_scale, float(l))).rgb * tints[l];
-			if (_grassy(l)) {
-				col *= _mottle(wpos.xz);
-			}
+			// the lip (and the flat cap over a bare edge): the ground just back from the edge, coloured exactly as that
+			// ground is, mapped from above, rolling over the top (back far enough to be on the top past the lip's reach)
+			vec2 back = wpos.xz - face * 0.32;
+			vec3 col = _ground(back, wpos.xz, _layer_at(back), true);
 			// its underside, turned away from the sky, a little darker
 			ALBEDO = col * mix(0.72, 1.0, clamp(wnorm.y * 1.5 + 0.5, 0.0, 1.0));
 		} else if (COLOR.g > 0.25) {
@@ -275,42 +342,7 @@ void fragment() {
 			ALBEDO = col * cliff_tint * mix(1.0, 0.6, COLOR.r);
 		}
 	} else {
-		vec3 col;
-		if (_grassy(own)) {
-			vec2 at = _edge_at(q, own);
-			// the darker grass (round the trees and hedges, where the long grass grows) melts into the lawn over
-			// half a tile rather than along a line
-			float dark = 0.0;
-			for (int k = 0; k < 4; k++) {
-				vec2 o = vec2(k % 2 == 0 ? -1.0 : 1.0, k < 2 ? -1.0 : 1.0) * 0.26;
-				int l = _layer_at(at + o);
-				dark += (l == 9 || (!_grassy(l) && own == 9)) ? 0.25 : 0.0;
-			}
-			col = texture(layers, vec3(uv * tex_scale, 0.0)).rgb * mix(tints[0], tints[9], smoothstep(0.0, 1.0, dark));
-			col *= _mottle(q);
-		} else if (_soil(own) && n.y > 0.6) {
-			// Soil blending has its own boundary search; the generic one never contributes to its result.
-			col = _soil_mix(q, uv, own);
-		} else {
-			vec2 at = _edge_at(q, own);
-			int ls[4];
-			for (int k = 0; k < 4; k++) {
-				vec2 o = vec2(k % 2 == 0 ? -1.0 : 1.0, k < 2 ? -1.0 : 1.0) * edge_soft * 0.5;
-				int l = _layer_at(at + o);
-				ls[k] = ((_laid(l) || l == 5 || l == 6 || _grassy(l) != _grassy(own)) && l != own) ? own : l;
-			}
-			int layer = ls[0];
-			bool border = ls[1] != layer || ls[2] != layer || ls[3] != layer;
-			if (border) {
-				col = vec3(0.0);
-				for (int k = 0; k < 4; k++) {
-					col += texture(layers, vec3(uv * tex_scale, float(ls[k]))).rgb * tints[ls[k]];
-				}
-				col *= 0.25;
-			} else {
-				col = texture(layers, vec3(uv * tex_scale, float(layer))).rgb * tints[layer];
-			}
-		}
+		vec3 col = _ground(q, uv, own, n.y > 0.6);
 		if (scaraba_trail_open && (own == 3 || own == 1) && q.y >= 0.0 && q.y <= scaraba_size.y) {
 			float trail = texture(scaraba_trail, q / scaraba_size).r;
 			vec3 pale_sand = texture(layers, vec3(uv * tex_scale, 3.0)).rgb * tints[3] * vec3(1.33, 1.50, 1.73);

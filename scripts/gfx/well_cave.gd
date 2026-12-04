@@ -1054,6 +1054,8 @@ func _box(at: Vector3, size: Vector3, mat: Material) -> void:
 ## (Dibble's, until Nub's key turns in it) is boarded with planks.
 func _doorways() -> void:
 	for p: Vector2i in map.get("exits", {}):
+		if rb.has_flights(map) and _code(p) in [MapGen.STAIRS_UP, MapGen.STAIRS_DOWN]:
+			continue
 		var ex: Dictionary = map["exits"][p]
 		var y := _door_level(p)
 		var dark := StandardMaterial3D.new()
