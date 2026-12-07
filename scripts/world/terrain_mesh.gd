@@ -18,7 +18,10 @@ extends RefCounted
 ## and below it the rock stands in upright, rounded flutes, coloured and textured by the biome's look
 ## (WorldDB.CLIFF_LOOKS), darker towards its foot. Only grass rolls over a cliff's top: a path or sand at the edge
 ## meets the rock in a sharp edge, capped flat out to the flutes so nobody sees down behind the face. Faces meeting at a corner share their end, mitred, so the lip and the
-## rock run on round it unbroken. In a town that wants them, the cliffs are straight stone retaining walls instead.
+## rock run on round it unbroken, and so it stays where a corner steps from one level to the next: every face ending at
+## a corner takes the one direction their own outward lines add up to, whatever height its top stands at, so a step's
+## ends close on one another as an even corner's do. In a town that wants them, the cliffs are straight stone retaining
+## walls instead.
 ## Where a river runs over a cliff, it falls down it as a sheet of water, in front of smooth rock.
 ## The ground carries on MARGIN tiles past the map's edge (copying the edge tiles), so there is no drop-off.
 
@@ -768,6 +771,9 @@ func _faces(parent: Node3D, slice_us: int, slice: Array) -> Dictionary:
 	var out := {}
 	var ends := {}
 	var tall_ends := {}
+	var corner_dirs := {}
+	var corner_outs := {}
+	var end_counts := {}
 	var all := []
 	var x_end := w + MARGIN
 	var z_end := h + MARGIN
@@ -841,6 +847,17 @@ func _faces(parent: Node3D, slice_us: int, slice: Array) -> Dictionary:
 				for k in [0, 2]:
 					var key := _end_key(f["top"][k])
 					ends[key] = ends.get(key, Vector3.ZERO) + (f["out"] as Vector3)
+					# every face ending at a corner, whatever level its top stands on: a corner's faces share one
+					# direction to stand out in, so a step's corner closes as an even one's does (a face running on in
+					# line with another counts once, or the corner would lean towards the side that has two)
+					var plan := Vector2i(key.x, key.z)
+					end_counts[key] = int(end_counts.get(key, 0)) + 1
+					var facing := Vector3i(roundi((f["out"] as Vector3).x * 4.0), roundi((f["out"] as Vector3).y * 4.0), roundi((f["out"] as Vector3).z * 4.0))
+					if not corner_outs.has(plan):
+						corner_outs[plan] = {}
+					if not (corner_outs[plan] as Dictionary).has(facing):
+						corner_outs[plan][facing] = true
+						corner_dirs[plan] = corner_dirs.get(plan, Vector3.ZERO) + (f["out"] as Vector3)
 					if tall:
 						tall_ends[key] = tall_ends.get(key, Vector3.ZERO) + (f["out"] as Vector3)
 		if slice_us > 0 and Time.get_ticks_usec() - slice[0] >= slice_us:
@@ -858,7 +875,9 @@ func _faces(parent: Node3D, slice_us: int, slice: Array) -> Dictionary:
 		var cliff_ends := [false, false]
 		for k in [0, 2]:
 			var key := _end_key(f["top"][k])
-			var m: Vector3 = ends[key]
+			# (a face alone at its end stands on a step above or below its neighbour, so its top doesn't match the
+			# corner's: it takes the direction all the corner's faces share, and they close on one another)
+			var m: Vector3 = corner_dirs.get(Vector2i(key.x, key.z), ends[key]) if int(end_counts.get(key, 0)) == 1 else ends[key]
 			# At a crest corner the bank's cliff joins only other cliffs, and the channel's grass edge keeps to its own
 			# line, so neither leans out over the falling water in a spike.
 			if crest_corners.has(Vector2i(key.x, key.z)) and tall_ends.has(key):

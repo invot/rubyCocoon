@@ -3272,7 +3272,16 @@ func _bookcase_materials(mi: MeshInstance3D) -> void:
 func _furniture() -> void:
 	for part in furniture_groups(map):
 		if part["kind"] != "rug":
+			var first := parent.get_child_count()
 			_place(part["kind"], part["tiles"])
+			# (what each piece added, tagged "kind~x~y~w~h~yaw": DunGen's exporter hands the pieces over one by one,
+			# so its 3D view can move them without a rebuild; tools/debug/dungeon_export.gd)
+			if parent.get_child_count() > first:
+				var lay := furniture_layout(map, part["kind"], part["tiles"])
+				var tag := "%s~%d~%d~%d~%d~%d" % [part["kind"], lay["lo"].x, lay["lo"].y, int(lay["size"].x), int(lay["size"].y),
+					posmod(roundi(rad_to_deg(float(lay["yaw"]))), 360)]
+				for i in range(first, parent.get_child_count()):
+					parent.get_child(i).set_meta("furniture_part", tag)
 
 
 ## Old r tiles locate an area rug; they no longer stretch a narrow carpet mesh along their bounding box.
@@ -3452,6 +3461,13 @@ static func furniture_layout(m: Dictionary, kind: String, group: Array) -> Dicti
 	elif k.get("free", false) and size.y > size.x:
 		yaw = PI / 2.0
 	yaw = float(m.get("room", {}).get("furniture_yaws", {}).get(lo, yaw))
+	# a turn set in DunGen ("prop_yaws", map_loader.gd's "furniture_turns"): it faces that way, its back to whatever
+	# wall is behind it now
+	var turns: Dictionary = m.get("room", {}).get("furniture_turns", {})
+	if turns.has(lo):
+		yaw = float(turns[lo])
+		back = Vector2i(roundi(-sin(yaw)), roundi(-cos(yaw)))
+		against = group.any(func(q): return _walled(m, q + back) and not group.has(q + back))
 	return {"lo": lo, "size": size, "back": back, "against": against, "yaw": yaw, "table_facing": table_facing,
 		"lounge_table": lounge_table}
 

@@ -1071,6 +1071,13 @@ static func _interior(id: String, flags: Dictionary) -> Dictionary:
 	m["name"] = b["name"]
 	m["building"] = b
 	m["parent"] = parent
+	# DunGen's prop turns, [[x, y, degrees]] by a piece's top-left tile (room_builder.gd furniture_layout)
+	if room.has("prop_yaws"):
+		var turns := {}
+		for e in room["prop_yaws"]:
+			turns[Vector2i(int(e[0]), int(e[1]))] = deg_to_rad(float(e[2]))
+		room = room.duplicate()
+		room["furniture_turns"] = turns
 	m["room"] = room
 	m["room_key"] = key
 	m["floor_num"] = fl
