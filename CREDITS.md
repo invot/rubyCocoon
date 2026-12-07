@@ -374,7 +374,7 @@ Most tracks appear to be by **Kevin MacLeod (incompetech.com)**, licensed under 
 Attribution 4.0 (http://creativecommons.org/licenses/by/4.0/). Please confirm each one:
 Adventures in Adventureland, Ancient Rite, At Launch, Derp Nugget, Desert City, Ether Vox,
 Ethernight Club, Farting Around, Half Mystery, Hep Cats, Industrious Ferret, Journey To Ascend,
-Magic Scout - Cottages, Magic Scout - Manor, Nerves (the title screen), Pleasant Porridge, Poofy Reel, Rising Tide,
+Magic Scout - Cottages, Magic Scout - Manor, Nerves, Pleasant Porridge, Poofy Reel, Rising Tide,
 Rising Tide (faster), Screen Saver, Unanswered Questions, Wholesome, Wind of the Rainforest
 (trimmed to a 5-minute loop).
 
@@ -385,6 +385,9 @@ Attribution 4.0, plays while the Codex runs a lesson in battle. User-supplied so
 *Space Jazz* by **Kevin MacLeod** (incompetech.com, 2021, per the supplied MP3's metadata), Creative Commons
 Attribution 4.0, plays in the character creator. User-supplied source: `Space Jazz.mp3`; game copy:
 `assets/audio/music/space_jazz.mp3`.
+
+The title screen uses the supplied `ruby-intro.mp3`, tagged *idea do do do* by **tetragammon**.
+The game copy is `assets/audio/music/ruby_intro.mp3`.
 
 From Pixabay (Pixabay Content License):
 - "The Return of the 8-bit Era" by DJARTMUSIC

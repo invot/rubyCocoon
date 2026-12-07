@@ -12,7 +12,7 @@ const BATTLE_AUDIO := "res://assets/audio/battle/"
 
 ## Music keys -> track files. world_db.gd / main.gd decide which key plays where.
 const TRACKS := {
-	"title": "nerves",
+	"title": "ruby_intro",
 	"ending": "journey_to_ascend",
 	"home": "pennsylvania_rose",
 	"coast": "adventures_in_adventureland",

@@ -236,7 +236,7 @@ The title menu appears immediately over sixteen detailed landscape scenes (`scri
 
 ### Music
 
-- The title screen plays *Nerves*; the character creator plays *Space Jazz*, and backing out of it brings *Nerves* back. Browser audio starts after a click, tap or key press; runtime Music and SFX buses grow through `AudioServer.bus_count` to preserve the web sample driver's route to the speakers (Godot 4.7's `add_bus()` append path disconnects it).
+- The title screen loops the supplied `ruby-intro.mp3`. The character creator plays *Space Jazz*. Backing out of the creator brings the title music back. Browser audio starts after a click, tap or key press; runtime Music and SFX buses grow through `AudioServer.bus_count` to preserve the web sample driver's route to the speakers (Godot 4.7's `add_bus()` append path disconnects it).
 - Normal battles use *Rising Tide*; bosses use *Rising Tide (faster)*; Codex lessons use *Bit Quest*. Bosses are temple guardians, arena masters, Bart the Jackal, Gearheart, Nyx and Vexmora.
 - Cocoon Cove plays *Pennsylvania Rose*; Bellerive plays *Andreas Theme*; Gearheart Tower plays *Krampus Workshop*.
 - Every region and kind of room has its own track; see `TRACKS` in `scripts/autoload/sfx.gd` and `MAP_MUSIC` / `ROOM_MUSIC` in `world_db.gd`.
