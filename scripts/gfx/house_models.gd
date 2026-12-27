@@ -847,14 +847,6 @@ static func _tile_colour(tile: String) -> Color:
 static func _planters(node: Node3D, p: Dictionary) -> void:
 	var door: Vector3 = p["door_at"]
 	var ds: Vector2 = p["door_size"]
-	var box := BoxMesh.new()
-	box.size = Vector3(0.62, 0.24, 0.26)
-	if not _mats.has("planter"):
-		var wood := StandardMaterial3D.new()
-		wood.albedo_color = Color("#7a5232")
-		wood.roughness = 1.0
-		_mats["planter"] = wood
-	box.material = _mats["planter"]
 	var seed := int(absf(door.x) * 100.0) + int(p["key"].hash())
 	var st: Dictionary = p.get("steps", {})
 	for side in [-1.0, 1.0]:
@@ -864,14 +856,26 @@ static func _planters(node: Node3D, p: Dictionary) -> void:
 		if not st.is_empty() and x > (st["rect"] as Rect2).position.x and x < (st["rect"] as Rect2).end.x:
 			floor_y = float(st["y"])
 		var b := MeshInstance3D.new()
-		b.mesh = box
-		b.position = Vector3(x, floor_y + 0.12, door.z + 0.16)
+		b.mesh = _planter(posmod(seed + int(side), 4))
+		b.position = Vector3(x, floor_y, door.z + 0.16)
 		node.add_child(b)
-		var f := MeshInstance3D.new()
-		f.mesh = VP.flowers(posmod(seed + int(side), 4))
-		f.scale = Vector3(0.6, 0.9, 0.24)
-		f.position = Vector3(x, floor_y + 0.24, door.z + 0.16)
-		node.add_child(f)
+
+
+## One rounded planter heaped with round leaves and blooms, its foot on the ground.
+static func _planter(variant: int) -> Mesh:
+	var key := "planter:%d" % variant
+	if not _mats.has(key):
+		# (loaded here: voxel_buildings.gd preloads this script)
+		var k = load("res://scripts/gfx/voxel_buildings.gd").Kit.new()
+		k.soft = true
+		k.box("planks", Vector3(0, 0.12, 0), Vector3(0.62, 0.24, 0.26), Color("#7a5232"))
+		var bloom: Color = [Color("#e8567a"), Color("#f2b63d"), Color("#a06cd5"), Color("#f4f0e8")][variant]
+		for i in 4:
+			var at := Vector3(-0.21 + i * 0.14, 0.27, 0.0)
+			k.blob("color", at, Vector3(0.11, 0.09, 0.12), Color("#4f8a44"))
+			k.blob("color", at + Vector3(0.02, 0.08 + 0.02 * (i % 2), 0.05 - 0.04 * (i % 2)), Vector3.ONE * 0.05, bloom)
+		_mats[key] = k.mesh()
+	return _mats[key]
 
 
 ## A larger house for the outskirts (past the edge of a town map, behind its hedges): no plot to fit, so it keeps its

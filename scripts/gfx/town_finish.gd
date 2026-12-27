@@ -3,6 +3,7 @@ extends RefCounted
 ## the procedural building kit's surfaces, textured wall paint and painted shop boards.
 
 const Details = preload("res://scripts/gfx/cove_details.gd")
+const HouseBuilder = preload("res://scripts/gfx/house_builder.gd")
 const Stucco = preload("res://scripts/gfx/cove_stucco.gdshader")
 ## kit surface: the detail material it takes (cove_details.gd SURFACES)
 const KIT := {"planks": "detail_wood", "stone": "detail_stone", "brick": "detail_brick",
@@ -44,6 +45,35 @@ static func timber(colour: Color) -> ShaderMaterial:
 		mat.set_shader_parameter("tint", colour)
 		_kit[key] = mat
 	return _kit[key]
+
+
+## The house builder's wall materials, smooth: the pixel textures of voxel_textures.gd swapped for soft painted maps.
+## Plaster stays flat paint. kind: [texture, repeats per unit]
+const HOUSE_WALLS := {"brick": ["brick", 0.9], "stone": ["ashlar", 0.6], "stone_dark": ["ashlar", 0.6],
+	"planks": ["siding", 0.68], "planks_v": ["wood", 0.8], "wood_dark": ["wood", 0.8], "timber": ["wood", 0.8],
+	"bamboo": ["wood", 1.1], "tin": ["tin", 0.8], "plaster": ["", 1.0], "adobe": ["", 1.0]}
+
+
+static func house_wall(kind: String, colour: Color) -> Material:
+	if not HOUSE_WALLS.has(kind):
+		return HouseBuilder.wall_material(kind, colour)
+	var key := "house:" + kind + colour.to_html()
+	if not _walls.has(key):
+		var map: String = HOUSE_WALLS[kind][0]
+		var mat := StandardMaterial3D.new()
+		mat.albedo_color = colour
+		mat.roughness = 0.92
+		if map != "":
+			mat.albedo_texture = load(Details.TEX + map + ".png")
+			mat.normal_enabled = true
+			mat.normal_texture = load(Details.TEX + map + "_n.png")
+			mat.normal_scale = 0.6
+			mat.uv1_triplanar = true
+			mat.uv1_world_triplanar = true
+			mat.uv1_triplanar_sharpness = 8.0
+			mat.uv1_scale = Vector3.ONE * float(HOUSE_WALLS[kind][1])
+		_walls[key] = mat
+	return _walls[key]
 
 
 ## Shingles in `colour` for a kit roof surface.

@@ -239,6 +239,11 @@ class Kit:
 		return Vector2(-p.z * signf(n.x), -p.y)
 
 	func mesh() -> ArrayMesh:
+		# a rounded kit is a town's building: its flat surfaces take the shared textures too (town_finish.gd)
+		if soft:
+			var dressed := material_overrides.duplicate()
+			TownFinish.dress(self)
+			material_overrides.merge(dressed, true)
 		var m := ArrayMesh.new()
 		for key in surf:
 			var arr: Array = surf[key]
@@ -299,6 +304,7 @@ static func build(b: Dictionary, style_name: String) -> Node3D:
 			_rafe_flute_sign(house, b, hp0["door_at"].y + hp0["door_size"].y / 2.0 + 0.65)
 		if locked:
 			var lk := Kit.new()
+			lk.soft = true
 			var hp: Dictionary = b["house_plan"]
 			var ds: Vector2 = hp["door_size"]
 			_door_lock(lk, hp["door_at"], ds.x, ds.y)
@@ -341,6 +347,7 @@ static func build(b: Dictionary, style_name: String) -> Node3D:
 	var extras := []
 	if kit_mesh == null:
 		var kit := Kit.new()
+		kit.soft = true
 		var rng := RandomNumberGenerator.new()
 		rng.seed = key.hash()
 		match shop:
@@ -466,6 +473,7 @@ static func _pack_building(node: Node3D, b: Dictionary, style_name: String, st: 
 	var shrine := shop == "center"
 	var look: Dictionary = PACK_LOOKS.get(shop, SHOP_LOOKS.get(style_name, SHOP_LOOKS["town"]))
 	var k := Kit.new()
+	k.soft = true
 	var trim := Color(look.get("trim", st["trim"])) if commercial else Color(st["trim"])
 	var base := Color(st["base"])
 	var lift := 0.0
@@ -503,8 +511,8 @@ static func _pack_building(node: Node3D, b: Dictionary, style_name: String, st: 
 			ground = [ground[0], paint]
 		if String(upper[0]) in ["plaster", "timber", "adobe", "planks_v", "planks"]:
 			upper = [upper[0], paint]
-	var gmat: Material = HouseBuilder.wall_material(String(ground[0]), Color(ground[1]))
-	var umat: Material = HouseBuilder.wall_material(String(upper[0]), Color(upper[1]))
+	var gmat: Material = TownFinish.house_wall(String(ground[0]), Color(ground[1]))
+	var umat: Material = TownFinish.house_wall(String(upper[0]), Color(upper[1]))
 	var floors := int(look["floors"]) if commercial else (2 if (w >= 4 and rng.randf() < 0.55) or shop == "home" else 1)
 	# (one with a street close behind it is kept to one storey: see world.gd _plan_houses)
 	if b.get("low", false):
@@ -560,12 +568,17 @@ static func _pack_building(node: Node3D, b: Dictionary, style_name: String, st: 
 		# the awning's valance
 		k.box("color", Vector3(0, ay - 0.5, front + 0.86), Vector3(w - 0.4, 0.16, 0.03), brand.darkened(0.15))
 		# the sign board, above the awning
-		k.box("planks", Vector3(door_lx, y0 + 2.62, front + 0.05), Vector3(SIGN_SIZE.x, SIGN_SIZE.y, 0.08), trim)
-		k.box("color", Vector3(door_lx, y0 + 2.62, front + 0.09), Vector3(SIGN_SIZE.x - 0.18, SIGN_SIZE.y - 0.12, 0.02), brand.darkened(0.25))
-		var icon := MeshInstance3D.new()
-		icon.mesh = VP.icon(shop)
-		icon.position = Vector3(door_lx, y0 + 2.6, _on_face(icon.mesh, front + 0.1))
-		node.add_child(icon)
+		var board := TownFinish.board(shop, SIGN_SIZE)
+		if board != null:
+			board.position = Vector3(door_lx, y0 + 2.62, front + 0.1)
+			node.add_child(board)
+		else:
+			k.box("planks", Vector3(door_lx, y0 + 2.62, front + 0.05), Vector3(SIGN_SIZE.x, SIGN_SIZE.y, 0.08), trim)
+			k.box("color", Vector3(door_lx, y0 + 2.62, front + 0.09), Vector3(SIGN_SIZE.x - 0.18, SIGN_SIZE.y - 0.12, 0.02), brand.darkened(0.25))
+			var icon := MeshInstance3D.new()
+			icon.mesh = VP.icon(shop)
+			icon.position = Vector3(door_lx, y0 + 2.6, _on_face(icon.mesh, front + 0.1))
+			node.add_child(icon)
 	else:
 		# a lamp on the wall by the door (the interior pack's sconce)
 		var lamp: Mesh = load("res://assets/interiors/wall_light.res") if ResourceLoader.exists("res://assets/interiors/wall_light.res") else null
@@ -617,6 +630,7 @@ const AWNING_DROP := 0.16
 ## with the shop's icon, so a shop reads as a shop from across the square.
 static func _shop_front(node: Node3D, plan: Dictionary, shop: String, st: Dictionary) -> void:
 	var k := Kit.new()
+	k.soft = true
 	var brand := Color(SHOP_ROOF.get(shop, "#c84040"))
 	var trim := Color(st["trim"])
 	var door: Vector3 = plan["door_at"]
@@ -666,7 +680,7 @@ static func _shop_front(node: Node3D, plan: Dictionary, shop: String, st: Dictio
 		sign_z = front + depth - 0.06
 	# a town with painted boards (Cocoon Cove, cove_buildings.gd) hangs one instead of the pixel icon
 	var painted := "res://assets/exteriors/cove_detail/sign_%s.png" % shop
-	if plan.get("painted_sign", false) and ResourceLoader.exists(painted):
+	if ResourceLoader.exists(painted):
 		var awning := MeshInstance3D.new()
 		awning.mesh = k.mesh()
 		node.add_child(awning)
@@ -859,8 +873,9 @@ static func _pack_skytower(node: Node3D, st: Dictionary, w: float, d: float, doo
 	hb.d = d
 	hb.curtained_windows = scaraba
 	var k := Kit.new()
+	k.soft = true
 	var trim := Color("#bb875e") if scaraba else Color(st["trim"])
-	var mat: Material = HouseBuilder.wall_material(ScarabaTrim.CLAY if scaraba else String(st["wall"][0]), Color(st["wall"][1]))
+	var mat: Material = TownFinish.house_wall(ScarabaTrim.CLAY if scaraba else String(st["wall"][0]), Color(st["wall"][1]))
 	# centred on the door, so the front face (and its door) stands on the door's tile
 	var c := Vector2(clampf(door_lx, -w / 2.0 + 1.5, w / 2.0 - 1.5), 0.0)
 	var r0 := (d / 2.0 - HouseBuilder.INSET) / cos(PI / 8.0)
@@ -998,8 +1013,9 @@ static func _pack_arena(node: Node3D, style_name: String, w: float, d: float, do
 	var dark := stone.darkened(0.22)
 	var brand := Color("#c8a030")
 	var flags := [Color("#c83a3a"), Color("#3a6ac8"), Color("#e8c040")]
-	var mat: Material = HouseBuilder.wall_material(finish, stone)
+	var mat: Material = TownFinish.house_wall(finish, stone)
 	var k := Kit.new()
+	k.soft = true
 	var hb = HouseBuilder.new()
 	hb.stone_windows = true
 	hb.curtained_windows = scaraba
@@ -1134,8 +1150,9 @@ static func _pack_electronics(node: Node3D, w: float, d: float, door_lx: float, 
 	var steel := Color("#9aa2ae")
 	var brand := Color("#3a6ab0")
 	var neon := Color("#5af0ff")
-	var mat: Material = HouseBuilder.wall_material("plaster", render)
+	var mat: Material = TownFinish.house_wall("plaster", render)
 	var k := Kit.new()
+	k.soft = true
 	var hb = HouseBuilder.new()
 	hb.node = node
 	hb.w = w
@@ -1419,10 +1436,11 @@ static func _pack_ceo_tower(node: Node3D, w: float, d: float, door_lx: float, lo
 	var brick := Color("#8a3a2a")
 	var brass := Color("#c8a040")
 	var k := Kit.new()
+	k.soft = true
 	k.box("stone", Vector3(0, 0.12, 0), Vector3(w - 0.08, 0.24, d - 0.08), Color("#5a5a62"))
 	k.box("stone", Vector3(door_lx, 0.07, d / 2.0 + 0.12), Vector3(1.6, 0.14, 0.4), Color("#6a6a72"))
-	var mat: Material = HouseBuilder.wall_material("brick", brick)
-	var upper: Material = HouseBuilder.wall_material("brick", brick.darkened(0.1))
+	var mat: Material = TownFinish.house_wall("brick", brick)
+	var upper: Material = TownFinish.house_wall("brick", brick.darkened(0.1))
 	var y := 0.24
 	# [width, depth, storeys]
 	var tiers := [[w, d, 2], [w - 1.6, d - 1.6, 1], [maxf(2.2, w - 3.0), maxf(2.2, d - 3.0), 1]]
@@ -1533,6 +1551,7 @@ static func _tide_temple(node: Node3D, w: float, d: float, door_lx: float) -> vo
 	# empty sanctuary behind it never shows
 	var dz := 1.45 - 9.04 + bb.end.z
 	var dk := Kit.new()
+	dk.soft = true
 	dk.box("color", Vector3(0, 3.75, dz), Vector3(3.9, 1.9, 0.05), Color("#050608"))
 	var dark := MeshInstance3D.new()
 	dark.mesh = dk.mesh()
@@ -1578,9 +1597,10 @@ static func _tide_growth(node: Node3D, s: float, fz: float) -> void:
 ## at the front corners, three storeys of small windows each, with pyramid spires.
 static func _pack_cathedral(node: Node3D, w: float, d: float, door_lx: float, locked: bool) -> void:
 	var stone := Color("#6a6a74")
-	var mat: Material = HouseBuilder.wall_material("stone_dark", stone)
-	var tmat: Material = HouseBuilder.wall_material("stone_dark", stone.lightened(0.06))
+	var mat: Material = TownFinish.house_wall("stone_dark", stone)
+	var tmat: Material = TownFinish.house_wall("stone_dark", stone.lightened(0.06))
 	var k := Kit.new()
+	k.soft = true
 	k.box("stone", Vector3(0, 0.12, 0), Vector3(w - 0.08, 0.24, d - 0.08), Color("#4a4a52"))
 	k.box("stone", Vector3(door_lx, 0.07, d / 2.0 + 0.12), Vector3(2.0, 0.14, 0.4), Color("#5a5a62"))
 	# the nave, set back a little behind the towers' fronts
@@ -1602,6 +1622,7 @@ static func _pack_cathedral(node: Node3D, w: float, d: float, door_lx: float, lo
 	y += HouseBuilder.STOREY
 	hb.finish()
 	var nk := Kit.new()
+	nk.soft = true
 	_roof(nk, "steep", nw, nd, y, "slate", Color("#2e2e3a"), "stone_dark", stone, Color("#3a3a42"))
 	var nmi := MeshInstance3D.new()
 	nmi.mesh = nk.mesh()
@@ -1634,7 +1655,7 @@ static func _pack_cathedral(node: Node3D, w: float, d: float, door_lx: float, lo
 	torus.rings = 16
 	torus.ring_segments = 6
 	ring.mesh = torus
-	ring.material_override = HouseBuilder.wall_material("stone", Color("#8a8a92"))
+	ring.material_override = TownFinish.house_wall("stone", Color("#8a8a92"))
 	ring.rotation.x = PI / 2.0
 	ring.position = glass.position + Vector3(0, 0, 0.03)
 	node.add_child(ring)
@@ -1662,6 +1683,7 @@ static func _pack_cathedral(node: Node3D, w: float, d: float, door_lx: float, lo
 			ty += HouseBuilder.STOREY
 		tb.finish()
 		var tk := Kit.new()
+		tk.soft = true
 		tk.box("stone", Vector3(0, ty + 0.1, 0), Vector3(1.75, 0.2, 1.75), Color("#5a5a64"))
 		_hip(tk, 1.5, 1.5, ty + 0.2, 3.0, 0.15, false, "slate", Color("#2e2e3a"), Color("#3a3a42"))
 		var tmi := MeshInstance3D.new()
@@ -1686,6 +1708,7 @@ static func _well(node: Node3D, w: float, d: float, full: bool) -> void:
 		# (the shaft's floor is 0.26 up; its stone ring, 0.55 high and about 0.52 round inside, stands 0.2 west and 0.1
 		# south of the model's middle, its crank sticking out east: the water stands round, just under the ring's top)
 		var k := Kit.new()
+		k.soft = true
 		var c := Vector3(-0.205, 0.46, 0.1) * mi.scale
 		var r := 0.56 * mi.scale.x
 		for i in 16:
@@ -1702,6 +1725,7 @@ static func _well(node: Node3D, w: float, d: float, full: bool) -> void:
 ## brace either side), a lantern on the frame, and crates and barrels stacked outside. `fz` is the rock's front face.
 static func _mine_entrance(node: Node3D, door_lx: float, fz: float) -> void:
 	var k := Kit.new()
+	k.soft = true
 	var timber := Color("#6a4a2a")
 	k.box("color", Vector3(door_lx, 1.1, fz - 0.6), Vector3(1.3, 2.2, 1.6), Color("#0a0806"))
 	for sx in [-1.0, 1.0]:
@@ -1742,6 +1766,7 @@ static func _mine_entrance(node: Node3D, door_lx: float, fz: float) -> void:
 ## The terrain meshes form the mouth. This recess sits entirely behind the cliff face.
 static func _cliff_cave_recess(node: Node3D, x: float, z: float) -> void:
 	var stone := Kit.new()
+	stone.soft = true
 	var rock := Color("#614237")
 	stone.box("ground_rock", Vector3(x, -0.054, z - 0.84), Vector3(2.5, 0.1, 1.68), rock)
 	for side in [-1, 1]:
@@ -1847,7 +1872,9 @@ static func _shop(k: Kit, w: float, d: float, st: Dictionary, look: Dictionary, 
 				# a window box of flowers
 				k.box("planks", p + Vector3(0, -0.45, 0.14), Vector3(0.6, 0.14, 0.14), Color("#7a5232"))
 				for f in 3:
-					k.box("color", p + Vector3(-0.2 + f * 0.2, -0.34, 0.15), Vector3(0.1, 0.1, 0.1), Color.from_hsv(rng.randf(), 0.6, 0.95))
+					var at := p + Vector3(-0.2 + f * 0.2, -0.35, 0.15)
+					k.blob("color", at, Vector3(0.11, 0.07, 0.09), Color("#4f8a44"))
+					k.blob("color", at + Vector3(0, 0.05, 0.03), Vector3.ONE * 0.055, Color.from_hsv(rng.randf(), 0.6, 0.95))
 		if d >= 3:
 			for sx in [-1, 1]:
 				_window(k, Vector3(sx * ww / 2.0, wy + G + U * 0.52, jet / 2.0), Vector3(sx, 0, 0), trim, glass)
@@ -2025,6 +2052,7 @@ static func _temple(k: Kit, w: float, d: float) -> float:
 ## back into the ruin, so the doorway is part of the temple rather than a dark slab standing in front of it.
 static func _temple_gate(d: float, door_lx: float, glow: Color) -> ArrayMesh:
 	var k := Kit.new()
+	k.soft = true
 	var stone := Color("#8a7260")
 	var fz := d / 2.0 - 0.05
 	# sized for people: a doorway 1.2 wide and 2.2 high
@@ -2052,6 +2080,7 @@ static func _sign_face(shop: String, d: float) -> float:
 ## Rafe's landmark: a large golden flute on a teal board, above the door and in front of the porch roof.
 static func _rafe_flute_sign(node: Node3D, b: Dictionary, height: float) -> void:
 	var k := Kit.new()
+	k.soft = true
 	var gold := Color("#ffd15c")
 	k.box("color", Vector3.ZERO, Vector3(2.3, 0.86, 0.14), Color("#b88a38"), true)
 	k.box("color", Vector3(0, 0, 0.08), Vector3(2.14, 0.7, 0.06), Color("#245e66"), true)
@@ -2183,7 +2212,6 @@ static func _rust_shack(w: float, d: float, door_lx: float) -> Node3D:
 	for f in 3:
 		k.blob("color", Vector3(cx - 0.15 + f * 0.15, 0.5, hd + 0.4), Vector3.ONE * 0.085, Color("#e04030") if f != 1 else Color("#f0f0e8"))
 	var mi := MeshInstance3D.new()
-	TownFinish.dress(k)
 	mi.mesh = k.mesh()
 	node.add_child(mi)
 	return node
