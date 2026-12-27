@@ -1,23 +1,23 @@
 {
-	"res://assets/baked_meshes/shared/shader_material_35.res": {
+	"res://assets/baked_meshes/shared/shader_material_22.res": {
 		"clouds": "glass_sky"
 	},
-	"res://assets/baked_meshes/shared/standard_material_3d_25.res": {
+	"res://assets/baked_meshes/shared/standard_material_3d_12.res": {
 		"albedo_texture": "planks_v"
 	},
-	"res://assets/baked_meshes/shared/standard_material_3d_26.res": {
+	"res://assets/baked_meshes/shared/standard_material_3d_13.res": {
 		"albedo_texture": "res:res://assets/props/stone_fence.res::ImageTexture_q6w64"
 	},
-	"res://assets/baked_meshes/shared/standard_material_3d_36.res": {
+	"res://assets/baked_meshes/shared/standard_material_3d_23.res": {
 		"albedo_texture": "res:res://assets/exteriors/cove_house_2.res::ImageTexture_kc02e"
 	},
-	"res://assets/baked_meshes/shared/standard_material_3d_41.res": {
+	"res://assets/baked_meshes/shared/standard_material_3d_28.res": {
 		"albedo_texture": "res:res://assets/exteriors/cove_house_3.res::ImageTexture_3yyuj"
 	},
-	"res://assets/baked_meshes/shared/standard_material_3d_57.res": {
+	"res://assets/baked_meshes/shared/standard_material_3d_44.res": {
 		"albedo_texture": "res:res://assets/props/iron_fence.res::ImageTexture_uv3pu"
 	},
-	"res://assets/baked_meshes/shared/standard_material_3d_78.res": {
+	"res://assets/baked_meshes/shared/standard_material_3d_65.res": {
 		"albedo_texture": "res:res://assets/props/ice_block.res::ImageTexture_e0nha"
 	}
 }

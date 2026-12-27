@@ -107,6 +107,7 @@ static func _townhouse(node: Node3D, b: Dictionary, w: float, d: float, door_lx:
 	hb.d = d
 	hb.rng.seed = rng.randi()
 	var k := VBld.Kit.new()
+	k.soft = true
 	var brick := not commercial and shop != "uncle" and rng.randf() < 0.3
 	var paint := Color(STUCCO[rng.randi_range(0, STUCCO.size() - 1)])
 	if shop == "electronics":
@@ -349,10 +350,14 @@ static func _gallery_roof(k: VBld.Kit, w: float, zf: float, top: float) -> void:
 ## A fern in a hanging basket.
 static func _fern(k: VBld.Kit, p: Vector3) -> void:
 	k.box("color", p + Vector3(0, 0.3, 0), Vector3(0.015, 0.3, 0.015), IRON)
-	k.box("color", p + Vector3(0, 0.08, 0), Vector3(0.24, 0.14, 0.24), Color("#8a5a3a"))
-	k.box("leaf", p + Vector3(0, 0.2, 0), Vector3(0.36, 0.14, 0.36), FERN)
-	k.box("leaf", p + Vector3(0, 0.0, 0), Vector3(0.46, 0.16, 0.46), FERN.darkened(0.1))
-	k.box("leaf", p + Vector3(0, -0.14, 0), Vector3(0.3, 0.14, 0.3), FERN.darkened(0.18))
+	k.blob("color", p + Vector3(0, 0.08, 0), Vector3(0.13, 0.08, 0.13), Color("#a8623c"))
+	# a full head of leaves, spilling over the basket
+	for i in 7:
+		var a := TAU * i / 7.0
+		k.blob("leaf", p + Vector3(cos(a) * 0.16, 0.08 - 0.05 * (i % 2), sin(a) * 0.12), Vector3(0.11, 0.07, 0.1), FERN.darkened(0.06 * (i % 3)), 7, 4)
+		if i % 2 == 0:
+			k.blob("leaf", p + Vector3(cos(a) * 0.19, -0.08, sin(a) * 0.14), Vector3(0.05, 0.11, 0.05), FERN.darkened(0.16), 6, 4)
+	k.blob("leaf", p + Vector3(0, 0.19, 0), Vector3(0.15, 0.09, 0.13), FERN.lightened(0.08))
 
 
 static func _chimney(k: VBld.Kit, p: Vector3, top: float) -> void:
@@ -448,6 +453,7 @@ static func _blade_sign(node: Node3D, k: VBld.Kit, p: Vector3) -> void:
 ## door: you look in through the arches from the sidewalk.
 static func _market(node: Node3D, w: float, d: float) -> void:
 	var k := VBld.Kit.new()
+	k.soft = true
 	var wall := Color("#efe2c4")
 	k.box("stone", Vector3(0, PLINTH / 2.0, 0), Vector3(w - 0.06, PLINTH, d - 0.06), BASE)
 	var zf := d / 2.0 - 0.25
@@ -490,7 +496,9 @@ static func _market(node: Node3D, w: float, d: float) -> void:
 		for j in 3:
 			var col: Color = produce[(i + j * 2) % produce.size()]
 			k.box("planks", Vector3(cx - 0.35 + j * 0.35, 0.94 + PLINTH, 0.08), Vector3(0.3, 0.2, 0.36), WOOD)
-			k.box("leaf" if col == produce[3] else "color", Vector3(cx - 0.35 + j * 0.35, 1.07 + PLINTH, 0.08), Vector3(0.26, 0.08, 0.32), col)
+			for f in 5:
+				var at := Vector3(cx - 0.35 + j * 0.35 + (f % 2) * 0.12 - 0.06, 1.07 + PLINTH + (0.06 if f == 4 else 0.0), 0.0 + (f / 2) * 0.08)
+				k.blob("color", at, Vector3.ONE * 0.07, col, 7, 4)
 		var stripe: Color = stripes[(i / 2) % stripes.size()]
 		var x := cx - 0.65
 		var n := 0
@@ -520,6 +528,7 @@ static func _cottage(node: Node3D, b: Dictionary, w: float, d: float, door_lx: f
 	hb.d = d
 	hb.rng.seed = rng.randi()
 	var k := VBld.Kit.new()
+	k.soft = true
 	var paint := Color(STUCCO[rng.randi_range(0, STUCCO.size() - 1)])
 	var shotgun := not commercial and rng.randf() < 0.5
 	var wall_kind := "planks" if shotgun else "plaster"
@@ -644,6 +653,7 @@ static func _bell_tower(node: Node3D, w: float, d: float, door_lx: float) -> flo
 	hb.w = w
 	hb.d = d
 	var k := VBld.Kit.new()
+	k.soft = true
 	var white := Color("#f4f0e8")
 	var mat: Material = HouseBuilder.wall_material("plaster", white)
 	var zf := d / 2.0 - HouseBuilder.INSET
@@ -764,6 +774,7 @@ static func _arena(node: Node3D, w: float, d: float, door_lx: float, locked: boo
 	# smooth cream render over the walls (dressed stone only at the plinth, piers and cornices)
 	var mat: Material = HouseBuilder.wall_material("plaster", stone)
 	var k := VBld.Kit.new()
+	k.soft = true
 	var hb = HouseBuilder.new()
 	hb.stone_windows = true
 	hb.node = node
@@ -880,7 +891,9 @@ static func _arena(node: Node3D, w: float, d: float, door_lx: float, locked: boo
 		_gas_lamp(k, Vector3(door_lx + sx * 1.45, 0.0, gz1 + 0.2), 1.9)
 	var icon := MeshInstance3D.new()
 	icon.mesh = VP.icon("arena")
-	icon.position = Vector3(door_lx, y0 + 2.5, VBld._on_face(icon.mesh, gz1 + 0.02))
+	# on the balcony's front, over the door: under its floor it would be hidden
+	icon.scale = Vector3.ONE * 1.3
+	icon.position = Vector3(door_lx, y0 + 2.95, gz1 + 0.95)
 	node.add_child(icon)
 	_finish(k)
 	var km := MeshInstance3D.new()
@@ -925,6 +938,7 @@ static func balustrade() -> ArrayMesh:
 	if _meshes.has("balustrade"):
 		return _meshes["balustrade"]
 	var k := VBld.Kit.new()
+	k.soft = true
 	var stone := Color("#ddd2bc")
 	k.box("stone", Vector3(0, 0.08, 0), Vector3(1.0, 0.16, 0.36), stone.darkened(0.08))
 	for i in 5:
@@ -942,6 +956,7 @@ static func pier() -> ArrayMesh:
 	if _meshes.has("pier"):
 		return _meshes["pier"]
 	var k := VBld.Kit.new()
+	k.soft = true
 	var stone := Color("#ddd2bc")
 	k.box("stone", Vector3(0, 0.4, 0), Vector3(0.34, 0.8, 0.34), stone)
 	k.box("stone", Vector3(0, 0.83, 0), Vector3(0.42, 0.08, 0.42), stone.lightened(0.06))
@@ -956,6 +971,7 @@ static func garden_fence(mask: int) -> ArrayMesh:
 	if _meshes.has(key):
 		return _meshes[key]
 	var k := VBld.Kit.new()
+	k.soft = true
 	var arms := mask
 	# Carry a straight run to the edge of its final tile beside a gate.
 	if arms == 0 or arms == 1 or arms == 2:
@@ -983,6 +999,7 @@ static func quay_stair(drop: float, left: bool, right: bool) -> ArrayMesh:
 	if _meshes.has(key):
 		return _meshes[key]
 	var k := VBld.Kit.new()
+	k.soft = true
 	var stone := Color("#ddd2bc")
 	for step in 4:
 		var top := drop * (1.0 - step / 4.0) + 0.01

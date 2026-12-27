@@ -534,6 +534,9 @@ const ICONS := {
 ## middle, the painted face towards +z.
 static func icon(shop: String) -> ArrayMesh:
 	return _cached("icon:" + shop, func():
+		var painted := "res://assets/exteriors/cove_detail/plaque_%s.png" % (shop if ICONS.has(shop) else "center")
+		if ResourceLoader.exists(painted):
+			return _plaque(load(painted))
 		var rows: Array = ICONS.get(shop, ICONS["center"])
 		var img := Image.create(14, 14, false, Image.FORMAT_RGBA8)
 		img.fill(Color("#c8a040"))
@@ -587,6 +590,22 @@ static func icon(shop: String) -> ArrayMesh:
 ## seat slats at the hero's knee height, two back slats, and three frames (ends and middle) with arm rests at the ends.
 ## It faces +z; its back is at -z.
 const BENCH_W := 1.6
+
+
+## A shop's painted plaque, the same size and depth as the pixel one it replaces.
+static func _plaque(texture: Texture2D) -> ArrayMesh:
+	var s := 14 * 0.042 / 2.0
+	var quad := QuadMesh.new()
+	quad.size = Vector2(s, s) * 2.0
+	quad.center_offset = Vector3(0, 0, 0.066)
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, quad.get_mesh_arrays())
+	var m := StandardMaterial3D.new()
+	m.albedo_texture = texture
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+	m.roughness = 0.85
+	mesh.surface_set_material(0, m)
+	return mesh
 
 
 static func bench() -> ArrayMesh:

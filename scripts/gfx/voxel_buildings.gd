@@ -77,9 +77,93 @@ static func shop_height(style_name: String) -> float:
 class Kit:
 	var surf := {}
 	var material_overrides := {}
+	## round off every box's edges (the towns' buildings: nothing should read as voxels)
+	var soft := false
+
+	## A smooth round clump: foliage, produce, knobs.
+	func blob(mat: String, c: Vector3, radii: Vector3, col := Color.WHITE, sides := 9, rings := 5) -> void:
+		var at := func(i: int, j: int) -> Vector3:
+			var a := TAU * i / sides
+			var b := PI * j / rings - PI / 2.0
+			return Vector3(cos(a) * cos(b), sin(b), sin(a) * cos(b))
+		for i in sides:
+			for j in rings:
+				var n := [at.call(i, j), at.call(i + 1, j), at.call(i + 1, j + 1), at.call(i, j + 1)]
+				for t in [[0, 1, 2], [0, 2, 3]]:
+					_tri(mat, [c + n[t[0]] * radii, c + n[t[1]] * radii, c + n[t[2]] * radii], [n[t[0]], n[t[1]], n[t[2]]], col)
+
+	## A flat-lying-on-the-wall torus facing +z, its sections coloured in turn (a life ring).
+	func ring(mat: String, c: Vector3, radius: float, tube: float, colours: Array, sides := 24) -> void:
+		var at := func(i: int, j: int) -> Array:
+			var a := TAU * i / sides
+			var b := TAU * j / 8.0
+			var out := Vector3(cos(a), sin(a), 0)
+			var n := out * cos(b) + Vector3.BACK * sin(b)
+			return [c + out * radius + n * tube, n]
+		for i in sides:
+			var col: Color = colours[(i * 8 / sides) % colours.size()]
+			for j in 8:
+				var q := [at.call(i, j), at.call(i + 1, j), at.call(i + 1, j + 1), at.call(i, j + 1)]
+				for t in [[0, 1, 2], [0, 2, 3]]:
+					_tri(mat, [q[t[0]][0], q[t[1]][0], q[t[2]][0]], [q[t[0]][1], q[t[1]][1], q[t[2]][1]], col)
+
+	## One triangle with its own normals, wound to face along them.
+	func _tri(mat: String, p: Array, n: Array, col: Color) -> void:
+		var arr := _arrays(mat)
+		var face: Vector3 = n[0] + n[1] + n[2]
+		var order := [0, 1, 2]
+		if (p[1] - p[0]).cross(p[2] - p[0]).dot(face) > 0.0:
+			order = [0, 2, 1]
+		for i in order:
+			arr[0].append(p[i])
+			arr[1].append((n[i] as Vector3).normalized())
+			arr[2].append(col)
+			arr[3].append(Kit.planar_uv(p[i], n[i]))
+
+	## A box with rounded edges: its faces drawn in from the corners, bevelled strips between them shading smoothly.
+	func _soft_box(mat: String, c: Vector3, s: Vector3, col: Color, bottom: bool) -> void:
+		var h := s * 0.5
+		var r := minf(0.05, minf(h.x, minf(h.y, h.z)) * 0.7)
+		for axis in 3:
+			for side in [-1.0, 1.0]:
+				if axis == 1 and side < 0.0 and not bottom:
+					continue
+				var u := (axis + 1) % 3
+				var w := (axis + 2) % 3
+				var n := Vector3.ZERO
+				n[axis] = side
+				var shade: float = SHADE[n] if mat != "glow" else 1.0
+				var cc := Color(col.r * shade, col.g * shade, col.b * shade, col.a)
+				var inner := []
+				var rim := []
+				var rim_n := []
+				for q in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
+					var a := c
+					a[axis] += side * h[axis]
+					a[u] += q.x * (h[u] - r)
+					a[w] += q.y * (h[w] - r)
+					inner.append(a)
+					var o := c
+					o[axis] += side * (h[axis] - r * 0.5)
+					o[u] += q.x * (h[u] - r * 0.5 * 0.4)
+					o[w] += q.y * (h[w] - r * 0.5 * 0.4)
+					rim.append(o)
+					var lean := n
+					lean[u] += q.x * 0.8
+					lean[w] += q.y * 0.8
+					rim_n.append(lean.normalized())
+				_tri(mat, [inner[0], inner[1], inner[2]], [n, n, n], cc)
+				_tri(mat, [inner[0], inner[2], inner[3]], [n, n, n], cc)
+				for i in 4:
+					var j := (i + 1) % 4
+					_tri(mat, [inner[i], inner[j], rim[j]], [n, n, rim_n[j]], cc)
+					_tri(mat, [inner[i], rim[j], rim[i]], [n, rim_n[j], rim_n[i]], cc)
 
 	## World-unit UVs, optionally running U along the beam instead of the default planar projection.
 	func box(mat: String, c: Vector3, s: Vector3, col := Color.WHITE, bottom := false, uv_axis := Vector3.ZERO) -> void:
+		if soft and uv_axis == Vector3.ZERO and minf(s.x, minf(s.y, s.z)) > 0.025:
+			_soft_box(mat, c, s, col, bottom)
+			return
 		var h := s * 0.5
 		var faces := [
 			[Vector3(0, 1, 0), [Vector3(-h.x, h.y, -h.z), Vector3(h.x, h.y, -h.z), Vector3(h.x, h.y, h.z), Vector3(-h.x, h.y, h.z)]],
@@ -1999,6 +2083,7 @@ static func _on_face(mesh: Mesh, face: float) -> float:
 static func _rust_shack(w: float, d: float, door_lx: float) -> Node3D:
 	var node := Node3D.new()
 	var k := Kit.new()
+	k.soft = true
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 7311
 	var rusts := [Color("#8a4a2a"), Color("#a65a2e"), Color("#6e3a24"), Color("#9a6a4a"), Color("#7e7a70"), Color("#b4703c"), Color("#5e4a3e")]
@@ -2088,13 +2173,11 @@ static func _rust_shack(w: float, d: float, door_lx: float) -> Node3D:
 	k.box("tin", Vector3(-hw + 0.5, back_h + 0.92, -hd + 0.25), Vector3(0.26, 0.06, 0.26), Color("#4a4a4e"))
 	# a lifebuoy on the front wall, and a crate of floats by the door
 	var bx := door_lx + (0.95 if door_lx < 0.0 else -0.95)
-	for a in 8:
-		var ang := a * TAU / 8.0
-		k.box("color", Vector3(bx + cos(ang) * 0.24, 1.55 + sin(ang) * 0.24, hd + 0.08), Vector3(0.13, 0.13, 0.07), Color("#e8e4dc") if a % 2 == 0 else Color("#d8402c"))
+	k.ring("color", Vector3(bx, 1.55, hd + 0.1), 0.24, 0.07, [Color("#e8e4dc"), Color("#d8402c")])
 	var cx := door_lx + (-0.95 if door_lx < 0.0 else 0.95)
 	k.box("planks", Vector3(cx, 0.22, hd + 0.4), Vector3(0.6, 0.44, 0.45), Color("#9a7a52"))
 	for f in 3:
-		k.box("color", Vector3(cx - 0.15 + f * 0.15, 0.5, hd + 0.4), Vector3(0.11, 0.11, 0.11), Color("#e04030") if f != 1 else Color("#f0f0e8"))
+		k.blob("color", Vector3(cx - 0.15 + f * 0.15, 0.5, hd + 0.4), Vector3.ONE * 0.085, Color("#e04030") if f != 1 else Color("#f0f0e8"))
 	var mi := MeshInstance3D.new()
 	TownFinish.dress(k)
 	mi.mesh = k.mesh()
