@@ -1040,7 +1040,7 @@ func _container(at: Vector3, colour: String, yaw: float) -> void:
 		box.add_child(part)
 
 
-## One of the rusted iron cages (assets/props/iron_cage.res, tools/import_iron_cage.gd), standing on `at`.
+## One of the rusted iron cages (assets/props/iron_cage.res, tools/import/import_iron_cage.gd), standing on `at`.
 func _cage(at: Vector3, size: float) -> MeshInstance3D:
 	var cage := MeshInstance3D.new()
 	cage.mesh = load(CAGE)

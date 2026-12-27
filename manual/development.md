@@ -30,3 +30,14 @@ scripts/
 tools/         new_beasts/ (bake.py, forms.json, debug_draw.py), import_new_beasts.gd, make_new_beast_icons.gd, check_beasts.gd, import_psx_beasts.gd, import_psx_robots.gd, make_beast_icons.gd, import_psx_houses.gd, import_psx_*.gd, build_ui_assets.py, build_patterns.py, convert_audio.py, make_sfx.py, make_key_art.gd, key_art.py, make_icon.py, make_splash.gd, make_web.py, town_check.py, make_export_presets.py, check_maps.gd, debug/
 ```
 
+## The large scripts are split into parts
+
+`world.gd`, `room_builder.gd`, `battle.gd` and `main.gd` are each a chain of files that extend one another, lowest first. Load and preload the file with the plain name as before.
+
+- `<name>_base.gd`: signals, constants, variables, inner classes and static functions, plus a stand-in for each function that a lower part calls and a higher part defines.
+- `world.gd`: base, landscape, scenery, characters, movement, roaming, then `world.gd` (building the map, interiors, the bird courier).
+- `room_builder.gd`: base, walls, furnishing, decor, windows, dressing, then `room_builder.gd` (rooms and fading).
+- `battle.gd`: base, stage, flow, commands, actions, effects, then `battle.gd`.
+- `main.gd`: base, title, flow, harness, then `main.gd`.
+
+A part can use what is in the parts below it. When a new function is called from a part below the one that defines it, add its stand-in (same signature, empty body) to the base file.

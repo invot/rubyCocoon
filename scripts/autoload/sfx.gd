@@ -1,6 +1,6 @@
 extends Node
 ## Music, ambience and sound effects. Music tracks are the game-ready copies in assets/audio/music
-## (made from music/ by tools/convert_audio.py); effects come from sfx/ and assets/audio/sfx/.
+## (made from music/ by tools/bake/convert_audio.py); effects come from sfx/ and assets/audio/sfx/.
 ## Flute notes are synthesised.
 
 const RATE := 22050
@@ -75,7 +75,7 @@ const SOUNDS := {
 	"heal": [["res://assets/audio/sfx/heal_plucks.ogg"], -13.0],
 	"buff": [["res://sfx/PowerUp/Powerup3.wav", "res://sfx/PowerUp/Powerup7.wav"], -13.0],
 	"debuff": [["res://sfx/10_Magic_Abilities/Magic_Abilities_IceSpell_001.mp3"], -13.0],
-	# made by tools/make_sfx.py: a soft thud when your beast keels over, a smack and a puff of smoke when a foe goes
+	# made by tools/bake/make_sfx.py: a soft thud when your beast keels over, a smack and a puff of smoke when a foe goes
 	"faint": [["res://sfx/Custom/Faint_Thud.wav"], -9.0],
 	"defeat": [["res://sfx/Custom/Defeat_Puff.wav"], -7.0],
 	"growl": [["res://sfx/09_Creatures/Creatures_MonsterGrowl_001.mp3"], -8.0],
@@ -87,13 +87,13 @@ const SOUNDS := {
 	"stinger": [["res://assets/audio/sfx/boss_dread.ogg", "res://assets/audio/sfx/boss_brass.ogg"], -8.0],
 	"door": [["res://sfx/05_Environment/Environment_DoorOpen_001.mp3"], -10.0],
 	"door_close": [["res://sfx/05_Environment/Environment_DoorClose_001.mp3"], -11.0],
-	# made by tools/make_sfx.py: three raps on a locked front door
+	# made by tools/bake/make_sfx.py: three raps on a locked front door
 	"knock": [["res://sfx/Custom/Door_Knock.wav"], -6.0],
 	# a duck's quack (the user's recording): duck.gd shifts each one up to two semitones up or down at random
 	"quack": [["res://assets/audio/sfx/duck_quack.ogg"], -3.0],
-	# made by tools/make_sfx.py: an old bell telephone ringing (calling Dad saves the game)
+	# made by tools/bake/make_sfx.py: an old bell telephone ringing (calling Dad saves the game)
 	"phone_ring": [["res://sfx/Custom/Phone_Ring.wav"], -9.0],
-	# made by tools/make_sfx.py: a ghost beast rising, and a dread hit (the intro's cage reveal)
+	# made by tools/bake/make_sfx.py: a ghost beast rising, and a dread hit (the intro's cage reveal)
 	"ghost": [["res://sfx/Custom/Ghost_Rise.wav"], -9.0],
 	"dread": [["res://sfx/Custom/Dread_Hit.wav"], -4.0],
 	"buy": [["res://assets/audio/sfx/payment_coin.ogg"], -14.0],
@@ -120,7 +120,7 @@ const AMBIENCE := {
 	"machines": "res://assets/audio/sfx/machine_room.ogg",
 	"surf": "res://assets/audio/sfx/shellhaven_surf.ogg",
 	"forest": "res://assets/audio/sfx/coastal_path_nature.ogg",
-	# crickets on a summer night (synthesised by tools/make_sfx.py): the prologue's sleeping hero
+	# crickets on a summer night (synthesised by tools/bake/make_sfx.py): the prologue's sleeping hero
 	"night": "res://sfx/Custom/Night_Crickets.wav",
 }
 const AMBIENCE_VOLUMES := {"surf": -18.0, "forest": -20.0, "machines": -18.0, "ghostly": -20.0, "cathedral": -20.0, "night": -12.0}

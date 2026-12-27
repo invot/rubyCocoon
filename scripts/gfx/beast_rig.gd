@@ -1,5 +1,5 @@
 extends Node3D
-## A beast as it stands in the world: its model (assets/beasts/<form>.res, tools/import_new_beasts.gd) on a skeleton
+## A beast as it stands in the world: its model (assets/beasts/<form>.res, tools/import/import_new_beasts.gd) on a skeleton
 ## of one bone per part, painted by its look (scripts/data/beast_looks.gd) with the toon shader (beast_toon.gdshader),
 ## and moved by hand rather than by baked animations, so every form, and every merge of two, moves the same way:
 ##   - idle: a bouncy bob, squashing down and springing up, the head nodding after it and the tail and arms swaying

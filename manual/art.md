@@ -70,9 +70,9 @@ User direction, 2026-11-13:
 
 The icon is painted like PS2 box art from the game's own models: the water summon rising as a ghost in a dusk sky over a dark hill, where a ruby glows on the crest.
 
-- `tools/make_key_art.gd` renders the summon and a shrub, and `tools/key_art.py` does the painting.
-- `python tools/make_icon.py` writes Android's adaptive icon layers (background, foreground and the spirit's silhouette for themed icons, laid out over the whole 108 dp) to `assets/icon/`, plus `icon.png` for the window.
-- The boot splash image is disabled. The old tableau and `tools/make_splash.gd` remain available for artwork tooling, but are not loaded by the start menu.
+- `tools/bake/make_key_art.gd` renders the summon and a shrub, and `tools/key_art.py` does the painting.
+- `python tools/bake/make_icon.py` writes Android's adaptive icon layers (background, foreground and the spirit's silhouette for themed icons, laid out over the whole 108 dp) to `assets/icon/`, plus `icon.png` for the window.
+- The boot splash image is disabled. The old tableau and `tools/bake/make_splash.gd` remain available for artwork tooling, but are not loaded by the start menu.
 
 ## Nature
 
@@ -91,7 +91,7 @@ Nature uses the supplied **Environment Pack - Stylized Nature**, **Environment P
 
 **Foliage and wind:**
 
-- Trees, bushes and grass tufts wear a painted leaf texture (`foliage.gdshader`, given to every plant by `voxel_assets.gd`; `tools/build_foliage_texture.py` paints `foliage.png`), sunlit on top and deeper underneath.
+- Trees, bushes and grass tufts wear a painted leaf texture (`foliage.gdshader`, given to every plant by `voxel_assets.gd`; `tools/bake/build_foliage_texture.py` paints `foliage.png`), sunlit on top and deeper underneath.
 - Each plant takes a shade of its own from where it stands, so neighbours never match.
 - One wind blows across each map (`foliage.gdshader`): every tree, palm, bush and grass tuft bends along the same line, mostly downwind, as broad slow gusts roll across and a quicker flutter rides on them. Tops move, bases stay rooted. The bend is a share of each plant's own height (`voxel_assets.gd` `WIND_TREES`, `WIND_GRASS`, `WIND_BUSHES`).
 - Woods are never crowded: no tree stands on a tile beside another's, in the map or the ring past its edge, and the tiles between hold low bushes (always along a wood's edge, so it still reads as a wall). Trees near one another differ in kind where the biome has more than one, in height and in build. Wooded tiles keep their collision.
@@ -99,8 +99,8 @@ Nature uses the supplied **Environment Pack - Stylized Nature**, **Environment P
 To rebuild from the three original ZIP files:
 
 ```sh
-python tools/prepare_stylized_nature.py "path/to/zip directory"
-godot --headless --path . --script res://tools/import_stylized_nature.gd
+python tools/import/prepare_stylized_nature.py "path/to/zip directory"
+godot --headless --path . --script res://tools/import/import_stylized_nature.gd
 godot --headless --path . --script res://tools/smooth_textures.gd
 godot --headless --path . --import
 ```
@@ -124,14 +124,14 @@ Fences use the supplied iron, wooden picket and stone models, with their display
 
 **The iron fence** is cozy and stout:
 
-- A low plinth cut from the stone fence's upper half, its stone a warm grey, joined like the stone wall (`iron_fence_base`), under a thick-barred railing with ball finials on stone piers level with the plinth's top (their cobbles at the plinth's own size). The bottom rail rests along both (`iron_fence`, built by `tools/import_fences.gd`; one shared texture atlas).
+- A low plinth cut from the stone fence's upper half, its stone a warm grey, joined like the stone wall (`iron_fence_base`), under a thick-barred railing with ball finials on stone piers level with the plinth's top (their cobbles at the plinth's own size). The bottom rail rests along both (`iron_fence`, built by `tools/import/import_fences.gd`; one shared texture atlas).
 - Its foot is sunk below the ground and every run stands at the grass's height, so it stays level where it crosses from paving onto the raised turf (`SINK`, `PLINTHS`).
 - Every end that meets nothing, including where a run reaches a cliff's edge, is closed with its own face, so no fence shows its inside. A run carries on only between tiles whose ground meets level.
 - Fences keep their painted shading and normal lighting but neither cast nor receive shadow maps, avoiding dark patches on the thin rails and pickets.
 
 **Wood.** The picket fence wears the game's one shared wood (`voxel_textures.gd` `WOOD` on the kit's plank grain, `wood_material()`, applied in `voxel_assets.gd` `WOODEN`), the same timber as the stairs, decks, stalls, signs and benches. The street pack's crates, barrels and kegs are tinted to it (`match_wood`).
 
-The rest of the game's wood is a family cut from the fence's grain (`tools/build_wood_textures.py`, each with vertical `_v` boards):
+The rest of the game's wood is a family cut from the fence's grain (`tools/bake/build_wood_textures.py`, each with vertical `_v` boards):
 
 | Texture | Used for |
 |---|---|
@@ -140,15 +140,15 @@ The rest of the game's wood is a family cut from the fence's grain (`tools/build
 | `wood_beam` | Wide boards for posts, trim and frames; the kit's `wood_dark`. |
 | `wood_drift` | The dock shacks. |
 
-They come in the tones `WOOD` and `WOOD_DRIFT`. Rebuild with `python tools/build_wood_textures.py`, then `smooth_textures.gd -- --only=res://assets/textures/surfaces/wood_` and `--import`.
+They come in the tones `WOOD` and `WOOD_DRIFT`. Rebuild with `python tools/bake/build_wood_textures.py`, then `smooth_textures.gd -- --only=res://assets/textures/surfaces/wood_` and `--import`.
 
 Outdoor map letters `z` and `q` explicitly select wood and stone; `F` selects the biome's usual wood or iron fence. Saved building order is retained when houses are set back inside their gardens. Riverbend's stone fence stops a tile short of the waterfall, leaving its left bank clear. See [asset provenance and licenses](../licenses/supplied_fences.md).
 
 To rebuild:
 
 ```sh
-python tools/prepare_fences.py "path/to/download directory"
-godot --headless --path . --script res://tools/import_fences.gd
+python tools/import/prepare_fences.py "path/to/download directory"
+godot --headless --path . --script res://tools/import/import_fences.gd
 godot --headless --path . --script res://tools/smooth_textures.gd -- --only=res://assets/props/
 godot --headless --path . --import
 ```
@@ -166,18 +166,18 @@ Puzzle switches use simplified derivatives of the supplied **Levers & Switches**
 
 ## Other world props
 
-- Campfires and the like are PSX pack models baked by `tools/import_psx_models.gd` into `assets/nature/`, `assets/props/` and `assets/boats/`, and listed in `scripts/data/voxel_manifest.gd` (cacti are drawn in code).
+- Campfires and the like are PSX pack models baked by `tools/import/import_psx_models.gd` into `assets/nature/`, `assets/props/` and `assets/boats/`, and listed in `scripts/data/voxel_manifest.gd` (cacti are drawn in code).
 - Vinehollow's Old Shrine uses the supplied bird-topped **Cube World Totem - Proto Series** stack.
-- Sliding ice blocks use the supplied **Ice cube study** mesh and its painted turquoise and deep-blue fracture texture (`tools/prepare_requested_props.py`, `tools/import_requested_props.gd`).
+- Sliding ice blocks use the supplied **Ice cube study** mesh and its painted turquoise and deep-blue fracture texture (`tools/import/prepare_requested_props.py`, `tools/import/import_requested_props.gd`).
 - Mist uses soft local fog wisps and drifting particles (`field_mist.gd`), with no floating cubes.
 - Rope-cliff obstacles show a rope laid against the existing terrain slope, with no extra rock block; their climbing puzzle and collision are unchanged.
 
 The packs themselves aren't in the repository. With one downloaded again into `psx/`, re-bake and then let Godot rescan, or its file index (and so the exported game) won't include new files:
 
 ```sh
-godot --headless --path . --script res://tools/import_psx_models.gd
+godot --headless --path . --script res://tools/import/import_psx_models.gd
 # When rebuilding all legacy packs, restore the stylized nature bake prepared above:
-godot --headless --path . --script res://tools/import_stylized_nature.gd
+godot --headless --path . --script res://tools/import/import_stylized_nature.gd
 godot --headless --path . --script res://tools/smooth_textures.gd
 godot --headless --path . --import
 ```
@@ -189,7 +189,7 @@ Beasts are the supplied modular creature models: 25 lines of three forms (`race_
 ### Importing and painting
 
 - `python tools/new_beasts/bake.py "path/to/new beasts"` cuts each form out of its .obj (some files hold a whole line side by side). It turns the form to face +x standing on y = 0, scales it to one size, drops the stray triangles the source meshes carry between parts, and labels each face with a body part (body, head, arms, wings, legs, tail, horns, eyes; `tools/new_beasts/forms.json` holds each form's corrections) and each part with its joint. `--debug out_dir` draws every form with its parts coloured.
-- `godot --headless --path . --script res://tools/import_new_beasts.gd` then makes `assets/beasts/<form>.res`, skinned to one bone per part.
+- `godot --headless --path . --script res://tools/import/import_new_beasts.gd` then makes `assets/beasts/<form>.res`, skinned to one bone per part.
 - `beast_toon.gdshader` paints them flat and bright by part, as the creature packs they came from were painted: each part's colour, tips (hands, feet, claws, spikes), stripes and bands, and a belly patch.
 - Evolving beasts use elemental skin palettes:
 
@@ -229,7 +229,7 @@ The legendaries' and robots' old models get whole-model versions (leaning, crouc
 ### Models and icons
 
 - `beast_model.gd` picks what a beast is drawn with, everywhere (battle, the overworld, portraits): the rig for the lines' forms and their merges. The four temple guardians and Gravenmoor's Nocthrax use the supplied temple dragon models (`generated_temple_<element>`, `RaceDB.LEGENDARY_FORMS`); the Gearheart robots keep their PSX models.
-- **Menu icons:** `tools/make_new_beast_icons.gd` renders every form and its ghost into `assets/beasts/icons/` (run it with a display: `godot --path . --script res://tools/make_new_beast_icons.gd`). A merge shows its frame's icon until the game has rendered its own (`beast_icons.gd`).
+- **Menu icons:** `tools/bake/make_new_beast_icons.gd` renders every form and its ghost into `assets/beasts/icons/` (run it with a display: `godot --path . --script res://tools/bake/make_new_beast_icons.gd`). A merge shows its frame's icon until the game has rendered its own (`beast_icons.gd`).
 
 ## Gearheart robots
 
@@ -238,11 +238,11 @@ The legendaries' and robots' old models get whole-model versions (leaning, crouc
 - the Clockwork Sentry with a wind-up key, the boiler-bodied Steam Mecha and the broad Iron Golem from Bricchi Games' Retro Robots
 - the boxy Tank Walker from CokeEnthusiast's Robot guy (`RaceDB.ROBOT_MODELS`)
 
-`tools/import_psx_robots.gd` bakes them into `assets/robots/` (T-posed arms swung down, turned to face +x like the beasts, 1 unit tall) with their own textures and glowing eyes and vents. They are listed in `voxel_manifest.gd`, and `tools/make_beast_icons.gd` renders their menu icons too.
+`tools/import/import_psx_robots.gd` bakes them into `assets/robots/` (T-posed arms swung down, turned to face +x like the beasts, 1 unit tall) with their own textures and glowing eyes and vents. They are listed in `voxel_manifest.gd`, and `tools/bake/make_beast_icons.gd` renders their menu icons too.
 
 ## Houses and shops
 
-**Houses and most shops** in towns without a builder of their own are houses from the PS1 House Pack (100 low-poly houses, `tools/import_psx_houses.gd` → `assets/houses/`). Cocoon Cove (`cove_buildings.gd`), Bellerive (`creole_builder.gd`), Kelpwick's huts, Shellhaven (`island_buildings.gd`), Dustwell (`frontier_builder.gd`) and Scaraba (`adobe_town.gd`) build their own; see their sections below.
+**Houses and most shops** in towns without a builder of their own are houses from the PS1 House Pack (100 low-poly houses, `tools/import/import_psx_houses.gd` → `assets/houses/`). Cocoon Cove (`cove_buildings.gd`), Bellerive (`creole_builder.gd`), Kelpwick's huts, Shellhaven (`island_buildings.gd`), Dustwell (`frontier_builder.gd`) and Scaraba (`adobe_town.gd`) build their own; see their sections below.
 
 - `house_models.gd` picks one per plot from the town style's list (`PLOT_HOUSES`, and `OUTSKIRT_HOUSES` for the scenery round the edge: for example stilt houses and roundhouses on the islands, log cabins in the mining hills, machiya at the hot springs and tower houses in gothic Gravenmoor), re-skinned from `SKINS`.
 - It re-skins the house in the style's own tiles, fits it to the plot and lines its front door up with the map's door.
@@ -271,8 +271,8 @@ Kelpwick is a modest reef-diving village of round, timber-framed pastel plaster 
 Rebuild the supplied huts with:
 
 ```text
-python tools/prepare_tribal_hut.py "path/to/Low poly stylized tribal tropical hut.zip"
-godot --headless --path . --script res://tools/import_tribal_hut.gd
+python tools/import/prepare_tribal_hut.py "path/to/Low poly stylized tribal tropical hut.zip"
+godot --headless --path . --script res://tools/import/import_tribal_hut.gd
 godot --headless --path . --script res://tools/smooth_textures.gd -- --only=res://assets/exteriors/tribal_hut
 godot --headless --path . --import
 ```
@@ -280,8 +280,8 @@ godot --headless --path . --import
 Rebuild Kelpwick's supplied arena (its original model is kept untouched):
 
 ```text
-python tools/prepare_kelpwick_arena.py "path/to/stylized_house.glb"
-godot --headless --path . --script res://tools/import_kelpwick_arena.gd
+python tools/import/prepare_kelpwick_arena.py "path/to/stylized_house.glb"
+godot --headless --path . --script res://tools/import/import_kelpwick_arena.gd
 godot --headless --path . --script res://tools/smooth_textures.gd -- --only=res://assets/exteriors/kelpwick_arena
 godot --headless --path . --import
 ```
@@ -327,7 +327,7 @@ Every interior entrance is in a visible side wall, including temples, the hideou
 
 Exterior windows use `scripts/gfx/cartoon_windows.gd`: broad bevelled surrounds, bowed caps on tall windows, deep sills with brackets, thick pane divisions and opaque glass that reflects the sky.
 
-- The glass (`scripts/gfx/window_glass.gd`, `window_glass.gdshader`) is a soft blue sky with painted clouds from `assets/textures/surfaces/glass_sky.png`, baked by `python tools/build_glass_texture.py`, shifting with the reflected view as the camera moves; never a room behind it.
+- The glass (`scripts/gfx/window_glass.gd`, `window_glass.gdshader`) is a soft blue sky with painted clouds from `assets/textures/surfaces/glass_sky.png`, baked by `python tools/bake/build_glass_texture.py`, shifting with the reflected view as the camera moves; never a room behind it.
 - Exterior and interior glazing share the user-supplied Aero diagonal shimmer mask (`assets/textures/surfaces/glass_shimmer.png`, sampled by `glass_reflection.gdshaderinc`), softened with mip filtering and blended faintly into the glass. The image spans the whole screen rather than repeating per pane.
 - Interior glazing keeps the softened view of its window box behind these reflections. Ordinary recessed windows and full-height windows both use the shared interior glass shader; where no box fits, the painted view sits behind the same glazing.
 - The surrounds are inspired by the supplied window packs listed in `licenses/window_references.md`. House surrounds keep their town's trim colour; shops keep their display bays, shutters, awnings and signs.
@@ -365,7 +365,7 @@ Cliffs (`terrain_mesh.gd`) are simply the step between two levels of the terrain
 
 - Faces meeting at a corner share a mitred edge, so straight runs, diagonals and corners join without seams.
 - Each biome has its own rock (`WorldDB.CLIFF_LOOKS`): warm orange-tan fluted rock on the coast, rivers, islands, jungle and reef; banded sandstone in the desert, the west and the mesa; grey slate in the mountains and at the hot springs; dark basalt at the volcano; purple-grey stone on the moor. Cogsworth's are dressed-stone retaining walls.
-- The rock is a greyed texture from the cliff packs in CREDITS.md, baked by `tools/import_cliffs.gd` and coloured per biome.
+- The rock is a greyed texture from the cliff packs in CREDITS.md, baked by `tools/import/import_cliffs.gd` and coloured per biome.
 - A ramp is drawn in the ground of its tile, and a rope ladder lies along its slope.
 
 ## Inside
@@ -393,13 +393,13 @@ Dustwell Oasis is an old western main street (map `"style": "frontier"`, `fronti
 - **Dustwell Jail** (room `jail`) has barred windows, a sheriff's star and JAIL.
 - The Beast Center is the small stone temple every town has. Missing posters hang on the porch posts; the readable ones are notice boards about town. Water troughs, a wagon, barrels and crates line the street.
 
-Rebuild the siding and trim textures from the source church atlas with `godot --headless --path . --script res://tools/import_dustwell_church.gd -- --facade-textures`, then run the asset import.
+Rebuild the siding and trim textures from the source church atlas with `godot --headless --path . --script res://tools/import/import_dustwell_church.gd -- --facade-textures`, then run the asset import.
 Use `--church-paint` in place of `--facade-textures` to rebuild the church's baby-blue plank atlas.
 
 **Dustwell's wagon and water troughs** come from the Low Poly Western pack, painted by part. To rebuild them from the download, unzip it into a folder `lpwestern/` and run:
 
 ```sh
-godot --headless --path . --script res://tools/import_western.gd -- "path/to/unzipped packs"
+godot --headless --path . --script res://tools/import/import_western.gd -- "path/to/unzipped packs"
 godot --headless --path . --script res://tools/smooth_textures.gd
 godot --headless --path . --import
 ```
@@ -433,7 +433,7 @@ Bellerive is the game's French Quarter (`world_db.gd` biome `quarter`, building 
 
 ### People
 
-`voxel_person.gd` builds people from the townfolk kit (`townfolk.gd`, `assets/townfolk/`, baked by `tools/import_townfolk.gd`): 80 people made of the kit's parts on one shared skeleton, coloured by `townfolk.gdshader` from each look's skin, hair, shirt, trousers and hat.
+`voxel_person.gd` builds people from the townfolk kit (`townfolk.gd`, `assets/townfolk/`, baked by `tools/import/import_townfolk.gd`): 80 people made of the kit's parts on one shared skeleton, coloured by `townfolk.gdshader` from each look's skin, hair, shirt, trousers and hat.
 
 - **The hero** wears the shirt, pants, shoes, hat, glasses, hairdo and colours the character creator gave them: each piece cut from its own kit person (see `wardrobe_db.gd`). Glasses have their own colour slot (`Townfolk.GLASSES_SLOT`) and no lenses: `Townfolk.LENSES` drops the kit's lens parts and cuts the goggles' lenses out as they load.
 - **Townsfolk** pick the kit person who suits their look (a woman for long hair, robes, long sleeves for coats, a hat only if the look has one).
@@ -490,12 +490,12 @@ Furniture uses patterns from `ui/seamless patterns/` (smoothed like the rest): b
 
 **Recessed wall shelves** use the shelves' wood texture and colour for their backing and lining. Click or tap their framed glass door (or face the shelf and press A) to slide it across to the other half. Some reveal a small item; use the open shelf again to collect it. Finds persist with the journey and never reroll on a room visit. Room templates can set `shelf_items: {Vector2i(x, y): "item_id"}` on the recess's leftmost wall tile; an empty item ID disables that find.
 
-**KayKit *Furniture Bits*** (`tools/import_kaykit_furniture.gd`) supplies houseplants (potted cacti; the medium KayKit pair for floor plants, including the hotel gym), floor and table lamps, chairs and stools, beds, tables and coffee tables, drawers (small chests about one tile wide, large dressers 1.7 tiles wide with two-tile footprints) and area rugs.
+**KayKit *Furniture Bits*** (`tools/import/import_kaykit_furniture.gd`) supplies houseplants (potted cacti; the medium KayKit pair for floor plants, including the hotel gym), floor and table lamps, chairs and stools, beds, tables and coffee tables, drawers (small chests about one tile wide, large dressers 1.7 tiles wide with two-tile footprints) and area rugs.
 
 - Their blue cloth is recoloured in the game (`RoomBuilder.fabric_material`): a building's chairs and stools share one colour, each bed has its own blanket, and a rug takes its room's rug colour, softened toward wool.
 - Short wooden double doors, shared with the hotel reception desk, close staff-only counter passages; potted plants are decorative and never serve as staff barriers. Rooms have no radiators. The old freestanding wardrobe asset is removed throughout the game.
 - A coffee table in front of a couch must be centred on the couch along its facing direction, never offset to one side.
-- `tools/build_patterns.py` cuts the patterns into `assets/textures/patterns/`. Interior floors use smooth, antialiased finishes (`interior_surface.gdshader`): warm boards, carpet, tile and stone.
+- `tools/bake/build_patterns.py` cuts the patterns into `assets/textures/patterns/`. Interior floors use smooth, antialiased finishes (`interior_surface.gdshader`): warm boards, carpet, tile and stone.
 
 **No repeats:** in every interior, identical furniture assets must not be neighbours, including diagonals; chairs may match.
 
@@ -528,4 +528,4 @@ Windows on back and side walls look out into sealed window boxes sized to the op
 
 - `BOX_SIZES`: an ordinary window's box is two tiles deep and runs one tile past its end windows, shrinking to one tile deep where space is short; the hotel pool's full-height windows get three deep and two past.
 - A box is never behind a door or into another room or box. Its plants and rocks stay wholly inside it, with a grass floor (parched in dry regions), the region's own nature (its small trees, shrubs, tufts, the odd rock and sometimes a stretch of its fence, seeded per box so it never changes), and the region's pre-blurred landscape round its back and ends. Its outsides and lid are the room's black background.
-- Rebake the landscapes with `godot --headless --path . --script res://tools/bake_window_views.gd` (from `assets/battle/backdrops/` into `assets/interiors/window_views/`), then `--import`.
+- Rebake the landscapes with `godot --headless --path . --script res://tools/bake/bake_window_views.gd` (from `assets/battle/backdrops/` into `assets/interiors/window_views/`), then `--import`.

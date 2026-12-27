@@ -110,7 +110,7 @@ static func build(b: Dictionary) -> Node3D:
 	return node
 
 
-## Measurements on the supplied church, in its source's units turned y-up (tools/import_dustwell_church.gd: x across,
+## Measurements on the supplied church, in its source's units turned y-up (tools/import/import_dustwell_church.gd: x across,
 ## y up, z towards its front; its plank walls 80 either side of x = 0.5, its front's planks 1.5 ahead of z = 0, its back
 ## wall at -211, its eaves 193.6 up and its ridge 246), placed in the baked mesh by _on_church:
 ##   the air emblem where the door's cross was (on its planks) and the round plaque on the steeple's cap where the
@@ -126,12 +126,12 @@ const CHURCH_RIDGE := [[52.5, 204.2], [49.6, 207.7], [45.2, 211.5], [37.9, 215.9
 
 ## The old church the elemental mages kept, the bandits' now (Story's church bandits stand guard at its door): the
 ## supplied plank church with its belfry and steeple, one storey (assets/exteriors/western_church.res,
-## baked by tools/import_dustwell_church.gd without its second storey and balcony, to fill its plot), its door in the
+## baked by tools/import/import_dustwell_church.gd without its second storey and balcony, to fill its plot), its door in the
 ## middle of its front; its doors are barred (building_looks "knockable"). It stands south of Main Street and its
 ## steeple rises over it, so whatever of it stands between the camera and the hero dissolves around them, and all of
 ## it thins away while it stands between the camera and them (see_through.gd).
-## The model's crosses are gone (tools/import_dustwell_church.gd): it was the elemental mages' church, and the air
-## emblem hangs on its door and a round air plaque stands on the steeple's cap (tools/bake_air_emblem.py). Returns
+## The model's crosses are gone (tools/import/import_dustwell_church.gd): it was the elemental mages' church, and the air
+## emblem hangs on its door and a round air plaque stands on the steeple's cap (tools/bake/bake_air_emblem.py). Returns
 ## the height of its top.
 static func _church(node: Node3D, w: float, d: float) -> float:
 	var model: Mesh = load("res://assets/exteriors/western_church.res") if ResourceLoader.exists("res://assets/exteriors/western_church.res") else null
@@ -183,7 +183,7 @@ static func _church(node: Node3D, w: float, d: float) -> float:
 
 ## Where a point on the supplied church (in its source's units, turned y-up: CHURCH_EMBLEMS) is in the baked mesh:
 ## lowered with everything above the second storey the bake left out, then moved and scaled as the bake did
-## (tools/import_dustwell_church.gd keeps how on the mesh).
+## (tools/import/import_dustwell_church.gd keeps how on the mesh).
 static func _on_church(model: Mesh, p: Vector3) -> Vector3:
 	var cut: Vector2 = model.get_meta("source_cut", Vector2.ZERO)
 	if cut != Vector2.ZERO and p.y > cut.x:

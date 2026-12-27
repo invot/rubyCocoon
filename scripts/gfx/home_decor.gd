@@ -1,5 +1,5 @@
 extends RefCounted
-## The home decor kit (runbook 037a; tools/import_home_decor.gd bakes it into assets/interiors/home/): lamps, plants,
+## The home decor kit (runbook 037a; tools/import/import_home_decor.gd bakes it into assets/interiors/home/): lamps, plants,
 ## framed prints, wall pieces, trim, cushions and tabletop things. Every piece is coloured by its room's scheme
 ## (assets/interiors/home/schemes.json): one atlas material per scheme, one print material per print, crop and
 ## colourway, all cached, so a room adds a handful of materials whatever it holds.

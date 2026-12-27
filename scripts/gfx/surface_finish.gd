@@ -1,6 +1,6 @@
 extends RefCounted
 ## Every 3D object is textured (AGENTS.md, Art and animation consistency): a lit material that would draw as bare flat
-## colour gets one of the soft surfaces painted by tools/build_soft_textures.py instead, mapped triplanar in the
+## colour gets one of the soft surfaces painted by tools/bake/build_soft_textures.py instead, mapped triplanar in the
 ## object's own units so it needs no UVs: brushed metal on metal, soft paint on everything else. The textures are just
 ## under white, so a surface keeps the colour it had. Each material is finished once, in place (they are the game's own
 ## generated or baked materials, shared between meshes, and never saved back to disk).

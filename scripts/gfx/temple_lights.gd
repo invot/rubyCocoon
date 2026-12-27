@@ -1,5 +1,5 @@
 extends RefCounted
-## The temples' lights: KayKit's wall torch, standing torch and candles (tools/import_kaykit.gd --hoard), each with a
+## The temples' lights: KayKit's wall torch, standing torch and candles (tools/import/import_kaykit.gd --hoard), each with a
 ## small glowing flame and, where asked, a warm light. The temples are dark (world.gd _build_room); these are what
 ## light them. Lights cast no shadows, and a room keeps to a handful of them for the Mobile renderer.
 

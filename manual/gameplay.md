@@ -21,7 +21,7 @@ Everything that happens between one map and the next: your beasts, their growth 
 
 ### The Codex
 
-**The Codex** (`scripts/ui/codex.gd`, topics in `scripts/data/codex_db.gd`) explains everything after the Coastal Path. It is a little orange robot head (Quaternius's *Animated Robot*, head only, `tools/import_codex_head.gd`).
+**The Codex** (`scripts/ui/codex.gd`, topics in `scripts/data/codex_db.gd`) explains everything after the Coastal Path. It is a little orange robot head (Quaternius's *Animated Robot*, head only, `tools/import/import_codex_head.gd`).
 
 - It floats in a soft bluish glow at the top-left of the screen in battle. Its white speech bubbles hang under it, its brows change with the mood of every bubble, and now and then it starts one with "Beep boop!" or the like.
 - Its face follows the fight: sad when one of your beasts faints, excited when a foe's does, and it bounces with joy when you win.
@@ -90,7 +90,7 @@ Status and Healing go back to attacking when there's nothing for them to do. The
 
 Draco grows into Dracone, then Dracomni. Existing race ids remain stable; loading an older save translates its appearance and default species name (`RaceDB.canonical_name`: the first roster's names and the interim "Young <species>"/"Guardian <species>" ones) while keeping player nicknames, stats, equipment, moves and progress.
 
-**Size.** Every form is fitted to the shared beast box on import (height 1, or 1.6129 long: `tools/import_generated_creatures.gd`), then drawn at its stage's size (`RaceDB.STAGE_SIZE`, 72%, 86% and 100%). Flyers float well clear of the ground and swimmers bob above it (`beast_rig.gd` `hover()`).
+**Size.** Every form is fitted to the shared beast box on import (height 1, or 1.6129 long: `tools/import/import_generated_creatures.gd`), then drawn at its stage's size (`RaceDB.STAGE_SIZE`, 72%, 86% and 100%). Flyers float well clear of the ground and swimmers bob above it (`beast_rig.gd` `hover()`).
 
 ### Growing up
 
@@ -197,7 +197,7 @@ The four temple dragons sleep in the middle of their chambers, curled up in a ra
 ### Temple rooms
 
 - Every temple room is dark (`world.gd` `_build_room`) and lit by KayKit wall torches on its pilasters (at most six giving light per room, for the Mobile renderer; `temple_lights.gd`, `room_builder.gd` `_pilasters`). The Beast Centers keep their bronze flame bowls.
-- Dragons hoard: each chamber's "hoard" tiles (`interior_maps.gd`) and the nest's corners are heaped with gold coins, coin stacks, golden arms, trunks, candles, keys and plates from the KayKit Dungeon Pack (`dragon_hoard.gd`, one merged mesh; `tools/import_kaykit.gd -- --hoard`). These hoards and Rosa's cash desk in the Oasis Saloon office are the only places gold coins appear as props.
+- Dragons hoard: each chamber's "hoard" tiles (`interior_maps.gd`) and the nest's corners are heaped with gold coins, coin stacks, golden arms, trunks, candles, keys and plates from the KayKit Dungeon Pack (`dragon_hoard.gd`, one merged mesh; `tools/import/import_kaykit.gd -- --hoard`). These hoards and Rosa's cash desk in the Oasis Saloon office are the only places gold coins appear as props.
 - Temple rooms are built as ancient stone (`room_builder.gd` `ancient`): ashlar walls, plinths and cornices with a glowing inlay, pilasters against the walls (spaced out from the middle of each wall in mirrored pairs, flame sconces on every other one), and open stone portals instead of doors.
 
 ### The Temple of Tides
@@ -578,7 +578,7 @@ Your dad is away up north for work, and **calling him is how you save**. Tell hi
   - something Grandma wants you to know
   - a call from someone who saw you do something you've done, with advice for what's ahead
 - Then she looks in your father's old trainer guide: your beasts' average level next to the wild beasts where you are, or, where there are none, the road or arena master next on your journey (`MOM_AHEAD`), and whether you're too weak, about right or strong enough to press on (`phone.gd` `level_advice`).
-- Every phone stands on a white placemat on a boxy little chest of three drawers (`side_table`, baked by `tools/make_side_table.gd`) in the middle of its tile, out from the wall, so you stand right beside it to call.
+- Every phone stands on a white placemat on a boxy little chest of three drawers (`side_table`, baked by `tools/bake/make_side_table.gd`) in the middle of its tile, out from the wall, so you stand right beside it to call.
 - **Ten save slots**, one per journey: you never pick a slot when you save. A new game takes the first empty slot the first time you save, and after that every save goes back into the same slot. If all ten are full, Dad asks (A: Yes / B: No) before writing over the save made longest ago.
 - Each save keeps a snapshot of that moment (the world without the UI) and your play time, shown right after you save.
 - Dad asks whether you want to save first (**A: Yes / B: No**). After saving, or if you decline, he asks whether you want to continue playing: **A: Yes** returns to your journey, once he's told you not to work too hard (`phone.gd` `_save`); **B: No** returns to the title screen.

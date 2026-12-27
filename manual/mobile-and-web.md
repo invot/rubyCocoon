@@ -11,7 +11,7 @@ Phone and tablet builds, their touch controls and renderer, and the browser vers
 
 ### Models and renderer
 
-- Models get levels of detail baked in on import (`tools/import_stylized_nature.gd` for the trees, shrubs and rocks; `tools/import_psx_models.gd` for pack props over 300 triangles), so far-off scenery draws fewer triangles. `godot --path . --rendering-method mobile -- --scene=perf --detail=1` prints what each map costs.
+- Models get levels of detail baked in on import (`tools/import/import_stylized_nature.gd` for the trees, shrubs and rocks; `tools/import/import_psx_models.gd` for pack props over 300 triangles), so far-off scenery draws fewer triangles. `godot --path . --rendering-method mobile -- --scene=perf --detail=1` prints what each map costs.
 - The project uses the Mobile renderer on phones and tablets, sensor-landscape orientation, ETC2/ASTC textures, and an expanding aspect, so wide phones get extra width instead of black bars.
 
 ### Touch controls
@@ -60,7 +60,7 @@ The site is then at [rubycoccon.pages.dev](https://rubycoccon.pages.dev). `_head
 
 ### Runtime benchmark
 
-For the isolated overhaul runtime benchmark, run `python tools/vo_web.py export`, then `python tools/vo_web.py serve` and open `http://127.0.0.1:8061/?vo_perf=1`.
+For the isolated overhaul runtime benchmark, run `python tools/perf/vo_web.py export`, then `python tools/perf/vo_web.py serve` and open `http://127.0.0.1:8061/?vo_perf=1`.
 
 - It makes two route passes and saves full traces under `build/perf/vo/baseline-web/`; it does not measure the production compressed download pipeline.
 - See `docs/visual_overhaul/003-web.md` for results and cache limitations.

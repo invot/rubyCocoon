@@ -23,7 +23,7 @@ Only extracted, fitted fence sections are redistributed in `assets/props/`.
 - Embedded license: **CC BY-NC-SA 4.0**,
   http://creativecommons.org/licenses/by-nc-sa/4.0/.
 - No longer used in the game (2026-11-14): the iron fence is now built by
-  `tools/import_fences.gd` from the Low Poly stone fence below (its upper half,
+  `tools/import/import_fences.gd` from the Low Poly stone fence below (its upper half,
   recoloured a warm grey, as the plinth) and a railing modelled in the script.
   The earlier version took one panel, its plinth and two capped piers from this
   kit. The supplied license includes noncommercial and share-alike conditions.
@@ -41,7 +41,7 @@ Only extracted, fitted fence sections are redistributed in `assets/props/`.
 
 ## Rebuild
 
-`tools/prepare_fences.py` reads the supplied downloads into ignored
-`build/fences_source/`. `tools/import_fences.gd` uses the shared scenery material
+`tools/import/prepare_fences.py` reads the supplied downloads into ignored
+`build/fences_source/`. `tools/import/import_fences.gd` uses the shared scenery material
 and LOD helpers to bake the three meshes. Run `tools/smooth_textures.gd` afterward,
 then Godot's `--import`. See the README for commands.

@@ -29,24 +29,24 @@ The runner supplies isolated save and preferences paths under `build/` when a sc
 
 ## Diagnostics and benchmarks
 
-**Step-007 diagnostic route and merge film.** `bash tools/run_tests.sh vo-alpha` checks the route and merge-film setup. `python tools/vo_alpha.py desktop --part=film --renderer=mobile --attempt=<new-name>` runs the isolated zero-alpha beam and halo comparison.
+**Step-007 diagnostic route and merge film.** `bash tools/run_tests.sh vo-alpha` checks the route and merge-film setup. `python tools/perf/vo_alpha.py desktop --part=film --renderer=mobile --attempt=<new-name>` runs the isolated zero-alpha beam and halo comparison.
 
 - `--part=aa` separately compares 2x MSAA / FXAA / 2x MSAA on moving Coastal Path foliage and the merge film.
 - `--part=suite` retains the standard walking and battle route for transparency attribution and tests zero-alpha film draws.
 - These are diagnostic changes only, with isolated state, three passes, raw traces and foreground validation.
 - Material inventories are source and frustum estimates, not renderer transparent-pass counts.
-- Phone export and record commands are `export` and `phone`; they use the separate benchmark package, never player saves. See `tools/vo_alpha.py --help`.
+- Phone export and record commands are `export` and `phone`; they use the separate benchmark package, never player saves. See `tools/perf/vo_alpha.py --help`.
 
 **Benchmark routes.** `bash tools/run_tests.sh vo-perf-route` checks the benchmark's cardinal routes and deferred rendering callbacks; windowed measurements remain separate from this headless check.
 
-**Visual-overhaul performance.** `python tools/vo_perf.py` runs the fixed-seed route twice on Forward+, Mobile and Compatibility at 1920×1080, plus Mobile at 2400×1080 with touch controls.
+**Visual-overhaul performance.** `python tools/perf/vo_perf.py` runs the fixed-seed route twice on Forward+, Mobile and Compatibility at 1920×1080, plus Mobile at 2400×1080 with touch controls.
 
 - It uses isolated saves and preferences, writes raw frame traces, median/p95/p99, worst frames, CPU/render/GPU counters, video memory, frustum material and surface estimates, and transition black holds under `build/perf/vo/`, and captures each segment under `build/shots/vo/001/`.
 - It checks identical routes and a 5% median repeatability limit. Run it alone, without other GPU jobs. These are desktop measurements with presentation pacing enabled, not phone results.
 - `GODOT` overrides the executable; `--renderers mobile` selects one configuration.
 - The underlying mode is `--scene=vo-perf --report=res://build/perf/vo/run.json --shots=res://build/shots/vo/run --save_dir=res://build/vo_state/saves/ --prefs_path=res://build/vo_state/settings.cfg`; `--verify=1` only checks route reachability and produces no performance baseline.
 
-**Phone benchmark.** `python tools/vo_phone.py export`, then `python tools/vo_phone.py run --serial=<adb-serial> --display=<SurfaceFlinger-display-id>`.
+**Phone benchmark.** `python tools/perf/vo_phone.py export`, then `python tools/perf/vo_phone.py run --serial=<adb-serial> --display=<SurfaceFlinger-display-id>`.
 
 - It installs a separate debug package, records at least 15 minutes at 720p / Mid and uses isolated `user://bench/vo/` storage. `--attach` resumes a host observer without restarting the app.
 - The first real-device baseline measured approximately 29-30 fps on a razr 2024; see [the phone report](../docs/visual_overhaul/002-phone.md) for the thermal curve, loading stalls and measurement gaps.
@@ -171,8 +171,8 @@ Repeat at `2400x1080` with `--touch` and separate capture and save directories f
 Rebuild the hatchery art (the procedural vault and column are in `tools/hatchery_chamber.gd`):
 
 ```sh
-python tools/prepare_hatchery.py "path/to/downloads"
-godot --headless --path . --script res://tools/import_hatchery.gd   # add -- --roundels to bake only the merge film's chamber
+python tools/import/prepare_hatchery.py "path/to/downloads"
+godot --headless --path . --script res://tools/import/import_hatchery.gd   # add -- --roundels to bake only the merge film's chamber
 godot --headless --path . --script res://tools/smooth_textures.gd -- --only=res://assets/interiors/hatch_
 godot --headless --path . --import
 ```
@@ -197,7 +197,7 @@ godot --headless --path . --import
 - `check_scripts.gd`: every script parses and compiles.
 - `check_nature.gd` (`bash tools/run_tests.sh nature`): single-tile hedge borders on every outdoor map, unchanged planted-ground collision, and the solid-blade grass meshes' triangle budgets.
 - `scenery-lods`: recentering scenery preserves existing distance-detail thresholds and indices, base geometry, UVs, normals and materials, including both renderer index widths. `vo-scenery` checks the isolated three-map LOD-comparison route.
-  - Windowed measurements use `python tools/vo_scenery.py desktop --part=lod --renderer=mobile --attempt=<new-name>`.
+  - Windowed measurements use `python tools/perf/vo_scenery.py desktop --part=lod --renderer=mobile --attempt=<new-name>`.
   - `--part=chunks4` and `chunks16` compare against the existing 8x8 chunks without changing gameplay defaults. Headless runs cannot verify renderer culling bounds.
 - `check_terrain.gd` (`bash tools/run_tests.sh terrain`): raised grass on both halves of all four diagonal cliff directions, lawn joins beside paths and other diagonals, and surface-appropriate lips for grass, sand, path and beds.
 - `ground`: the shipped ground meshes in `assets/ground/` match what the terrain code generates for every outdoor map, as a new game finds it and with its story gates, obstacles and floods changed. After changing the terrain code or a map's tiles, rebake with `godot --headless --path . -- --scene=bake-ground`, then `godot --headless --path . --import`.

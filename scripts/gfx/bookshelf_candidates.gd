@@ -1,5 +1,5 @@
 extends RefCounted
-## Approved bookcase mesh authoring source; tools/bake_bookshelf_candidates.gd --production.
+## Approved bookcase mesh authoring source; tools/bake/bake_bookshelf_candidates.gd --production.
 const Rooms = preload("res://scripts/gfx/room_builder.gd")
 const Decor = preload("res://scripts/gfx/home_decor.gd")
 const THICK := 0.09

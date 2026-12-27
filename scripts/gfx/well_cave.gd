@@ -1,10 +1,10 @@
 extends RefCounted
 ## The Dustwell Well's caves (interior_maps.gd "well_*" rooms, docs/dustwell-water-arc.md), built for room_builder.gd
-## _cavern: a floor on each level, the Modular Terrain Collection's cliff pieces (tools/import_modular_cliffs.gd,
+## _cavern: a floor on each level, the Modular Terrain Collection's cliff pieces (tools/import/import_modular_cliffs.gd,
 ## assets/nature/well_*.res) wherever a level drops to the next and round every rock wall, bottomless cracks, leaning
 ## ladders on the one-tile ramps with the cliff behind them, TheMelon's rope bridges (or what's left), mine-timber door
 ## frames with hanging lamps, and cut stone along the room's "masonry_cols". The rock wears cliff_rock_wide.png
-## (tools/bake_wide_cliff.py: the cliffs' texture, spread wider so big walls don't repeat). Everything stands on
+## (tools/bake/bake_wide_cliff.py: the cliffs' texture, spread wider so big walls don't repeat). Everything stands on
 ## elevation.gd's heights, so it matches where people walk.
 
 const MapGen = preload("res://scripts/world/map_gen.gd")
@@ -18,7 +18,7 @@ const MIST := 0.175
 const TORCH_Y := 1.25
 ## how far the cut stone's face stands from its tile's middle (the KayKit wall's half thickness)
 const STONE_FACE := 0.19
-## the KayKit Dungeon Pack 1.1's dirt floors (tools/import_kaykit.gd --well-floors), 4 units to a tile
+## the KayKit Dungeon Pack 1.1's dirt floors (tools/import/import_kaykit.gd --well-floors), 4 units to a tile
 const DIRT_LARGE := preload("res://assets/interiors/kaykit_floor_dirt_large.res")
 const DIRT_ROCKY := preload("res://assets/interiors/kaykit_floor_dirt_large_rocky.res")
 const DIRT_SMALL := [preload("res://assets/interiors/kaykit_floor_dirt_small_a.res"),
@@ -1505,7 +1505,7 @@ func _fog_volume(floor_y: float, tiles: Array, cover: Texture2D) -> void:
 	rb.parent.add_child(fog)
 
 
-## The KayKit pack's barrels, boxes, kegs and broken tables (tools/import_kaykit.gd WELL_CLUTTER) left about the caves:
+## The KayKit pack's barrels, boxes, kegs and broken tables (tools/import/import_kaykit.gd WELL_CLUTTER) left about the caves:
 ## a little heap against the back wall now and then, clear of doorways, ladders, bridges, chests, people and spawns.
 const CLUTTER_SCALE := 0.33
 const CLUTTER := [

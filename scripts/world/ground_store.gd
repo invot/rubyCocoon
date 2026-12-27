@@ -1,7 +1,7 @@
 extends RefCounted
 ## The ground's meshes on disk, so a map's ground is read back rather than generated (terrain_mesh.gd _shape: a third
 ## to a half of a map's loading time). Two places are looked in, by the same key the generator remembers shapes by:
-##   res://assets/ground/   shipped with the game, baked for every outdoor map by tools/bake_ground.gd
+##   res://assets/ground/   shipped with the game, baked for every outdoor map by tools/bake/bake_ground.gd
 ##   user://ground/         what this device generated itself (a map whose ground the story has changed), kept for
 ##                          next time; bounded to KEEP files
 ## A shape is only as good as the generator that made it. The shipped set records the generator's sources
@@ -49,7 +49,7 @@ static func _baked_usable() -> bool:
 				if generator() == "compiled" or String(index.get("generator", "")) == generator():
 					_baked_ok = 1
 				else:
-					push_warning("The baked ground in assets/ground is from other terrain code: run tools/bake_ground.gd.")
+					push_warning("The baked ground in assets/ground is from other terrain code: run tools/bake/bake_ground.gd.")
 	return _baked_ok == 1
 
 

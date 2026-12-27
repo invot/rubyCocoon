@@ -187,7 +187,7 @@ const ARENAS := {
 }
 
 ## Each biome's cliffs (terrain_mesh.gd, terrain.gdshader), after the warm, rounded island cliffs of life-sim games:
-## "tex" the face's texture (assets/textures/surfaces/cliff_<tex>.png, baked by tools/import_cliffs.gd from the cliff
+## "tex" the face's texture (assets/textures/surfaces/cliff_<tex>.png, baked by tools/import/import_cliffs.gd from the cliff
 ## packs in CREDITS.md: "rock" upright grooves, "sandstone" broken blocks, "slate" weathered slabs), "tint" its colour,
 ## "scale" its repeats per unit along and down the cliff, "flutes" how deeply it stands in upright rounded columns (1 =
 ## the usual), "band" strata laid along it ([colour, strength]), "rugged" how weathered and uneven it is (terrain_mesh.gd _rugged:

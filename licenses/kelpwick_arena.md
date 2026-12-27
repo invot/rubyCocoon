@@ -14,5 +14,5 @@ smoothed through the shared pipeline and sampled with linear mipmapped anisotrop
 and auxiliary texture maps are not used. The arena's playable interior is a separate rectangular stage room.
 
 The original download is unchanged. Converted resource: `assets/exteriors/kelpwick_arena.res`.
-Rebuild: `tools/prepare_kelpwick_arena.py`, `tools/import_kelpwick_arena.gd`, then smoothing and Godot import as
+Rebuild: `tools/import/prepare_kelpwick_arena.py`, `tools/import/import_kelpwick_arena.gd`, then smoothing and Godot import as
 documented in the README.

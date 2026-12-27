@@ -37,8 +37,8 @@ Counts exclude each weapon fixture's support pedestal, which instances the same
 84-triangle bevelled stone housing mesh without another asset.
 
 Rebuild: extract the source unchanged into ignored `build/levers_source/`, run
-Blender with `--background --factory-startup --python tools/prepare_switch_props.py`
-through `tools/local_resource.py`, then run `tools/import_switch_props.gd`,
+Blender with `--background --factory-startup --python tools/import/prepare_switch_props.py`
+through `tools/local_resource.py`, then run `tools/import/import_switch_props.gd`,
 `tools/smooth_textures.gd -- --only=res://assets/props/switch_`, and `--import`
 with the pinned Godot editor. The shared runtime textures are already smoothed
 and are reused without another smoothing pass.

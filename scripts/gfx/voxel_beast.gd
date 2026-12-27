@@ -1,7 +1,7 @@
 extends RefCounted
 ## Builds a beast's model from its genes.
 ## Every race is drawn with a model from the PSX creature packs (its "form" gene: assets/psx/beasts/<form>.res, see
-## RaceDB.FORMS and tools/import_psx_beasts.gd), recoloured with the beast's own colours: the model's mid tones take
+## RaceDB.FORMS and tools/import/import_psx_beasts.gd), recoloured with the beast's own colours: the model's mid tones take
 ## c1, its dark tones a deep shade (or c2 when that is the darker colour), its light tones c2 (or a pale c1), while
 ## eyes, claws and glints keep their own colours. Ghost beasts are dusky and glow faintly. Merged beasts inherit one
 ## parent's form and mix the colours, so a merge reads as kin to both parents.
@@ -17,7 +17,7 @@ const SZ := 22
 const CZ := 11.0
 const VSIZE := 0.058
 const PSX_DIR := "res://assets/psx/beasts/"
-## the temple guardians' summon models (tools/import_summons.gd): facing +z, longest side 1
+## the temple guardians' summon models (tools/import/import_summons.gd): facing +z, longest side 1
 const SUMMON_DIR := "res://assets/summons/"
 ## a form's larger measure (its height, or 0.62 of its length) at gene size 1
 const PSX_SIZE := 1.0

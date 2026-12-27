@@ -1,7 +1,7 @@
 extends Control
 ## The Codex's little robot head (scripts/ui/codex.gd), floating at the top-left of the screen in a soft glow (no
 ## window: the user's 2026-11-14 direction). The glow breathes slowly and brightens while it talks.
-## The head is Quaternius's robot head recoloured orange (tools/import_codex_head.gd), rendered in its own small
+## The head is Quaternius's robot head recoloured orange (tools/import/import_codex_head.gd), rendered in its own small
 ## 3D world. Its brows move with its mood (MOODS), which changes with every speech bubble; it blinks now and then,
 ## and bobs while it talks. Whenever it shows, a tap (or click) on it asks it a question (signal tapped).
 

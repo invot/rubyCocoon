@@ -78,7 +78,7 @@ New Game's character creator, Continue and Load Game wind in the multicolour swi
 - The swirl winds out to show the creator or the saved place (`UI.swirl_cover` / `leave_swirl`).
 - New Game starts the creator while the swirl is still winding in (`UI.make_hero`): the creator stays hidden and paused behind it (its mirror's camera off until it shows), and its bedroom goes up a step at a time (`RoomBuilder.build_sliced`, the same steps as `build`; film sets give way after 8 ms rather than 50).
 - That makes the creator ready about when the swirl has covered the screen (about 1.0 s after the press against about 1.3 s loading afterwards, desktop measurement).
-- The title reads the creator's files in the background while it waits (`assets/loading/creator_preload.json`, listed by `tools/bake_creator_preload.gd`; not on the web) and builds the hero's model once, so the swirl keeps only a 30-50 ms frame or two as the room goes up, and its first draw.
+- The title reads the creator's files in the background while it waits (`assets/loading/creator_preload.json`, listed by `tools/bake/bake_creator_preload.gd`; not on the web) and builds the hero's model once, so the swirl keeps only a 30-50 ms frame or two as the room goes up, and its first draw.
 - `--scene=title --burst=<path> --burst_every=0.2` captures frames through it; `--idle=<s>` sits at the menu first, as a player would, while the title loads scripts in the background.
 
 ### Building the next map
@@ -88,14 +88,14 @@ New Game's character creator, Continue and Load Game wind in the multicolour swi
 - The ground meshes of the last three outdoor maps are remembered, so walking back out of a house doesn't generate the street again. The first visible buildings are ready before the fade-in.
 - Up to 64 hidden buildings can remain cached for walking back (`world.gd` `HIDDEN_BUILDING_CACHE`); off-screen buildings stay invisible and stop processing. Stationary cameras reuse visibility results.
 - Street-prop placement proves local connectivity where possible, retaining the full-map check for chokepoints.
-- House geometry measurements are baked by `tools/bake_house_measurements.gd` after house imports; `-- --verify` checks them against the source meshes.
+- House geometry measurements are baked by `tools/bake/bake_house_measurements.gd` after house imports; `-- --verify` checks them against the source meshes.
 - The most recent outdoor scenery set also survives a room trip, avoiding repeated scenery construction and GPU uploads. Actors and interactions rebuild from current state; a changed layout or door lock invalidates the set. Only one detached outdoor set is retained.
 - Item pickups replace arrival notices immediately, with short Bag hints.
 
 ### Repeated work
 
 - Beast animation measurements are shared by recipe, with a bounded cache. The creator updates changed choices and reuses its swatch styles.
-- Battle ring glyphs and encounter sweeps are baked by `tools/bake_battle_art.gd` (`-- --verify` checks exact image and audio data), so the first encounter does not paint or synthesize them. These are UI graphics and generated audio, not new world textures.
+- Battle ring glyphs and encounter sweeps are baked by `tools/bake/bake_battle_art.gd` (`-- --verify` checks exact image and audio data), so the first encounter does not paint or synthesize them. These are UI graphics and generated audio, not new world textures.
 - Footstep and encounter sounds warm during loading, and the music cache retains three recent tracks while active crossfades keep their streams.
 - Battles use the world's two shadow splits and 30-unit range; live portraits follow the graphics preset's MSAA.
 - See [the performance audit](../docs/performance.md) for measurements and remaining limits.
@@ -124,11 +124,11 @@ Every building on a map is built behind the arrival fade and kept, hidden while 
 
 ### Light scenery
 
-The bushes, shrubs and trees are simplified to triangle budgets as they are baked (`tools/import_stylized_nature.gd`: about 700 for a bush, 1,400 for a tree, a quarter to a half of the pack's), since hundreds stand on every map.
+The bushes, shrubs and trees are simplified to triangle budgets as they are baked (`tools/import/import_stylized_nature.gd`: about 700 for a bush, 1,400 for a tree, a quarter to a half of the pack's), since hundreds stand on every map.
 
 ### Every object textured
 
-Lit materials that would draw as bare flat colour get one of the soft finishes painted by `tools/build_soft_textures.py` (soft paint, woven fabric, brushed metal, satin), applied by `scripts/gfx/surface_finish.gd` as each object enters the scene.
+Lit materials that would draw as bare flat colour get one of the soft finishes painted by `tools/bake/build_soft_textures.py` (soft paint, woven fabric, brushed metal, satin), applied by `scripts/gfx/surface_finish.gd` as each object enters the scene.
 
 - People wear fabric and satin, and beasts satin, in their own shaders.
 - Each finish's average brightness is divided out, so colours stay as authored.

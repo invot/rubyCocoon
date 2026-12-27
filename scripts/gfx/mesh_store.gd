@@ -7,10 +7,10 @@ extends RefCounted
 ## A copy is only as good as the code and models that made it. The shipped set records them (index.json, a hash per
 ## group of GROUPS' files), and a run that can read the scripts (the editor, the tests) ignores a group baked from other
 ## ones; an exported game has only compiled scripts and trusts the set it was exported with. Bake and check the set with
-## tools/bake_meshes.gd (--scene=bake-meshes, --verify=1; run_tests.sh "meshes").
+## tools/bake/bake_meshes.gd (--scene=bake-meshes, --verify=1; run_tests.sh "meshes").
 const DIR := "res://assets/baked_meshes/"
 const INDEX := DIR + "index.json"
-## Materials the baked meshes share, saved once (tools/bake_meshes.gd), and the painted textures of theirs left out to be
+## Materials the baked meshes share, saved once (tools/bake/bake_meshes.gd), and the painted textures of theirs left out to be
 ## taken from voxel_textures.gd (by its key there) or from inside a model file (res:<path>::<id>) as they load:
 ## {material file: {slot: where}}.
 const SHARED := DIR + "shared/"
@@ -67,7 +67,7 @@ static func usable(group: String) -> bool:
 		var made := made_from(group)
 		_usable[group] = _index.has(group) and (made == "compiled" or String(_index[group]) == made)
 		if _index.has(group) and not _usable[group]:
-			push_warning("The baked meshes in %s%s are from other code or models: run tools/bake_meshes.gd." % [DIR, group])
+			push_warning("The baked meshes in %s%s are from other code or models: run tools/bake/bake_meshes.gd." % [DIR, group])
 	return _usable[group]
 
 

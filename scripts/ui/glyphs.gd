@@ -1,6 +1,6 @@
 extends RefCounted
 ## Shared item illustrations and notice symbols for menus and the top bar.
-## Both are smooth painted icons baked by tools/build_icons.gd (assets/ui/icons/items and assets/ui/icons/glyphs);
+## Both are smooth painted icons baked by tools/bake/build_icons.gd (assets/ui/icons/items and assets/ui/icons/glyphs);
 ## location symbols use the world map's pins.
 
 const UIKit = preload("res://scripts/ui/ui_kit.gd")

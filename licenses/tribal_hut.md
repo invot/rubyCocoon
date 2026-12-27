@@ -15,5 +15,5 @@ linear mipmapped anisotropic filtering. The optional bump and normal maps are no
 
 Converted resources: `assets/exteriors/tribal_hut.res` and `tribal_hut_wood.res`.
 The wooden fences reuse `tribal_hut_wood.res`, with varied UV crops along their pickets and rails.
-Rebuild: `tools/prepare_tribal_hut.py` and `tools/import_tribal_hut.gd`, followed by the documented smoothing/import steps.
+Rebuild: `tools/import/prepare_tribal_hut.py` and `tools/import/import_tribal_hut.gd`, followed by the documented smoothing/import steps.
 Original downloads remain untouched.

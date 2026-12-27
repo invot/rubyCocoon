@@ -1,7 +1,7 @@
 extends SubViewport
 ## Renders the new beasts' menu icons (beast_rig.gd): a three-quarter view from the front, facing right, on a clear
-## background, shrunk to SIZE with hard edges and a dark outline, as tools/make_beast_icons.gd draws the PSX ones.
-## tools/make_new_beast_icons.gd renders every form's, and its ghost's, to assets/beasts/icons/; PixelArt.beast_texture
+## background, shrunk to SIZE with hard edges and a dark outline, as tools/bake/make_beast_icons.gd draws the PSX ones.
+## tools/bake/make_new_beast_icons.gd renders every form's, and its ghost's, to assets/beasts/icons/; PixelArt.beast_texture
 ## has a merge's rendered here the first time it's shown (paint()), showing its frame's icon till then.
 
 const BeastModel = preload("res://scripts/gfx/beast_model.gd")

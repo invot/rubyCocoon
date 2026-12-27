@@ -2,7 +2,7 @@ extends RefCounted
 ## The Oasis Saloon's concert hall and the band's storeroom (interior_maps.gd "saloon_stage" and "saloon_back", the
 ## user's 2026-11-24 layout), dressed by room_builder.gd:
 ##  - The stage's gear ("stage_gear"): the band's instruments (the Lowpoly Instrument Set, painted) and a few pieces of
-##    sound and light equipment, all switched off and some knocked over (tools/import_music_gear.gd bakes them as
+##    sound and light equipment, all switched off and some knocked over (tools/import/import_music_gear.gd bakes them as
 ##    assets/props/music_<name>.res). Each piece's tiles go in the map's "scenery_blocks", so nobody walks through it.
 ##  - The audience's tables (furniture "concert_table"): a tiny lamp on each, and drinks on some.
 ##  - The storeroom's lockers, cots and shelves of cans and boxes, built here from boxes and cylinders in the painted

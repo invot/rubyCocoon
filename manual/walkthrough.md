@@ -80,7 +80,7 @@ The reveal is played straight (`scripts/story/opening.gd`):
 - It opens on a friendly end-of-quarter meeting, where Engineer Mara, Foreman Briggs and Clerk Nell ask how the company made such a huge profit.
 - Gearheart answers with a riddle (a cargo that "walks aboard by itself") and sends them home.
 - He watches them into the lift until its doors shut on the last of them, then walks alone to a steel door in his office wall.
-- As he steps through, the music stops dead and a dread hit sounds (`tools/make_sfx.py`).
+- As he steps through, the music stops dead and a dread hit sounds (`tools/bake/make_sfx.py`).
 
 Behind the door is a freight warehouse under soft white hanging lamps:
 
@@ -91,13 +91,13 @@ Behind the door is a freight warehouse under soft white hanging lamps:
 |---|---|
 | Gearheart's office by night | The game's own pieces: wood floor and a red rug, brick and dark panelling under timber beams, hanging lamps, three brass gears turning on the west wall, his new robots on lit plinths before the moonlit windows onto the neon city, the company sign over his desk, a drafting table, crates and the freight lift. |
 | The warehouse | A concrete shed with a steel truss roof, a band of factory windows high in each long wall and a roller door (modelled on a low-poly warehouse supplied as a reference), filled with the game's own crates, barrels, racks and pallets beside shipping containers. |
-| The cages | The **Rustbound Iron Cage** model (`tools/import_iron_cage.gd`, `assets/props/iron_cage.res`). |
+| The cages | The **Rustbound Iron Cage** model (`tools/import/import_iron_cage.gd`, `assets/props/iron_cage.res`). |
 
 ### The nightmare
 
 The spring scenes use the real places as sets (`main.gd` `build_set`):
 
-- **Bedroom at night:** an open lawn and the sleeping hero's face, in dark blue moonlight, tucked in under a duvet with the sheet turned down, eyes shut and brows knitted. Crickets outside and no music: the `night` ambience, synthesised by `tools/make_sfx.py`.
+- **Bedroom at night:** an open lawn and the sleeping hero's face, in dark blue moonlight, tucked in under a duvet with the sheet turned down, eyes shut and brows knitted. Crickets outside and no music: the `night` ambience, synthesised by `tools/bake/make_sfx.py`.
 - **The dungeon:** from their cell the hero watches a duck climb out of the channel of water in front of it, waddle over and eat a crust of bread outside the bars (a long, quiet watch; ducks only quack), then asks why there are ducks in a dungeon.
 - **The voice in the dark** behind them says those are his ducks, adds a duck fact, and asks for **a spork**, **your left sock**, or **a roll of toilet paper**. The chosen tool is highlighted in red as each letter types in and saved once per journey.
 - **Waking:** the hero jokes about a maniac putting "ruin spring" on their calendar.

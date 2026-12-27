@@ -1,5 +1,5 @@
 extends RefCounted
-## The new beasts' models (assets/beasts/<form>.res, tools/import_new_beasts.gd) as beast_rig.gd builds them: what
+## The new beasts' models (assets/beasts/<form>.res, tools/import/import_new_beasts.gd) as beast_rig.gd builds them: what
 ## each one holds, how a merge of two is put together from their parts, and how a look (beast_looks.gd) sets the toon
 ## shader's colours.
 ## A merge: one parent gives the frame (the body, and every part the other doesn't give), the other some of its parts

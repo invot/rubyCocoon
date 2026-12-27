@@ -1,6 +1,6 @@
 extends RefCounted
 ## A temple guardian's hoard (the only gold coins in the game): heaps of KayKit's coins and coin stacks, golden arms,
-## trunks, candles, keys and plates (tools/import_kaykit.gd --hoard), clustered on the tiles a chamber lists as
+## trunks, candles, keys and plates (tools/import/import_kaykit.gd --hoard), clustered on the tiles a chamber lists as
 ## "hoard" (interior_maps.gd) and scattered in the nest's four corners. Every piece is merged into one mesh on the
 ## pack's shared atlas: one draw call for the whole room, casting no shadow.
 

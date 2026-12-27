@@ -118,7 +118,7 @@ A map's `heights` rows (one character per tile, lined up with `rows`) give each 
 - It reports each corner it leaves square and why (a doorstep, someone standing there, a shore, bridge or ramp beside it, or the only way through) and never cuts a corner that would shut anywhere off. Without `--write` it only reports.
 - Run it after drawing new high ground, then both checkers.
 
-**Cliff rock** per biome is `WorldDB.CLIFF_LOOKS`: `tex` (`rock`, `sandstone` or `slate`, the greyed textures `tools/import_cliffs.gd` bakes from the cliff packs), `tint`, `scale` (repeats per unit along and down the face), `flutes` (how deep the ribs are), and optionally `band` (strata in a second colour). Cliff faces have no moss overlay. A biome's `"woods"` is the share of its wood tiles that grow a tree (the volcano's thin dead wood).
+**Cliff rock** per biome is `WorldDB.CLIFF_LOOKS`: `tex` (`rock`, `sandstone` or `slate`, the greyed textures `tools/import/import_cliffs.gd` bakes from the cliff packs), `tint`, `scale` (repeats per unit along and down the face), `flutes` (how deep the ribs are), and optionally `band` (strata in a second colour). Cliff faces have no moss overlay. A biome's `"woods"` is the share of its wood tiles that grow a tree (the volcano's thin dead wood).
 
 ## Floods and levers
 
@@ -217,7 +217,7 @@ Cocoon Cove uses the supplied, repaired pirate-cove kit (`cove_buildings.gd`).
 - Where the camera can't see anyone (the strips behind tall buildings), the ground is a `low_trees` thicket, never hedge-filled lawn: a hedge (`t`) is drawn only along its edges, so a thick one would look like lawn you can't walk on.
 - Crates and barrels occupy spare edge tiles; `prop_clearance` rectangles reserve walking lanes, stairs and door approaches for both authored and procedural furniture. Its starter gear remains as `item:<id>` anchors.
 - Standard full-size doors come from `HouseModels`; the library's awning covers only its door. Each kit house's ground storey is stretched until its doorway takes that 1.8-unit door (clearly taller than the hero), and the kit's own door slab is cut away so the door lies on the wall. All source exterior openings are sealed.
-- Its `building_order` lists building origins in saved interior order; `building_looks` selects preferred house models and skins (or `cove_model` for the pirate kit), and `scenery_houses` places noninteractive buildings on solid woodland footprints. After changing its plots, run `tools/bake_cove_measurements.gd` before the Python checker.
+- Its `building_order` lists building origins in saved interior order; `building_looks` selects preferred house models and skins (or `cove_model` for the pirate kit), and `scenery_houses` places noninteractive buildings on solid woodland footprints. After changing its plots, run `tools/bake/bake_cove_measurements.gd` before the Python checker.
 
 ## The continuous Scaraba Desert
 

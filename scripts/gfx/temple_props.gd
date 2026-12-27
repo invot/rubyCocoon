@@ -295,7 +295,7 @@ static func throw_lever(node: Node3D, pulled: bool) -> void:
 const LID_OPEN := -1.9
 
 
-## A treasure chest from Kay Lousberg's KayKit Dungeon Pack (tools/import_kaykit.gd), front facing +z, its lid ("Lid",
+## A treasure chest from Kay Lousberg's KayKit Dungeon Pack (tools/import/import_kaykit.gd), front facing +z, its lid ("Lid",
 ## hinged along the back) shut or thrown open: the plain one, for temple treasures and the items lying about the world
 ## alike (no prop shows gold coins: the user's 2026-11-14 direction). Falls back to the older box-built chest if the
 ## meshes are missing.

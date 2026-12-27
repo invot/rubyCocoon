@@ -66,7 +66,7 @@ const LEGENDARY_FORMS := {39: "generated_temple_water", 40: "generated_temple_ai
 const NORMAL_COUNT := 39
 const LEGENDARY := [39, 40, 41, 42, 47]
 const ROBOTS := [43, 44, 45, 46]
-## Robots are drawn with the PSX robot models (assets/robots, tools/import_psx_robots.gd), facing +x like the beasts.
+## Robots are drawn with the PSX robot models (assets/robots, tools/import/import_psx_robots.gd), facing +x like the beasts.
 const ROBOT_MODELS := {43: "robot_clockwork", 44: "robot_steam", 45: "robot_golem", 46: "robot_walker"}
 const LEGENDARY_PASSIVES := {39: ["Healing Tide", "Regenerate"], 40: ["Slippery", "Swift"], 41: ["Blaze", "Thick Hide"], 42: ["Sturdy", "Rock Skin"],
 	47: ["Swift", "Rock Skin"]}
@@ -159,7 +159,7 @@ static func canonical_genes(saved: Dictionary, id: int) -> Dictionary:
 	var saved_form := String(out.get("form", form(id)))
 	out["form"] = canonical_form(saved_form)
 	if in_line(id) and not out.has("recipe"):
-		# Each creature form fits the shared beast box (tools/import_generated_creatures.gd); a plain form is
+		# Each creature form fits the shared beast box (tools/import/import_generated_creatures.gd); a plain form is
 		# always its stage's size, so beasts saved while the young forms were drawn at full size catch up.
 		out["size"] = STAGE_SIZE[stage(id) - 1]
 	if not String(out["form"]).begins_with("generated_"):

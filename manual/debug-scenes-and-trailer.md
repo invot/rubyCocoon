@@ -134,7 +134,7 @@ godot --headless --path . --script res://tools/check_battle_visuals.gd # closed 
 **Rebuilding the battle murals:**
 
 ```sh
-godot --path . --rendering-method gl_compatibility --script res://tools/bake_battle_backdrops.gd # offline mural rebuild; -- --biome=coast rebuilds one region
+godot --path . --rendering-method gl_compatibility --script res://tools/bake/bake_battle_backdrops.gd # offline mural rebuild; -- --biome=coast rebuilds one region
 godot --headless --path . --import
 godot --headless --path . --script res://tools/smooth_textures.gd -- --only=res://assets/battle/backdrops/
 godot --headless --path . --import # reimport the smoothed, mipmapped murals; the smoothing record prevents double passes
@@ -181,7 +181,7 @@ godot --path . -- --scene=call --where=center --town=tidewater --who=mom --tip=0
 godot --path . -- --scene=mobile-menus --preview=map --explored=1 --wait=1 --shot=res://build/shots/map.png --shot_w=0 --prefs_path=res://build/map_preview/settings.cfg --save_dir=res://build/map_preview/saves/
 ```
 
-Use 1920x1080 on desktop, or 2400x1080 with `--touch` for the phone layout. Omit `--explored=1` to retain question marks for unreached towns. The supplied map artwork is rebuilt with `python tools/prepare_world_map.py` (Pillow), then `godot --headless --path . --import`; these are 2D UI assets, not world textures.
+Use 1920x1080 on desktop, or 2400x1080 with `--touch` for the phone layout. Omit `--explored=1` to retain question marks for unreached towns. The supplied map artwork is rebuilt with `python tools/import/prepare_world_map.py` (Pillow), then `godot --headless --path . --import`; these are 2D UI assets, not world textures.
 
 ## Trailer
 

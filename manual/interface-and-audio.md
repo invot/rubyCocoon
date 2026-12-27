@@ -126,9 +126,9 @@ Every window is a slightly rounded off-white box with a faint tint of the gem, n
 Icons are smooth and painted in one cozy look: each shape in its own colour with soft top light, its inner detail in a light tint, a warm dark outline and a soft shadow.
 
 - Every item has its own shape and permanent colours, independent of the interface gem.
-- `tools/build_icons.gd` bakes them at 128 px from the vector sources in `tools/icon_src` (game-icons.net, at-icons and Kenney's Input Prompts; see [credits](../CREDITS.md)) as listed in `tools/icon_manifest.gd`.
+- `tools/bake/build_icons.gd` bakes them at 128 px from the vector sources in `tools/icon_src` (game-icons.net, at-icons and Kenney's Input Prompts; see [credits](../CREDITS.md)) as listed in `tools/icon_manifest.gd`.
 - Sets: items (`assets/ui/icons/items`, shared by the Bag, courier and pickup notices through `glyphs.gd`), notice symbols (`icons/glyphs`), the small menu symbols and arena crests (`icons/ui`), the travel book's white tab icons (`icons/tabs`) and the flute game's direction and A / B prompts (`icons/prompts`).
-- Rebake with `godot --headless --path . --script res://tools/build_icons.gd` (`-- --only=a,b --sheet=build/shots/icons.png` for some, with a review sheet), then `--import`; set `mipmaps/generate=true` in new icons' `.import` files.
+- Rebake with `godot --headless --path . --script res://tools/bake/build_icons.gd` (`-- --only=a,b --sheet=build/shots/icons.png` for some, with a review sheet), then `--import`; set `mipmaps/generate=true` in new icons' `.import` files.
 - Town arrival notices use a cluster of houses. Verify with `bash tools/run_tests.sh item-icons item-icons-touch`; windowed `--scene=item-icons --shots=res://build/shots/icons` captures all four gems.
 
 ### The top bar
@@ -241,7 +241,7 @@ The title menu appears immediately over sixteen detailed landscape scenes (`scri
 - Cocoon Cove plays *Pennsylvania Rose*; Bellerive plays *Andreas Theme*; Gearheart Tower plays *Krampus Workshop*.
 - Every region and kind of room has its own track; see `TRACKS` in `scripts/autoload/sfx.gd` and `MAP_MUSIC` / `ROOM_MUSIC` in `world_db.gd`.
 - Desert, mountain, moor and some interiors add an ambient loop. Shellhaven adds quiet surf; the Coastal Path adds birds and insects. Gearheart Tower and the intro use the approved machine-room ambience. Moor exteriors use an evil-spell texture; the cathedral uses a mystic-forest drone. The five new recordings are 12-second Ogg loops with a one-second crossfade at the join. Outdoor loops fade out indoors.
-- `tools/convert_audio.py` makes 128 kbps copies of the tracks registered in `Sfx.TRACKS` in `assets/audio/music/`, trimming the 59-minute rainforest track to a 5-minute loop. The originals in `music/` are untouched.
+- `tools/bake/convert_audio.py` makes 128 kbps copies of the tracks registered in `Sfx.TRACKS` in `assets/audio/music/`, trimming the 59-minute rainforest track to a 5-minute loop. The originals in `music/` are untouched.
 
 ### Sound effects
 
@@ -251,7 +251,7 @@ Sound effects from `sfx/` and `assets/audio/sfx/` cover:
 - hits (metal clangs for robots), the weapons (the slingshot's whoosh, the boomerang's flight), bombs and the shield
 - pickups, doors, hatching, merging, flights, field moves, level-ups and the victory jingle
 
-**Synthesised in-game** (`tools/make_sfx.py`): the smack-and-puff when a foe is beaten, the soft thud when one of yours faints, and the knock on a locked door (`sfx/Custom/`).
+**Synthesised in-game** (`tools/bake/make_sfx.py`): the smack-and-puff when a foe is beaten, the soft thud when one of yours faints, and the knock on a locked door (`sfx/Custom/`).
 
 **Approved Sonniss GDC 2026 recordings** add:
 
@@ -263,7 +263,7 @@ Sound effects from `sfx/` and `assets/audio/sfx/` cover:
 - small mechanical clicks cover toggles, quiet pop syllables follow dialogue three semitones higher while preserving each speaker's voice, and the muted rejection also covers unsuccessful flute and fishing attempts. The hatchery's earlier mechanism sound remains.
 - boss encounters randomly choose a short dread hit or a cinematic brass hit.
 
-These are 44.1 kHz Ogg Vorbis copies, with the source WAVs untouched. Rebuild with `python tools/convert_audio.py --sfx-pack "C:/path/to/Sonniss.com-GDC2026-GameAudioBundle"`, then `godot --headless --path . --import`. Source hashes and approved gain adjustments are in `tools/sfx_sources.json`; provenance is in `licenses/sonniss_gdc2026.md`.
+These are 44.1 kHz Ogg Vorbis copies, with the source WAVs untouched. Rebuild with `python tools/bake/convert_audio.py --sfx-pack "C:/path/to/Sonniss.com-GDC2026-GameAudioBundle"`, then `godot --headless --path . --import`. Source hashes and approved gain adjustments are in `tools/sfx_sources.json`; provenance is in `licenses/sonniss_gdc2026.md`.
 
 ## Additional interface notes
 

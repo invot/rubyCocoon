@@ -135,7 +135,10 @@ func _run() -> void:
 	_check(is_equal_approx(Battle._beast_crit_chance(0.5, 0.0), 0.05) and is_equal_approx(Battle._beast_crit_chance(0.25, 0.0), 0.15), "yellow 5% to 15%")
 	_check(is_equal_approx(Battle._beast_crit_chance(0.0, 0.0), 0.30) and Battle._beast_crit_chance(0.2, 0.0) > 0.15, "red 15% to 30%")
 	_check(is_equal_approx(Battle._beast_crit_chance(0.8, 0.1), 0.1), "a move's crit bonus adds on")
-	var src: String = FileAccess.get_file_as_string("res://scripts/battle/battle.gd")
+	var src := ""  # battle.gd and its parts (battle_base.gd, battle_stage.gd, ...)
+	for part in DirAccess.get_files_at("res://scripts/battle"):
+		if part.begins_with("battle") and part.ends_with(".gd"):
+			src += FileAccess.get_file_as_string("res://scripts/battle/" + part)
 	_check(src.count("\"crit\": true") == 0, "no weapon or trainer hit is ever critical")
 
 	# ---------------- field water targets

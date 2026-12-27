@@ -143,7 +143,7 @@ static func tex(img: Image) -> ImageTexture:
 
 # ---------------------------------------------------------------- beasts
 ## A beast's menu icon: a new beast's (a line's form, or a merge of them: _rig_icon()); the rendered icon of a
-## legendary's PSX form (assets/psx/beasts/icons, made by tools/make_beast_icons.gd) recoloured with its genes the
+## legendary's PSX form (assets/psx/beasts/icons, made by tools/bake/make_beast_icons.gd) recoloured with its genes the
 ## way its model is; a robot's rendered icon (assets/robots/icons) as it is; beasts without a form get the old
 ## drawn icon.
 static func beast_texture(genes: Dictionary) -> ImageTexture:
@@ -166,7 +166,7 @@ static func beast_texture(genes: Dictionary) -> ImageTexture:
 	return t
 
 
-## A new beast's icon: its form's (assets/beasts/icons, made by tools/make_new_beast_icons.gd; a ghost's in its
+## A new beast's icon: its form's (assets/beasts/icons, made by tools/bake/make_new_beast_icons.gd; a ghost's in its
 ## black and purple). A merge has its own rendered the first time it's shown (beast_icons.gd), its frame's showing
 ## till then.
 static func _rig_icon(genes: Dictionary) -> ImageTexture:

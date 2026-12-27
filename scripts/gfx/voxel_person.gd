@@ -1,6 +1,6 @@
 extends RefCounted
 ## People, PS1/PS2 style: the hero and the townsfolk are the "townfolk collection" kit's people (scripts/gfx/
-## townfolk.gd, baked by tools/import_townfolk.gd), all on the one skeleton, posed and walked here bone by bone:
+## townfolk.gd, baked by tools/import/import_townfolk.gd), all on the one skeleton, posed and walked here bone by bone:
 ## walking, running, standing about, talking (set_talking), sitting (set_pose "sit") and kneeling (set_pose "kneel").
 ##
 ## build(look) dresses a person for a look (see Townfolk.outfit): look "model" "tf<n>" is that person outright; face

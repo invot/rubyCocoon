@@ -1,6 +1,6 @@
 extends Node3D
 ## A summon's entrance, attack and exit in battle (battle.gd _do_summon): a summoning circle and a pillar of light,
-## the temple guardian's model (assets/summons, tools/import_summons.gd) arriving beside the foes, its elemental attack
+## the temple guardian's model (assets/summons, tools/import/import_summons.gd) arriving beside the foes, its elemental attack
 ## on every foe, and its exit. All particles, additive shader meshes and lights, so it runs on phones and on the web.
 ##   var fx := SummonFX.new(); battle.add_child(fx); fx.setup(battle, element, at, toward, targets)
 ##   await fx.arrive(); await fx.attack(on_hit); await fx.leave()

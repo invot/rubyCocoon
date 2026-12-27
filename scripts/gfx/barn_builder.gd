@@ -1,6 +1,6 @@
 extends RefCounted
 ## The kennel barns out on the roads (map letter "?", shop "kennel"): Kennel Keeper Pip's adoption kennels.
-## The barn is the supplied Small Barn (tools/import_kennel_barn.gd, licenses/kennel_barn.md): lap-board walls, a
+## The barn is the supplied Small Barn (tools/import/import_kennel_barn.gd, licenses/kennel_barn.md): lap-board walls, a
 ## bowed barn roof with a cupola, and closed double barn doors braced with crosses under a hayloft door. Its paint
 ## and roof take a region's colours (PAINTS); the trim stays cream, so it's always plainly a barn.
 ## A plot is the barn's five tiles at its east end (the barn is four across, its doors on the door tile, see

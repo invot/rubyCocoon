@@ -9,7 +9,7 @@ extends RefCounted
 ##   Disabled: dim text, no frame. Item slots: square bordered tiles, the selected one filled.
 ## - The pack's divider separates sections (HSeparator, divider()) and flanks banner text (flanked()).
 ## The small icons (stars, hearts, gold, energy, crests) and the travel book's tab icons are smooth painted icons
-## baked by tools/build_icons.gd into assets/ui/icons/ui and assets/ui/icons/tabs.
+## baked by tools/bake/build_icons.gd into assets/ui/icons/ui and assets/ui/icons/tabs.
 ## Fonts: Quattrocento Sans Regular for body text, menu actions and descriptions; its Bold for names and headings, and in
 ## upper case for small text; Fuzzy Bubbles for dialogue. Missing symbols use bundled Noto Sans Symbols, then Godot's fallback.
 
@@ -313,7 +313,7 @@ static func _font(path: String, weight := BODY_WEIGHT) -> Font:
 	return fv
 
 
-## A UI texture: a baked icon (assets/ui/icons/ui or /tabs, see tools/build_icons.gd) or an older texture.
+## A UI texture: a baked icon (assets/ui/icons/ui or /tabs, see tools/bake/build_icons.gd) or an older texture.
 static func tex(name: String) -> Texture2D:
 	if _tex.has(name):
 		return _tex[name]
