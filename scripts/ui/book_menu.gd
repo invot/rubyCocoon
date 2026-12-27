@@ -25,6 +25,7 @@ const Codex = preload("res://scripts/ui/codex.gd")
 const CodexDB = preload("res://scripts/data/codex_db.gd")
 const FluteGame = preload("res://scripts/ui/flute_game.gd")
 const SpellDB = preload("res://scripts/data/spell_db.gd")
+const SettingsOptions = preload("res://scripts/ui/settings_options.gd")
 
 ## Let the book show through the pad while keeping every control available.
 var touch_controls_alpha := 0.55
@@ -812,7 +813,7 @@ func _press() -> String:
 
 
 func _adjust_hint() -> String:
-	return "Tap to change it" if UI.is_touch() else "Use ◄/► to adjust"
+	return SettingsOptions.adjust_hint()
 
 
 func _h(text: String, color := UIKit.INK, size := UIKit.HEAD_SIZE) -> Label:
@@ -1315,66 +1316,13 @@ func _tab_settings() -> void:
 	detail_box.add_theme_constant_override("separation", 6)
 	right_box.add_child(_pane_title("Controls"))
 	right_box.add_child(detail_box)
-	var pct := func(v: float): return "%d%%" % int(round(v * 100))
-	var ri: int = Prefs.RESOLUTIONS.find(Prefs.render_height)
-	_add_row({"text": "Resolution", "right": "◄ %dp ►" % Prefs.render_height, "right_width": 210, "right_font": UIKit.BUTTON_FONT_SIZE,
-		"adjust": func(d): Prefs.set_value("render_height", Prefs.RESOLUTIONS[posmod(ri + d, Prefs.RESOLUTIONS.size())]),
-		"act": func(): Prefs.set_value("render_height", Prefs.RESOLUTIONS[posmod(ri + 1, Prefs.RESOLUTIONS.size())]),
-		"detail": _controls_help.bind("3D resolution: 540p, 720p, 1080p or 1440p. Lower is faster, with crisp pixels. Menus stay sharp. %s." % _adjust_hint())})
-	var qi: int = Prefs.QUALITY_ORDER.find(Prefs.graphics_quality)
-	_add_row({"text": "Graphics", "right": "◄ %s ►" % Prefs.graphics_quality.capitalize(), "right_width": 210, "right_font": UIKit.BUTTON_FONT_SIZE,
-		"adjust": func(d): Prefs.set_value("graphics_quality", Prefs.QUALITY_ORDER[posmod(qi + d, Prefs.QUALITY_ORDER.size())]),
-		"act": func(): Prefs.set_value("graphics_quality", Prefs.QUALITY_ORDER[posmod(qi + 1, Prefs.QUALITY_ORDER.size())]),
-		"detail": _controls_help.bind("Min: no dynamic shadows, glow or anti-aliasing. Mid: soft shadows, glow and 2x anti-aliasing. Max: 4x anti-aliasing and supported ambient occlusion. Works at any resolution.")})
-	var speeds := [["Slow", 30.0], ["Normal", 60.0], ["Fast", 120.0], ["Instant", 0.0]]
-	var cur_speed := 1
-	for i in speeds.size():
-		if absf(float(speeds[i][1]) - Prefs.text_speed) < 1.0:
-			cur_speed = i
-	_add_row({"text": "Music", "right": "◄ %s ►" % pct.call(Prefs.music_volume), "right_width": 150,
-		"adjust": func(d): Prefs.set_value("music_volume", clampf(snappedf(Prefs.music_volume + 0.1 * d, 0.1), 0.0, 1.0)),
-		"act": func(): Prefs.set_value("music_volume", 0.0 if Prefs.music_volume >= 1.0 else clampf(snappedf(Prefs.music_volume + 0.1, 0.1), 0.0, 1.0)),
-		"detail": _controls_help.bind("Music volume. %s." % _adjust_hint())})
-	_add_row({"text": "Sounds", "right": "◄ %s ►" % pct.call(Prefs.sfx_volume), "right_width": 150,
-		"adjust": func(d): Prefs.set_value("sfx_volume", clampf(snappedf(Prefs.sfx_volume + 0.1 * d, 0.1), 0.0, 1.0)),
-		"act": func(): Prefs.set_value("sfx_volume", 0.0 if Prefs.sfx_volume >= 1.0 else clampf(snappedf(Prefs.sfx_volume + 0.1, 0.1), 0.0, 1.0)),
-		"detail": _controls_help.bind("Sound effect volume. %s." % _adjust_hint())})
-	_add_row({"text": "Text speed", "right": "◄ %s ►" % speeds[cur_speed][0], "right_width": 150,
-		"adjust": func(d): Prefs.set_value("text_speed", float(speeds[posmod(cur_speed + d, speeds.size())][1])),
-		"act": func(): Prefs.set_value("text_speed", float(speeds[posmod(cur_speed + 1, speeds.size())][1])),
-		"detail": _controls_help.bind("How fast dialogue appears.")})
-	if CodexDB.has_codex():
-		var codex_on := not GameState.flag("codex_off")
-		_add_row({"text": "Codex tips", "right": "◄ %s ►" % ("On" if codex_on else "Off"), "right_width": 150,
-			"adjust": func(_d): GameState.set_flag("codex_off", codex_on),
-			"act": func(): GameState.set_flag("codex_off", codex_on),
-			"detail": _controls_help.bind("On: your Codex chimes in the first time something new comes up in battle. Off: it stays quiet, but you can still ask it anything.")})
-	var gems: Array = UIKit.ACCENT_ORDER
-	var gi := maxi(0, gems.find(UIKit.accent_name))
-	_add_row({"text": "Color", "right": "◄ %s ►" % UIKit.gem_name(gems[gi]), "right_width": 150,
-		"adjust": func(d): Prefs.set_value("accent", gems[posmod(gi + d, gems.size())]),
-		"act": func(): Prefs.set_value("accent", gems[posmod(gi + 1, gems.size())]),
-		"detail": _controls_help.bind("The color used for window tints, headings and bars: Ruby, Sapphire, Emerald or Hematite.")})
-	var inputs := Prefs.available_inputs()
-	_shown_inputs = inputs.duplicate()
-	var current := maxi(0, inputs.find(Prefs.effective_input()))
-	_add_row({"text": "Input", "right": "◄ %s ►" % Prefs.effective_input().capitalize(), "right_width": 240,
-		"adjust": func(d): Prefs.set_value("input_mode", inputs[posmod(current + d, inputs.size())]),
-		"act": func(): Prefs.set_value("input_mode", inputs[posmod(current + 1, inputs.size())]),
-		"detail": _controls_help.bind("Choose an available input. Controls are fixed.")})
-	_add_row({"text": "Key guide", "right": "◄ %s ►" % ("On" if Prefs.show_key_legend else "Off"), "right_width": 150,
-		"adjust": func(_d): Prefs.set_value("show_key_legend", not Prefs.show_key_legend),
-		"act": func(): Prefs.set_value("show_key_legend", not Prefs.show_key_legend),
-		"detail": _controls_help.bind("The strip at the bottom of the screen that shows which keys do what.")})
-	_add_row({"text": "Diagonal movement", "right": "◄ %s ►" % ("On" if Prefs.diagonal_movement else "Off"), "right_width": 150,
-		"adjust": func(_d): Prefs.set_value("diagonal_movement", not Prefs.diagonal_movement),
-		"act": func(): Prefs.set_value("diagonal_movement", not Prefs.diagonal_movement),
-		"detail": _controls_help.bind("On: move eight ways with two arrow keys, the controller stick or d-pad, or the touch pad's corners. Off: move four ways. You cannot cut blocked corners. Hold B to run.")})
-	if not Prefs.is_mobile():
-		_add_row({"text": "Fullscreen", "right": "◄ %s ►" % ("On" if Prefs.fullscreen else "Off"), "right_width": 150,
-			"adjust": func(_d): Prefs.set_value("fullscreen", not Prefs.fullscreen),
-			"act": func(): Prefs.set_value("fullscreen", not Prefs.fullscreen),
-			"detail": _controls_help.bind("Play in a window or full screen.")})
+	_shown_inputs = Prefs.available_inputs()
+	for option in SettingsOptions.rows():
+		var row: Dictionary = option.duplicate()
+		row["right"] = "◄ %s ►" % String(row["value"])
+		row["right_font"] = UIKit.BUTTON_FONT_SIZE
+		row["detail"] = _controls_help.bind(String(row["help"]))
+		_add_row(row)
 	_add_row({"text": "Credits", "act": _credits, "detail": _controls_help.bind("The artists, musicians and sound designers behind Ruby Cocoon.")})
 	_add_row({"text": "Quit to title", "act": _quit, "detail": _controls_help.bind("Return to the title screen. Unsaved progress is lost!")})
 

@@ -125,10 +125,15 @@ float _level_at(vec2 p) {
 	return high ? lv.r : lv.g;
 }
 
-// Whether the ground at a and at b are on one level (a ramp, half way up, counts as on both its ends'): a border
-// between them may blend, one over a cliff's edge may not.
+// Whether the ground at a stands on the level `level` (from _level_at): a border may blend on one level, never over a
+// cliff's edge.
+bool _same_level_to(vec2 a, float level) {
+	return !has_levels || abs(_level_at(a) - level) < 0.55;
+}
+
+// Whether the ground at a and at b are on one level (a ramp, half way up, counts as on both its ends').
 bool _same_level(vec2 a, vec2 b) {
-	return !has_levels || abs(_level_at(a) - _level_at(b)) < 0.55;
+	return !has_levels || _same_level_to(a, _level_at(b));
 }
 
 // plaza, paving, ice (see VT.GROUND_LAYERS)
@@ -158,13 +163,28 @@ vec3 _soil_mix(vec2 q, vec2 uv, int own) {
 	vec2 c = q + jq * 0.8;
 	int found[3] = int[](own, -1, -1);
 	float share[3] = float[](0.0, 0.0, 0.0);
+	// (q's level is looked up once, only if some neighbour is a different soil type)
+	float own_level = 0.0;
+	bool have_own_level = false;
 	for (int k = 0; k < 9; k++) {
 		vec2 o = k == 8 ? vec2(0.0) : vec2(cos(float(k) * 0.785398), sin(float(k) * 0.785398)) * SOIL_REACH;
 		int l = _layer_at(c + o);
 		// (grass, water and the rest stand apart: their own edges are drawn elsewhere; and ground up or down a cliff
 		// is no neighbour)
-		if (!_soil(l) || !_same_level(c + o, q)) {
-			l = own;
+		// (a neighbour on the tile's own layer is kept whether or not it is on the same level, so only a different
+		// soil layer needs the level check: most looks in a road or plaza return here without touching level_map)
+		if (l != own) {
+			if (!_soil(l)) {
+				l = own;
+			} else if (has_levels) {
+				if (!have_own_level) {
+					own_level = _level_at(q);
+					have_own_level = true;
+				}
+				if (!_same_level_to(c + o, own_level)) {
+					l = own;
+				}
+			}
 		}
 		for (int s = 0; s < 3; s++) {
 			if (found[s] == l || found[s] == -1) {

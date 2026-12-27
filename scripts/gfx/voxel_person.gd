@@ -401,9 +401,11 @@ static func _badge(shop: String) -> Mesh:
 			var ch := String(rows[y])[x]
 			if ch != ".":
 				img.set_pixel(x, y, Color(VProps.ICON_COLORS.get(ch, "#ffffff")))
+	# mipmaps, nearest-sampled, as the shop signs: crisp pixels up close, no crawl when the cap is far away
+	img.generate_mipmaps()
 	var m := StandardMaterial3D.new()
 	m.albedo_texture = ImageTexture.create_from_image(img)
-	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST_WITH_MIPMAPS
 	m.roughness = 0.9
 	var q := QuadMesh.new()
 	q.size = Vector2(0.24, 0.24)

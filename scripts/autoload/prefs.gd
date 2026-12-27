@@ -4,6 +4,9 @@ extends Node
 const PATH := "user://settings.cfg"
 const RESOLUTIONS := [540, 720, 1080, 1440]
 const QUALITY_ORDER := ["min", "mid", "max"]
+## Window sizes offered when the game is windowed on a desktop. Zero means no saved choice: keep the window as it is.
+const WINDOW_SIZES := [Vector2i(1280, 720), Vector2i(1600, 900), Vector2i(1920, 1080), Vector2i(2560, 1440)]
+const DEFAULT_WINDOW_SIZE := Vector2i(1920, 1080)
 
 var music_volume := 0.8
 var sfx_volume := 0.9
@@ -21,6 +24,9 @@ var fullscreen := false
 ## Internal 3D height; width follows the window's aspect. The UI keeps its full resolution.
 var render_height := 540
 var graphics_quality := "max"
+## Windowed size on desktop; zero keeps the window's own size (also preserves command-line --resolution).
+var window_size := Vector2i.ZERO
+var _window_size_applied := Vector2i.ZERO
 var _browser_mobile: Variant = null
 ## the gem the menus are tinted with: one of UIKit.ACCENTS ("ruby", "sapphire", "emerald", "hematite")
 var accent := "ruby"
@@ -64,6 +70,9 @@ func load_prefs() -> void:
 	fullscreen = bool(c.get_value("video", "fullscreen", fullscreen))
 	render_height = int(c.get_value("video", "render_height", 540))
 	graphics_quality = String(c.get_value("video", "graphics_quality", "max"))
+	window_size = Vector2i(int(c.get_value("video", "window_width", 0)), int(c.get_value("video", "window_height", 0)))
+	if window_size.x <= 0 or window_size.y <= 0:
+		window_size = Vector2i.ZERO
 	_validate_video()
 	accent = String(c.get_value("ui", "accent", accent))
 	# (an old "style" value, Pixel or Classic, is ignored: there is one look now)
@@ -83,6 +92,8 @@ func save_prefs() -> void:
 	c.set_value("video", "fullscreen", fullscreen)
 	c.set_value("video", "render_height", render_height)
 	c.set_value("video", "graphics_quality", graphics_quality)
+	c.set_value("video", "window_width", window_size.x)
+	c.set_value("video", "window_height", window_size.y)
 	c.set_value("ui", "accent", accent)
 	DirAccess.make_dir_recursive_absolute(prefs_path().get_base_dir())
 	c.save(prefs_path())
@@ -92,10 +103,24 @@ func apply() -> void:
 	_validate_video()
 	if is_instance_valid(Sfx):
 		Sfx.set_volumes(music_volume, sfx_volume)
-	if not is_mobile() and DisplayServer.get_name() != "headless":
+	if not is_mobile() and not OS.has_feature("web") and DisplayServer.get_name() != "headless":
 		var want := DisplayServer.WINDOW_MODE_FULLSCREEN if fullscreen else DisplayServer.WINDOW_MODE_WINDOWED
 		if DisplayServer.window_get_mode() != want and (fullscreen or DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN):
 			DisplayServer.window_set_mode(want)
+			if not fullscreen:
+				_window_size_applied = Vector2i.ZERO
+		if not fullscreen and window_size != Vector2i.ZERO and _window_size_applied != window_size:
+			var usable := DisplayServer.screen_get_usable_rect(DisplayServer.window_get_current_screen())
+			var target := window_size
+			if usable.size.x > 0 and usable.size.y > 0:
+				target = Vector2i(mini(target.x, usable.size.x), mini(target.y, usable.size.y))
+				DisplayServer.window_set_size(target)
+				DisplayServer.window_set_position(usable.position + (usable.size - target) / 2)
+			else:
+				DisplayServer.window_set_size(target)
+			_window_size_applied = window_size
+		elif window_size == Vector2i.ZERO:
+			_window_size_applied = Vector2i.ZERO
 	changed.emit()
 
 
@@ -104,6 +129,8 @@ func _validate_video() -> void:
 		render_height = 540
 	if not graphics_quality in QUALITY_ORDER:
 		graphics_quality = "max"
+	if window_size != Vector2i.ZERO and not window_size in WINDOW_SIZES:
+		window_size = Vector2i.ZERO
 
 
 func render_size(window_size: Vector2i) -> Vector2i:

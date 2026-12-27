@@ -544,9 +544,11 @@ static func icon(shop: String) -> ArrayMesh:
 				var ch := row[x]
 				if ch != ".":
 					img.set_pixel(x + 1, y + 1, Color(ICON_COLORS.get(ch, "#ffffff")))
+		# mipmaps, nearest-sampled: sharp blocks up close, and no crawling pixels once the sign is small on screen
+		img.generate_mipmaps()
 		var m := StandardMaterial3D.new()
 		m.albedo_texture = ImageTexture.create_from_image(img)
-		m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+		m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST_WITH_MIPMAPS
 		m.roughness = 0.9
 		var s := 14 * 0.042 / 2.0
 		# just in front of the board's face (0.063), or the board hides the picture

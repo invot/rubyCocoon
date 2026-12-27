@@ -195,6 +195,7 @@ func _title() -> void:
 			items.append("Continue")
 			items.append("Load Game")
 		items.append("New Game")
+		items.append("Settings")
 		if not Prefs.is_mobile() and not OS.has_feature("web"):
 			items.append("Quit")
 		# one gem button low on the screen, clear of the art's subject, with the other choices beside it
@@ -229,6 +230,13 @@ func _title() -> void:
 			var spawn = GameState.pos if GameState.pos.x >= 0 else "center"
 			_pending_goto = {"map": GameState.map_id, "spawn": spawn, "swirl": true}
 			return
+		if pick == "Settings":
+			stage.logo.visible = false
+			var settings = load("res://scripts/ui/title_settings.gd").new()
+			UI.push(settings)
+			await settings.done
+			stage.logo.visible = true
+			continue
 		if pick == "New Game":
 			# who you are: a name, a body and your colours
 			stage.logo.visible = false

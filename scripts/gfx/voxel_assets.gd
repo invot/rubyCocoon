@@ -2,6 +2,7 @@ extends RefCounted
 ## Loads the scenery models listed in voxel_manifest.gd (baked by the tools/import_psx_*.gd importers).
 
 const Manifest = preload("res://scripts/data/voxel_manifest.gd")
+const VT = preload("res://scripts/gfx/voxel_textures.gd")
 
 static var _meshes := {}
 
@@ -233,7 +234,8 @@ static func street_lamp() -> Mesh:
 	var out := ArrayMesh.new()
 	var glass := StandardMaterial3D.new()
 	glass.resource_name = "lantern_glass"
-	glass.albedo_texture = load("res://assets/textures/surfaces/glass_sky.png")
+	# (VT.texture: a runtime mipmapped copy, like the window glass's clouds, not the imported texture as it comes)
+	glass.albedo_texture = VT.texture("glass_sky")
 	glass.uv1_triplanar = true
 	glass.uv1_scale = Vector3(2.0, 2.0, 2.0)
 	glass.albedo_color = Color(0.82, 0.91, 1.0, 0.24)

@@ -2,6 +2,12 @@
 
 [◀ Manual index](index.md)
 
+## Local Windows build
+
+Run `build_windows.bat` in the project root. It finds Godot 4.8 beta 3 through `tools/godot_toolchain.py` (or the `GODOT` environment variable), imports the assets, exports the `Windows Desktop` preset and packs `build\RubyCocoon-windows.zip`. It needs the matching `4.8.beta3` export templates. The game is written to `build\windows\RubyCocoon.exe`.
+
+## GitHub builds
+
 Every push to `main` or `master` runs one job on GitHub (`.github/workflows/windows-build.yml`): it builds the full
 game for Web, Windows and Android, then the separate public Web demo, reusing the same import and quick checks.
 Godot exports headless on Linux after the quick checks and publishes the full native downloads as "Latest build".

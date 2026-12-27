@@ -76,7 +76,7 @@ The APK is **ARM64 (`arm64-v8a`) only**; 32-bit Android and x86 Android devices 
 
 ### Changing the settings
 
-Change **Resolution** and **Graphics** in **Start → Settings**. The game's defaults are 540p / Max, so lower-end devices should start with the settings above.
+Change **Resolution**, **Graphics**, **Fullscreen** and **Window size** in **Settings**, from the title screen or from **Start → Settings**. The game's defaults are 540p / Max, so lower-end devices should start with the settings above.
 
 Storage estimates cover the installed game and working space, not the source checkout, Godot editor or asset-import cache. Browser play has separate requirements under [Web version](manual/mobile-and-web.md#web-version-iphone-and-any-browser).
 

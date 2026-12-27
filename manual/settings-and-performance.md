@@ -6,9 +6,17 @@ Resolution, graphics presets and the work done to keep loading and play smooth: 
 
 ## Video, graphics and loading
 
+### Title screen Settings
+
+**Settings** in the title menu opens the same settings as the Start book's Settings page: 3D resolution, graphics, music and sound volume, text speed, interface color, input, key guide, diagonal movement, fullscreen and window size. Up/Down (or taps) choose a row, Left/Right adjust it, A or a tap steps it on, and B closes. Changes apply and save at once.
+
+### Window and fullscreen
+
+**Fullscreen** switches between full screen and a window on desktop. **Window size** selects **1280 x 720, 1600 x 900, 1920 x 1080 or 2560 x 1440** for the windowed game and centres the window on the screen. A size larger than the usable screen is fitted to it. The window keeps its own size until a size is chosen, so a command-line `--resolution` is preserved.
+
 ### Resolution
 
-Start → Settings → **Resolution** selects **540p, 720p, 1080p or 1440p** for the 3D scene, including hatch and merge films.
+Settings → **Resolution** selects **540p, 720p, 1080p or 1440p** for the 3D scene, including hatch and merge films.
 
 - Width follows the window's aspect ratio, so wide phones still gain usable space.
 - Lower resolutions enlarge smoothly (bilinear), with a mild halo-free sharpen on Forward+ and Mobile (`resolve_sharpen.gdshader`); Compatibility (desktop OpenGL, the web) keeps plain bilinear.
