@@ -678,6 +678,11 @@ static func _shop_front(node: Node3D, plan: Dictionary, shop: String, st: Dictio
 	var sign_z := front + 0.04
 	if not pc.is_empty():
 		sign_z = front + depth - 0.06
+	elif not plan.has("awning_a"):
+		# a low house's eave hides a board on the wall from the camera, so it stands on the awning's front edge
+		# (Cocoon Cove's fronts, the ones with their own canvas colours, leave room on the wall)
+		sign_y = ay - drop + SIGN_SIZE.y / 2.0
+		sign_z = front + depth - 0.06
 	# a town with painted boards (Cocoon Cove, cove_buildings.gd) hangs one instead of the pixel icon
 	var painted := "res://assets/exteriors/cove_detail/sign_%s.png" % shop
 	if ResourceLoader.exists(painted):
