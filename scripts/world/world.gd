@@ -3069,6 +3069,9 @@ func _street_mesh(name: String) -> Mesh:
 		return VP.bench()
 	if name == "planter":
 		return load("res://assets/interiors/plant_tall.res") if ResourceLoader.exists("res://assets/interiors/plant_tall.res") else null
+	if name in ["crate", "crate_open"]:
+		# one painted crate with rounded edges, as Cocoon Cove's cargo
+		return CoveDetails.crate_mesh()
 	if name in HouseBuilder.KAYKIT:
 		# the crates and barrels are KayKit's (tools/import_kaykit.gd), in that pack's own warm wood
 		name = "kaykit_" + name
@@ -3416,12 +3419,8 @@ const STATUE_METALS := {"bronze": Color("#b8783e"), "silver": Color("#c8ccd6"), 
 func _build_payphone() -> void:
 	if not map.has("payphone"):
 		return
-	var mesh: Mesh = load("res://assets/exteriors/payphone.res")
-	if mesh == null:
-		push_warning("model missing: res://assets/exteriors/payphone.res")
-		return
 	var mi := MeshInstance3D.new()
-	mi.mesh = mesh
+	mi.mesh = VP.payphone()
 	mi.position = tile_pos(map["payphone"])
 	add_child(mi)
 
@@ -3433,6 +3432,7 @@ func _build_statue() -> void:
 	var p: Vector2i = st["pos"]
 	var center := Vector3(p.x + 1.0, _lift(p), p.y + 1.0)
 	var k := VBld.Kit.new()
+	k.soft = true
 	k.box("stone", Vector3(0, 0.3, 0), Vector3(1.8, 0.6, 1.8), Color("#c8c0b0"))
 	k.box("stone", Vector3(0, 0.65, 0), Vector3(1.5, 0.1, 1.5), Color("#e8c060"))
 	var ped := MeshInstance3D.new()

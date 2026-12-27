@@ -628,20 +628,35 @@ static func crate_mesh() -> Mesh:
 	if not _props.has("crate"):
 		var box := BoxMesh.new()
 		box.size = Vector3(0.72, 0.72, 0.72)
+		box.subdivide_width = 3
+		box.subdivide_height = 3
+		box.subdivide_depth = 3
 		var arr := box.get_mesh_arrays()
 		var vs: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
 		var ns: PackedVector3Array = arr[Mesh.ARRAY_NORMAL]
 		var uvs := PackedVector2Array()
+		var h := 0.36
+		var r := 0.07
 		for i in vs.size():
+			# the inner two cuts of each edge move out to where its rounding starts
+			var p := vs[i]
+			for axis in 3:
+				if absf(p[axis]) > 0.01 and absf(p[axis]) < h - 0.01:
+					p[axis] = signf(p[axis]) * (h - r)
 			var n := ns[i].abs()
-			var u := Vector2(vs[i].x, -vs[i].y)
+			var u := Vector2(p.x, -p.y)
 			if n.x > 0.5:
-				u = Vector2(vs[i].z, -vs[i].y)
+				u = Vector2(p.z, -p.y)
 			elif n.y > 0.5:
-				u = Vector2(vs[i].x, vs[i].z)
+				u = Vector2(p.x, p.z)
 			uvs.append(u / 0.72 + Vector2(0.5, 0.5))
-			vs[i].y += 0.36
+			var inner := p.clamp(Vector3.ONE * -(h - r), Vector3.ONE * (h - r))
+			var out := (p - inner).normalized()
+			ns[i] = out
+			vs[i] = inner + out * r + Vector3(0, h, 0)
 		arr[Mesh.ARRAY_VERTEX] = vs
+		arr[Mesh.ARRAY_NORMAL] = ns
+		arr[Mesh.ARRAY_TANGENT] = null
 		arr[Mesh.ARRAY_TEX_UV] = uvs
 		var mesh := ArrayMesh.new()
 		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)

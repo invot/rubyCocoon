@@ -110,31 +110,25 @@ static func flowers(variant: int) -> ArrayMesh:
 		var petals := [Color("#ff5a6a"), Color("#ffe060"), Color("#ffffff"), Color("#a080ff"), Color("#ff9a3a")]
 		var rng := RandomNumberGenerator.new()
 		rng.seed = variant * 313
-		var flat := Image.create(20, 20, false, Image.FORMAT_RGBA8)
-		flat.fill(Color("#4a8a3a", 0.0))
-		# four or five blooms, each a little pixel daisy about a sixth of a tile across
-		var spots := [Vector2i(4, 4), Vector2i(14, 5), Vector2i(9, 10), Vector2i(4, 15), Vector2i(15, 15)]
+		var green := Color("#4a8a3a")
+		var flat := Image.create(128, 128, false, Image.FORMAT_RGBA8)
+		flat.fill(Color(green, 0.0))
+		# four or five round-petalled blooms, each about a sixth of a tile across
+		var spots := [Vector2(26, 26), Vector2(90, 32), Vector2(58, 64), Vector2(26, 96), Vector2(96, 96)]
 		for i in spots.size():
 			if i == 4 and variant % 2 == 0:
 				continue
-			var p: Vector2i = spots[i] + Vector2i(rng.randi_range(-1, 1), rng.randi_range(-1, 1))
-			var pc: Color = petals[rng.randi_range(0, petals.size() - 1)]
-			for d in [Vector2i(-1, 0), Vector2i(1, 0), Vector2i(0, -1), Vector2i(0, 1), Vector2i(-2, 0), Vector2i(2, 0), Vector2i(0, -2), Vector2i(0, 2), Vector2i(-1, -1), Vector2i(1, -1), Vector2i(-1, 1), Vector2i(1, 1)]:
-				var q: Vector2i = p + d
-				if q.x >= 0 and q.y >= 0 and q.x < 20 and q.y < 20:
-					flat.set_pixel(q.x, q.y, pc if absi(d.x) + absi(d.y) <= 1 else pc.darkened(0.12))
-			flat.set_pixel(p.x, p.y, Color("#ffd040"))
-		var up := Image.create(32, 16, false, Image.FORMAT_RGBA8)
-		up.fill(Color("#4a8a3a", 0.0))
+			var at: Vector2 = spots[i] + Vector2(rng.randi_range(-6, 6), rng.randi_range(-6, 6))
+			_bloom(flat, at, 14.0, petals[rng.randi_range(0, petals.size() - 1)])
+		var up := Image.create(128, 64, false, Image.FORMAT_RGBA8)
+		up.fill(Color(green, 0.0))
 		for i in 3:
-			var x := rng.randi_range(4, 27)
-			var top := rng.randi_range(4, 9)
-			for y in range(top, 16):
-				up.set_pixel(x, y, Color("#4a8a3a"))
-			var pc: Color = petals[rng.randi_range(0, petals.size() - 1)]
-			for d in [Vector2i(-1, 0), Vector2i(1, 0), Vector2i(0, -1), Vector2i(0, 1)]:
-				up.set_pixel(x + d.x, top + d.y, pc)
-			up.set_pixel(x, top, Color("#ffd040"))
+			var x := rng.randi_range(18, 110)
+			var top := rng.randi_range(16, 34)
+			for y in range(top, 64):
+				for dx in range(-2, 2):
+					up.set_pixel(x + dx, y, green)
+			_bloom(up, Vector2(x, top), 8.0, petals[rng.randi_range(0, petals.size() - 1)])
 		var mesh := _cards(up, 2, 0.7, 0.22)
 		var lying := _cards(flat, 1, 0.95, 0.95)
 		# turn the second card flat: it lies 2 cm above the ground
@@ -148,6 +142,23 @@ static func flowers(variant: int) -> ArrayMesh:
 		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 		mesh.surface_set_material(1, lying.surface_get_material(0))
 		return mesh)
+
+
+## One flower seen from above: five round petals about `c`, `r` pixels out, and a yellow heart.
+static func _bloom(img: Image, c: Vector2, r: float, col: Color) -> void:
+	var discs := []
+	for i in 5:
+		discs.append([c + Vector2.from_angle(i * TAU / 5.0 - PI / 2.0) * r * 0.55, r * 0.5, col])
+	discs.append([c, r * 0.36, Color("#ffd040") if col != Color("#ffe060") else Color("#e8902a")])
+	for disc in discs:
+		var at: Vector2 = disc[0]
+		var radius: float = disc[1]
+		for y in range(maxi(0, int(at.y - radius)), mini(img.get_height(), int(at.y + radius) + 2)):
+			for x in range(maxi(0, int(at.x - radius)), mini(img.get_width(), int(at.x + radius) + 2)):
+				var gap := Vector2(x + 0.5, y + 0.5).distance_to(at)
+				if gap <= radius:
+					var shade: Color = disc[2]
+					img.set_pixel(x, y, shade.darkened(0.14) if gap > radius - 1.6 else shade)
 
 
 static func bush(base_hex: String, variant: int) -> ArrayMesh:
@@ -230,13 +241,15 @@ static func shard() -> ArrayMesh:
 
 static func sack() -> ArrayMesh:
 	return _cached("sack", func():
-		var g := VM.Grid.new(9, 9, 9)
-		var a := g.add_color(Color("#c8503a"))
-		var tie := g.add_color(Color("#ffe080"))
-		g.ellipsoid(Vector3(4.5, 3.5, 4.5), Vector3(4, 3.5, 4), a)
-		g.box(3, 7, 3, 5, 8, 5, a)
-		g.box(3, 7, 3, 5, 7, 5, tie)
-		return VM.build(g, VS))
+		var VBld = load("res://scripts/gfx/voxel_buildings.gd")
+		var k = VBld.Kit.new()
+		k.soft = true
+		var cloth := Color("#c8503a")
+		k.blob("color", Vector3(0, 0.2, 0), Vector3(0.25, 0.21, 0.25), cloth, 14, 8)
+		VBld._column(k, "color", Vector3(0, 0.37, 0), 0.075, 0.08, 12, cloth)
+		VBld._column(k, "color", Vector3(0, 0.39, 0), 0.092, 0.035, 12, Color("#ffe080"))
+		k.blob("color", Vector3(0, 0.47, 0), Vector3(0.11, 0.055, 0.11), cloth.lightened(0.06), 12, 6)
+		return k.mesh())
 
 
 ## A log lying along x, `length` voxels long and `r` voxels thick: a faceted bark tube with pale rings and a darker
@@ -312,36 +325,50 @@ static func relic(kind: String) -> ArrayMesh:
 
 static func signpost() -> ArrayMesh:
 	return _cached("signpost", func():
-		# Finer strokes keep the board's original size while making its writing look like words.
-		var g := VM.Grid.new(48, 64, 18)
-		var wood := g.add_color(Color("#8a6038"))
-		var board := g.add_color(Color("#b88a58"))
-		var ink := g.add_color(Color("#38251b"))
-		g.box(20, 0, 4, 27, 51, 11, wood)
-		g.box(0, 32, 8, 47, 59, 15, board)
-		var glyphs := [
-			["110", "101", "110", "100", "101"],
-			["101", "111", "101", "100", "110"],
-			["111", "001", "011", "100", "111"],
-			["010", "101", "111", "101", "001"],
-			["111", "100", "110", "001", "110"],
-			["101", "101", "011", "001", "110"],
-		]
-		var lines := ["013 4251", "24510 3", "402 13"]
-		for line in lines.size():
-			var words: String = lines[line]
-			var left := (48 - (words.length() * 4 - 1)) / 2
-			for i in words.length():
-				if words[i] == " ":
-					continue
-				var glyph: Array = glyphs[int(words[i])]
-				for y in 5:
-					for x in 3:
-						if glyph[y][x] == "1":
-							# Just ahead of the wood, so the paint never fights with the board's face.
-							g.set_v(left + i * 4 + x, 54 - line * 8 - y, 16, ink)
-							g.shapes.back().paints = false
-		return VM.build(g, VS / 4.0, Vector3(24, 0, 8)))
+		var VBld = load("res://scripts/gfx/voxel_buildings.gd")
+		var k = VBld.Kit.new()
+		k.soft = true
+		VBld._column(k, "color", Vector3(0, 0, -0.01), 0.055, 0.82, 10, Color("#8a6038"))
+		k.box("color", Vector3(0, 0.71, 0.05), Vector3(0.75, 0.43, 0.09), Color("#a0744a"))
+		var mesh: ArrayMesh = k.mesh()
+		# the board's painted face with its writing, just proud of the wood
+		var face := QuadMesh.new()
+		face.size = Vector2(0.69, 0.37)
+		var arrays := face.get_mesh_arrays()
+		var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		for i in verts.size():
+			verts[i] += Vector3(0, 0.71, 0.098)
+		arrays[Mesh.ARRAY_VERTEX] = verts
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+		var mat := StandardMaterial3D.new()
+		mat.albedo_texture = load("res://assets/exteriors/cove_detail/signpost.png")
+		mat.roughness = 0.9
+		mesh.surface_set_material(mesh.get_surface_count() - 1, mat)
+		return mesh)
+
+
+## The town's red payphone on its post (world.gd _build_payphone): a rounded booth box under a domed hood, the
+## handset hung on its side. Origin on the ground, facing +z.
+static func payphone() -> ArrayMesh:
+	return _cached("payphone", func():
+		var VBld = load("res://scripts/gfx/voxel_buildings.gd")
+		var k = VBld.Kit.new()
+		k.soft = true
+		var red := Color("#c22f2a")
+		var dark := Color("#2e2a32")
+		VBld._column(k, "color", Vector3.ZERO, 0.17, 0.05, 14, dark)
+		VBld._column(k, "color", Vector3.ZERO, 0.055, 0.92, 10, dark.lightened(0.08))
+		k.box("color", Vector3(0.03, 1.18, 0), Vector3(0.48, 0.6, 0.3), red)
+		k.blob("color", Vector3(0.03, 1.57, 0.02), Vector3(0.34, 0.19, 0.25), red.darkened(0.12), 16, 8)
+		k.box("color", Vector3(0.05, 1.28, 0.15), Vector3(0.32, 0.22, 0.04), Color("#dfe6e8"))
+		k.box("color", Vector3(0.05, 1.02, 0.15), Vector3(0.3, 0.2, 0.04), dark)
+		for row in 3:
+			for col in 3:
+				k.blob("color", Vector3(-0.02 + col * 0.07, 1.075 - row * 0.055, 0.172), Vector3.ONE * 0.019, Color("#f4ecd8"), 8, 5)
+		VBld._column(k, "color", Vector3(-0.27, 1.02, 0.05), 0.032, 0.3, 10, dark)
+		for y in [1.02, 1.34]:
+			k.blob("color", Vector3(-0.27, y, 0.08), Vector3(0.06, 0.055, 0.07), dark, 10, 6)
+		return k.mesh())
 
 
 # ---------------------------------------------------------------- obstacles
@@ -493,15 +520,18 @@ static func _make_obstacle(kind: String, variant: int) -> ArrayMesh:
 			g.capsule(Vector3(0, 6, 5), Vector3(15, 7, 5), 1.0, 1.0, a)
 			return VM.build(g, VS)
 		"gate":
-			var g := VM.Grid.new(16, 26, 4)
-			var a := g.add_color(Color("#4a4a52"))
-			var b := g.add_color(Color("#c8a040"))
-			for x in range(1, 16, 3):
-				g.box(x, 0, 1, x, 24, 2, a)
-			g.box(0, 22, 1, 15, 23, 2, a)
-			g.box(0, 8, 1, 15, 9, 2, a)
-			g.box(6, 12, 0, 9, 17, 3, b)
-			return VM.build(g, VS)
+			var VBld = load("res://scripts/gfx/voxel_buildings.gd")
+			var k = VBld.Kit.new()
+			k.soft = true
+			var iron := Color("#4a4a52")
+			for i in 5:
+				var x := -0.4 + i * 0.2
+				VBld._column(k, "color", Vector3(x, 0, 0), 0.04, 1.46, 10, iron)
+				k.blob("color", Vector3(x, 1.5, 0), Vector3(0.055, 0.075, 0.055), iron, 10, 6)
+			for y in [0.54, 1.41]:
+				k.box("color", Vector3(0, y, 0), Vector3(0.98, 0.1, 0.11), iron.darkened(0.1))
+			k.blob("color", Vector3(0, 0.93, 0.03), Vector3(0.13, 0.17, 0.09), Color("#c8a040"), 14, 8)
+			return k.mesh()
 	return ArrayMesh.new()
 
 

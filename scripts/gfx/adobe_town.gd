@@ -210,7 +210,8 @@ static func _stall(k: VBld.Kit) -> void:
 	for i in 3:
 		var bx := -0.28 + i * 0.28
 		VBld._column(k, "planks", Vector3(bx, 0.82, 0.06), 0.11, 0.1, 8, Color("#b98a52"))
-		k.box("color", Vector3(bx, 0.95, 0.06), Vector3(0.16, 0.08, 0.16), fruit[i])
+		for at in [Vector3(-0.05, 0.945, 0.02), Vector3(0.05, 0.945, 0.03), Vector3(0.0, 0.945, -0.05), Vector3(0.0, 1.0, 0.0)]:
+			k.blob("color", Vector3(bx, 0, 0.06) + at, Vector3.ONE * 0.052, fruit[i], 10, 6)
 
 
 ## Three clay jars of different sizes, with a little rim on each.
@@ -220,11 +221,11 @@ static func _jars(k: VBld.Kit) -> void:
 		var r: float = j[2]
 		var hh: float = j[3]
 		var col := CLAY.lerp(Color("#d89a5a"), float(absi(int(j[0] * 10.0))) * 0.15)
-		VBld._column(k, "color", c, r * 0.7, hh * 0.18, 10, col.darkened(0.08))
-		VBld._column(k, "color", c + Vector3.UP * hh * 0.18, r, hh * 0.52, 10, col)
-		VBld._column(k, "color", c + Vector3.UP * hh * 0.7, r * 0.55, hh * 0.22, 10, col.darkened(0.05))
-		VBld._column(k, "color", c + Vector3.UP * hh * 0.92, r * 0.7, hh * 0.08, 10, col.lightened(0.1))
-		k.box("color", c + Vector3.UP * (hh + 0.002), Vector3(r * 0.9, 0.01, r * 0.9), Color("#3a2418"))
+		VBld._column(k, "color", c, r * 0.7, hh * 0.18, 16, col.darkened(0.08))
+		VBld._column(k, "color", c + Vector3.UP * hh * 0.18, r, hh * 0.52, 16, col)
+		VBld._column(k, "color", c + Vector3.UP * hh * 0.7, r * 0.55, hh * 0.22, 16, col.darkened(0.05))
+		VBld._column(k, "color", c + Vector3.UP * hh * 0.92, r * 0.7, hh * 0.08, 16, col.lightened(0.1))
+		VBld._column(k, "color", c + Vector3.UP * hh, r * 0.48, 0.006, 14, Color("#3a2418"))
 
 
 ## A round stone well: a low wall of plastered stone, a timber frame over it with a roller, a rope and a bucket.
