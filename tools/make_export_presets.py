@@ -51,7 +51,7 @@ def unused_models():
 
 
 COMMON = ['music/*', 'output/*', 'ui/Complete_UI_Book_Styles_Pack_Free_v1.0/*', 'ui/DEMO_Fantasy_RPG_UI_doboui/*',
-          'ui/set1/*', 'ui/set2/*', 'ui/seamless patterns/*', 'tools/*', 'build/*']
+          'ui/set1/*', 'ui/set2/*', 'ui/seamless patterns/*', 'tools/*', 'build/*', 'manual/*']
 
 # iPhone home-screen support: full-screen launch and the page colour (Godot adds the apple-touch-icon link itself;
 # tools/make_web.py swaps in a square icon and writes the manifest)

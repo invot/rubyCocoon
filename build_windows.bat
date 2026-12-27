@@ -3,12 +3,12 @@ setlocal EnableExtensions
 cd /d "%~dp0"
 
 rem Builds the Windows x86-64 game with Godot 4.8 beta 3 and the "Windows Desktop" export preset.
-rem Output: build\windows\RubyCocoon.exe and build\RubyCocoon-windows.zip
+rem Output: build\windows\RubyCocoon.exe and build\windows\RubyCocoon-windows.zip
 
 set "PRESET=Windows Desktop"
 set "OUTDIR=build\windows"
 set "EXE=%OUTDIR%\RubyCocoon.exe"
-set "ZIP=build\RubyCocoon-windows.zip"
+set "ZIP=build\windows\RubyCocoon-windows.zip"
 
 if not defined GODOT (
     for /f "usebackq delims=" %%G in (`python tools\godot_toolchain.py 2^>nul`) do set "GODOT=%%G"

@@ -4,7 +4,7 @@
 
 ## Local Windows build
 
-Run `build_windows.bat` in the project root. It finds Godot 4.8 beta 3 through `tools/godot_toolchain.py` (or the `GODOT` environment variable), imports the assets, exports the `Windows Desktop` preset and packs `build\RubyCocoon-windows.zip`. It needs the matching `4.8.beta3` export templates. The game is written to `build\windows\RubyCocoon.exe`.
+Run `build_windows.bat` in the project root. It finds Godot 4.8 beta 3 through `tools/godot_toolchain.py` (or the `GODOT` environment variable), imports the assets, exports the `Windows Desktop` preset and packs `build\windows\RubyCocoon-windows.zip`. It needs the matching `4.8.beta3` export templates. The game is written to `build\windows\RubyCocoon.exe`.
 
 ## GitHub builds
 

@@ -7,6 +7,9 @@ build/*
 /tools/new_beasts/out/
 __pycache__/
 /unused_assets/
+/.wrangler/
+/.freebuff/
+/.cloud-attachments/
 
 # Dev-only files stay local (the user's 2026-11-15 direction): only what builds and runs the game,
 # plus the tools CI uses to test and export it, is committed.
