@@ -36,6 +36,16 @@ static func _tin() -> ShaderMaterial:
 	return _kit["tin"]
 
 
+## Clean sawn timber in `colour`, for posts, rails and trim.
+static func timber(colour: Color) -> ShaderMaterial:
+	var key := "timber:" + colour.to_html()
+	if not _kit.has(key):
+		var mat := Details.material("detail_wood").duplicate() as ShaderMaterial
+		mat.set_shader_parameter("tint", colour)
+		_kit[key] = mat
+	return _kit[key]
+
+
 ## Shingles in `colour` for a kit roof surface.
 static func shingles(colour: Color) -> ShaderMaterial:
 	var key := "roof:" + colour.to_html()
@@ -55,6 +65,11 @@ static func wall(kind: String, colour: Color) -> ShaderMaterial:
 		mat.shader = Stucco
 		mat.set_shader_parameter("paint", colour)
 		# stucco keeps the shader's own soft trowel sweeps: a grain over it reads as grit
+		if kind == "boards":
+			mat.set_shader_parameter("albedo_tex", load(Details.TEX + "siding.png"))
+			mat.set_shader_parameter("normal_tex", load(Details.TEX + "siding_n.png"))
+			mat.set_shader_parameter("uv_scale", 0.68)
+			mat.set_shader_parameter("relief_depth", 0.6)
 		if kind == "brick":
 			mat.set_shader_parameter("albedo_tex", load(Details.TEX + "brick.png"))
 			mat.set_shader_parameter("normal_tex", load(Details.TEX + "brick_n.png"))

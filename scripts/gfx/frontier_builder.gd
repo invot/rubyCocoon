@@ -13,6 +13,7 @@ extends RefCounted
 ## Missing-trainer posters are pinned to the porch posts (Story's poster boards are the ones you can read).
 ## A building's local origin is the centre of its plot at ground level; its front faces +z (as voxel_buildings.gd).
 
+const Finish = preload("res://scripts/gfx/town_finish.gd")
 const VBld = preload("res://scripts/gfx/voxel_buildings.gd")
 const HouseBuilder = preload("res://scripts/gfx/house_builder.gd")
 const VT = preload("res://scripts/gfx/voxel_textures.gd")
@@ -159,6 +160,7 @@ static func _church(node: Node3D, w: float, d: float) -> float:
 		mi.add_child(em)
 	# sealed behind its walls: only planks show through the bell tower's open belfry and the gaps in its boards
 	var k := VBld.Kit.new()
+	k.soft = true
 	var boxes := [CHURCH_SEAL]
 	for step in CHURCH_RIDGE:
 		boxes.append([Vector3(0.5 - step[0], CHURCH_RIDGE_FROM, CHURCH_SEAL[0].z), Vector3(0.5 + step[0], step[1], CHURCH_SEAL[1].z)])
@@ -231,16 +233,14 @@ static func _facade(node: Node3D, w: float, d: float, rng: RandomNumberGenerator
 	hb.d = bd
 	hb.rng.seed = rng.randi()
 	var k := VBld.Kit.new()
+	k.soft = true
 	var paint: Color = o["paint"]
 	var roof_colour: Color = o.get("roof_tint", Color("#b0584a") if paint.h > 0.9 or paint.h < 0.05 else Color("#a65a3e"))
-	var mat := HouseBuilder.wall_material(SIDING, paint, SIDING_UV)
-	if _timber_material == null:
-		_timber_material = VT.kit_material(TIMBER).duplicate()
-		_timber_material.uv1_scale = TIMBER_UV
-		_timber_material.albedo_color = TIMBER_TINT
+	var mat: Material = Finish.wall("boards", paint)
+	var timber: Material = Finish.timber(Color("#8a5c3c"))
 	k.material_overrides[SIDING] = mat
-	k.material_overrides[TIMBER] = _timber_material
-	hb.trim_mat = HouseBuilder.wall_material(TIMBER, TIMBER_TINT, Vector3(TIMBER_UV.x, TIMBER_UV.y, TIMBER_UV.x))
+	k.material_overrides[TIMBER] = timber
+	hb.trim_mat = timber
 	var door_lx: float = o["door_lx"]
 	var floors := int(o["floors"])
 	# (in the body's space: its front wall's face, the porch's posts and the plot's front edge)
@@ -345,6 +345,7 @@ static func _facade(node: Node3D, w: float, d: float, rng: RandomNumberGenerator
 	elif front == "front_gable":
 		# Turn the shared gable so its ridge runs back from the porch and its framed end faces the lane.
 		var roof := VBld.Kit.new()
+		roof.soft = true
 		roof.material_overrides = k.material_overrides
 		ridge = VBld._gable(roof, bd, w - 0.1, top + 0.04, 0.67, 0.17, "tin", roof_colour, SIDING, Color.WHITE, Color.WHITE, TIMBER)
 		var roof_instance := MeshInstance3D.new()
@@ -393,6 +394,7 @@ static func garden_bed() -> ArrayMesh:
 	if _garden_bed != null:
 		return _garden_bed
 	var k := VBld.Kit.new()
+	k.soft = true
 	k.box("planks", Vector3(0, 0.14, 0), Vector3(1.78, 0.28, 0.80), Color("#a36b46"))
 	k.box("ground_path", Vector3(0, 0.14, 0), Vector3(1.64, 0.29, 0.66), Color("#72503b"))
 	for side in [-1, 1]:
@@ -468,6 +470,7 @@ static func _saloon_marquee(parent: Node3D, width: float, centre: Vector3) -> vo
 	sign.name = "SaloonMarquee"
 	sign.position = centre
 	var k := VBld.Kit.new()
+	k.soft = true
 	var gold := Color("#f4b869")
 	k.box("color", Vector3.ZERO, Vector3(width, 1.16, 0.13), Color("#752934"), true)
 	k.box("color", Vector3(0, 0, 0.066), Vector3(width - 0.12, 1.04, 0.03), gold, true)
@@ -615,12 +618,17 @@ static func _false_front(node: Node3D, k: VBld.Kit, w: float, zf: float, top: fl
 	var brand := Color(VBld.SHOP_ROOF.get(String(o.get("icon", "")), "#5a3424"))
 	if o.has("words"):
 		var text := String(o["words"])
-		var bw := minf(w - 0.5, 0.42 * text.length() + 0.5)
-		_trim_box(k, Vector3(0, sy, z + 0.1), Vector3(bw, 0.62, 0.06))
+		# every board is one height, and no narrower than a shop's
+		var bw := minf(w - 0.5, maxf(VBld.SIGN_SIZE.x, 0.42 * text.length() + 0.5))
+		_trim_box(k, Vector3(0, sy, z + 0.1), Vector3(bw, VBld.SIGN_SIZE.y, 0.06))
 		k.box("color", Vector3(0, sy, z + 0.135), Vector3(bw - 0.14, 0.5, 0.02), Color("#5a3424") if not o.has("icon") else brand.darkened(0.25))
 		_words(node, text, Vector3(0, sy, z + 0.15 - PORCH / 2.0), Color("#ffe7a8"))
+	elif o.has("icon") and Finish.board(String(o["icon"]), VBld.SIGN_SIZE) != null:
+		var board := Finish.board(String(o["icon"]), VBld.SIGN_SIZE)
+		board.position = Vector3(0, sy, z + 0.16 - PORCH / 2.0)
+		node.add_child(board)
 	elif o.has("icon"):
-		_trim_box(k, Vector3(0, sy, z + 0.1), Vector3(1.7, 0.56, 0.06))
+		_trim_box(k, Vector3(0, sy, z + 0.1), Vector3(VBld.SIGN_SIZE.x, VBld.SIGN_SIZE.y, 0.06))
 		k.box("color", Vector3(0, sy, z + 0.135), Vector3(1.5, 0.42, 0.02), brand.darkened(0.25))
 		var icon := MeshInstance3D.new()
 		icon.mesh = VP.icon(String(o["icon"]))
@@ -687,6 +695,7 @@ static func poster(k: VBld.Kit, c: Vector3, who: int, found: bool, s := 1.0) -> 
 static func poster_board(who: int, found: bool) -> Node3D:
 	var node := Node3D.new()
 	var k := VBld.Kit.new()
+	k.soft = true
 	for sx in [-0.48, 0.48]:
 		k.box("planks", Vector3(sx, 0.85, 0), Vector3(0.1, 1.7, 0.1), WOOD)
 	k.box("planks", Vector3(0, 1.08, 0.02), Vector3(1.12, 0.92, 0.06), DECK.lightened(0.05))
@@ -734,6 +743,7 @@ static func _beast_center(node: Node3D, w: float, d: float, door_lx: float) -> f
 	hb.rng.seed = int(w * 13.0 + d)
 	hb.stone_windows = true
 	var k := VBld.Kit.new()
+	k.soft = true
 	var stone := VBld.SHRINE_STONE.lerp(Color("#e8c9a0"), 0.3)
 	var tile := VBld.SHRINE_TILE.lerp(Color("#c8703c"), 0.4)
 	var mat: Material = HouseBuilder.wall_material("plaster", stone)
