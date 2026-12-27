@@ -1,5 +1,6 @@
 extends RefCounted
 ## Kelpwick adapts the supplied tropical hut; Shellhaven retains its shared wall sections and roof mesher.
+const Finish = preload("res://scripts/gfx/town_finish.gd")
 const VB = preload("res://scripts/gfx/voxel_buildings.gd")
 const HB = preload("res://scripts/gfx/house_builder.gd")
 const VP = preload("res://scripts/gfx/voxel_props.gd")
@@ -219,6 +220,7 @@ static func build(b: Dictionary, style: String) -> Node3D:
 		return tower.kelpwick()
 	var node := Node3D.new()
 	var k := VB.Kit.new()
+	k.soft = true
 	var hb := HB.new()
 	hb.node = node
 	var w := float(b["w"])
@@ -254,6 +256,8 @@ static func build(b: Dictionary, style: String) -> Node3D:
 				k.box("color", Vector3(dx - 1.4 + float(stripe) * 0.4, 2.7, face + 0.1), Vector3(0.4, 0.12, 0.65), brand if stripe % 2 == 0 else Color("#fff3dc"))
 	hb.finish()
 	var mi := MeshInstance3D.new()
+	if not wood:
+		_finish(k)
 	mi.mesh = k.mesh()
 	if wood:
 		var surface_index := 0
@@ -267,12 +271,25 @@ static func build(b: Dictionary, style: String) -> Node3D:
 	if shop != "house" and not (shop == "center" and not wood):
 		var plaque := MeshInstance3D.new()
 		plaque.mesh = VP.icon(shop)
+		# a shop with a painted board hangs it in the pixel plaque's place (one size in every town)
+		var board := Finish.board(shop, VB.SIGN_SIZE) if not wood else null
+		if board != null:
+			board.position = Vector3(dx, 3.25, face + 0.2)
+			node.add_child(board)
+			plaque.free()
+			return node
 		# The arena sign follows its roof lip as the supplied model grows.
 		var sign_z := face + (ARENA_SCALE * 0.07 if great else (0.46 if wood else 0.12))
 		plaque.position = Vector3(dx, HUT_LIFT + (2.32 if great else 2.25) if wood else 3.5, sign_z)
 		plaque.scale = Vector3.ONE * (0.75 if great else (0.975 if wood else 0.65))
 		node.add_child(plaque)
 	return node
+
+## Rounded stonework, textured stone and timber, and clay tiles on the roofs.
+static func _finish(k: VB.Kit) -> void:
+	Finish.dress(k)
+	k.material_overrides["tiles"] = Finish.shingles(TERRACOTTA)
+
 
 static func _stucco(seed_value: int) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
@@ -436,9 +453,9 @@ static func _flowers(k: VB.Kit, c: Vector3, t: Vector3, length: float, rng: Rand
 	for i in count:
 		var o := -length / 2.0 + length * (float(i) + 0.5) / float(count)
 		var at := c + t * o + up * (0.2 + rng.randf() * 0.05)
-		k.box("color", at, Vector3.ONE * 0.12, LEAF.darkened(rng.randf() * 0.15))
+		k.blob("color", at, Vector3.ONE * 0.085, LEAF.darkened(rng.randf() * 0.15), 7, 4)
 		if i % 2 == 0 or rng.randf() < 0.4:
-			k.box("color", at + up * 0.06 + t * rng.randf_range(-0.03, 0.03), Vector3.ONE * 0.075, Color(BLOOMS[rng.randi_range(0, BLOOMS.size() - 1)]))
+			k.blob("color", at + up * 0.07 + t * rng.randf_range(-0.03, 0.03) + Vector3.BACK * 0.04, Vector3.ONE * 0.055, Color(BLOOMS[rng.randi_range(0, BLOOMS.size() - 1)]), 7, 4)
 
 
 ## A terracotta pot with a leafy plant, on a balcony floor at `p`.
@@ -446,7 +463,7 @@ static func _pot(k: VB.Kit, p: Vector3, rng: RandomNumberGenerator) -> void:
 	VB._column(k, "color", p, 0.13, 0.3, 8, TERRACOTTA)
 	for i in 4:
 		var at := p + Vector3(rng.randf_range(-0.1, 0.1), 0.42 + rng.randf() * 0.2, rng.randf_range(-0.1, 0.1))
-		k.box("color", at, Vector3.ONE * rng.randf_range(0.16, 0.24), LEAF.darkened(rng.randf() * 0.2))
+		k.blob("color", at, Vector3.ONE * rng.randf_range(0.11, 0.16), LEAF.darkened(rng.randf() * 0.2), 7, 4)
 
 
 ## An iron lantern on a bracket, its lamp lit: `p` where the bracket meets the wall, `n` out of it.
@@ -483,9 +500,9 @@ static func _bougainvillea(k: VB.Kit, p: Vector3, t: Vector3, n: Vector3, top: f
 		else:
 			c = prev.lerp(end, rng.randf()) + up * rng.randf_range(-0.4, 0.08)
 		c += n * rng.randf_range(0.06, 0.15)
-		k.box("color", c, Vector3.ONE * rng.randf_range(0.16, 0.26), LEAF.darkened(rng.randf() * 0.2))
+		k.blob("color", c, Vector3(1.0, 0.8, 0.75) * rng.randf_range(0.12, 0.18), LEAF.darkened(rng.randf() * 0.2), 7, 4)
 		var jitter := Vector3(rng.randf_range(-0.07, 0.07), rng.randf_range(-0.04, 0.08), rng.randf_range(-0.07, 0.07))
-		k.box("color", c + n * 0.06 + jitter, Vector3.ONE * rng.randf_range(0.11, 0.17), Color(BLOOMS[rng.randi_range(0, BLOOMS.size() - 1)]))
+		k.blob("color", c + n * 0.1 + jitter, Vector3.ONE * rng.randf_range(0.06, 0.095), Color(BLOOMS[rng.randi_range(0, BLOOMS.size() - 1)]), 7, 4)
 
 
 ## The mission arch round a front door on a wall face at `z`: white pilasters and a round head.
@@ -625,6 +642,7 @@ static func _hotel_block(node: Node3D, cx: float, w: float, plot_d: float, level
 	block.position = Vector3(cx, 0.0, -setback / 2.0)
 	node.add_child(block)
 	var k := VB.Kit.new()
+	# (square-edged: its arcade walls are built of abutting boxes, and rounded ones let slits of daylight through)
 	var hb := HB.new()
 	# the rooms stand back behind the arcade and balconies
 	var body := Node3D.new()
@@ -730,6 +748,7 @@ static func _hotel_block(node: Node3D, cx: float, w: float, plot_d: float, level
 		VB._column(k, "metal", Vector3(0, top + 0.75, 0), 0.22, 0.4, 12, Color("#d5ad54"))
 	hb.finish()
 	var mi := MeshInstance3D.new()
+	_finish(k)
 	mi.mesh = k.mesh()
 	block.add_child(mi)
 	return top

@@ -143,11 +143,15 @@ class Kit:
 					a[u] += q.x * (h[u] - r)
 					a[w] += q.y * (h[w] - r)
 					inner.append(a)
-					var o := c
-					o[axis] += side * (h[axis] - r * 0.5)
-					o[u] += q.x * (h[u] - r * 0.5 * 0.4)
-					o[w] += q.y * (h[w] - r * 0.5 * 0.4)
-					rim.append(o)
+					# the rim is drawn in alike on every axis, so neighbouring faces share it and the box stays closed
+					var off := Vector3.ZERO
+					off[axis] = side * (h[axis] - r * 0.3)
+					off[u] = q.x * (h[u] - r * 0.3)
+					off[w] = q.y * (h[w] - r * 0.3)
+					# with no underside, the foot stays square on whatever it stands on
+					if not bottom and off.y < 0.0:
+						off.y = -h.y
+					rim.append(c + off)
 					var lean := n
 					lean[u] += q.x * 0.8
 					lean[w] += q.y * 0.8
