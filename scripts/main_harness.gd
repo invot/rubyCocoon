@@ -1719,6 +1719,9 @@ func _run_test() -> void:
 	if _test.has("shot"):
 		_save_shot(String(_test["shot"]))
 	if _test.get("quit", "1") == "1":
+		# let the title's background script loads finish: quitting in the middle of one fails its preloads
+		for path in [WORLD_PATH, "res://scripts/ui/hero_maker.gd", BATTLE_PATH, Menus.BOOK_PATH]:
+			await wait_for_script(path)
 		get_tree().quit()
 
 
