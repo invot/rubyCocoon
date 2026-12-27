@@ -37,6 +37,7 @@ const SHOP_ROOF := {"center": "#d84848", "arena": "#c8a030", "electronics": "#3a
 ##   floors 1 or 2; ground / upper: [texture, colour]; roof: flat (behind a parapet), gable, steep, false_front, pagoda, hip
 ##   jetty: the upper floor juts out over the street; balcony: a porch roof with a railing above it; skirt: a tiled
 ##   skirt roof between the floors; vigas: log beam ends under the roof; open: an open market counter instead of windows
+const TownFinish = preload("res://scripts/gfx/town_finish.gd")
 ## Every shop's sign board is one size, roomy enough for its picture.
 const SIGN_SIZE := Vector2(1.6, 0.6)
 const COMMERCIAL := ["apothecary", "beast_gear", "trainer_gear", "bookstore", "cafe", "music_shop", "fortune"]
@@ -1980,6 +1981,7 @@ static func _rafe_flute_sign(node: Node3D, b: Dictionary, height: float) -> void
 	sign.mesh = k.mesh()
 	var door_x := float(b["door"].x) + 0.5 - (float(b["x"]) + float(b["w"]) / 2.0)
 	sign.position = Vector3(door_x, height, float(b["d"]) / 2.0 - 0.14)
+	sign.scale = Vector3.ONE * (SIGN_SIZE.x / 2.3)
 	node.add_child(sign)
 
 
@@ -2094,6 +2096,7 @@ static func _rust_shack(w: float, d: float, door_lx: float) -> Node3D:
 	for f in 3:
 		k.box("color", Vector3(cx - 0.15 + f * 0.15, 0.5, hd + 0.4), Vector3(0.11, 0.11, 0.11), Color("#e04030") if f != 1 else Color("#f0f0e8"))
 	var mi := MeshInstance3D.new()
+	TownFinish.dress(k)
 	mi.mesh = k.mesh()
 	node.add_child(mi)
 	return node

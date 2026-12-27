@@ -9,6 +9,8 @@ uniform float uv_scale = 0.8;
 uniform float bump = 1.0;
 uniform float rough = 0.9;
 uniform float glow = 0.0;
+// 1 for the building kit's vertex colours, authored as sRGB
+uniform float linearize = 0.0;
 uniform float building_opacity = 1.0;
 // for meshes without vertex colours
 uniform vec4 tint : source_color = vec4(1.0);
@@ -36,7 +38,7 @@ void fragment() {
 	vec2 tz = (texture(normal_tex, uz).xy * 2.0 - 1.0) * bump;
 	vec3 bent = normalize(n + vec3(0.0, tx.y, tx.x) * w.x + vec3(ty.x, 0.0, -ty.y) * w.y + vec3(tz.x, tz.y, 0.0) * w.z);
 	NORMAL = normalize((VIEW_MATRIX * vec4(bent, 0.0)).xyz);
-	ALBEDO = COLOR.rgb * tint.rgb * tex;
+	ALBEDO = mix(COLOR.rgb, pow(COLOR.rgb, vec3(2.2)), linearize) * tint.rgb * tex;
 	EMISSION = COLOR.rgb * glow;
 	ROUGHNESS = rough;
 	SPECULAR = 0.2;

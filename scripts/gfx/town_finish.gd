@@ -1,0 +1,83 @@
+extends RefCounted
+## The finish the towns share after Cocoon Cove's: tiling colour and normal maps (assets/exteriors/cove_detail) over
+## the procedural building kit's surfaces, textured wall paint and painted shop boards.
+
+const Details = preload("res://scripts/gfx/cove_details.gd")
+const Stucco = preload("res://scripts/gfx/cove_stucco.gdshader")
+## kit surface: the detail material it takes (cove_details.gd SURFACES)
+const KIT := {"planks": "detail_wood", "stone": "detail_stone", "brick": "detail_brick",
+	"wood_beam": "detail_wood", "wood_beam_v": "detail_wood"}
+
+static var _kit := {}
+static var _walls := {}
+static var _boards := {}
+
+
+## Texture a kit's flat surfaces; their vertex colours still paint them.
+static func dress(kit) -> void:
+	for surface in KIT:
+		if not _kit.has(surface):
+			var mat := Details.material(KIT[surface]).duplicate() as ShaderMaterial
+			mat.set_shader_parameter("linearize", 1.0)
+			_kit[surface] = mat
+		kit.material_overrides[surface] = _kit[surface]
+	kit.material_overrides["tin"] = _tin()
+
+
+## Corrugated sheets, painted by the kit's vertex colours.
+static func _tin() -> ShaderMaterial:
+	if not _kit.has("tin"):
+		var mat := Details.material("detail_wood").duplicate() as ShaderMaterial
+		# the ribs only: the tin texture's own rust over a dark paint reads as grime
+		mat.set_shader_parameter("albedo_tex", null)
+		mat.set_shader_parameter("normal_tex", load(Details.TEX + "tin_n.png"))
+		mat.set_shader_parameter("linearize", 1.0)
+		_kit["tin"] = mat
+	return _kit["tin"]
+
+
+## Shingles in `colour` for a kit roof surface.
+static func shingles(colour: Color) -> ShaderMaterial:
+	var key := "roof:" + colour.to_html()
+	if not _kit.has(key):
+		var mat := Details.roof_material("coral").duplicate() as ShaderMaterial
+		mat.set_shader_parameter("clay", colour)
+		_kit[key] = mat
+	return _kit[key]
+
+
+## Painted walls: "brick" courses, or soft stucco for "plaster".
+static func wall(kind: String, colour: Color) -> ShaderMaterial:
+	var key := kind + colour.to_html()
+	if not _walls.has(key):
+		var mat := ShaderMaterial.new()
+		mat.resource_name = "Town wall: " + kind
+		mat.shader = Stucco
+		mat.set_shader_parameter("paint", colour)
+		# stucco keeps the shader's own soft trowel sweeps: a grain over it reads as grit
+		if kind == "brick":
+			mat.set_shader_parameter("albedo_tex", load(Details.TEX + "brick.png"))
+			mat.set_shader_parameter("normal_tex", load(Details.TEX + "brick_n.png"))
+			mat.set_shader_parameter("uv_scale", 1.3)
+			mat.set_shader_parameter("relief_depth", 0.7)
+		_walls[key] = mat
+	return _walls[key]
+
+
+## The shop's painted board, one size in every town (voxel_buildings.gd SIGN_SIZE), or null where none is painted.
+static func board(shop: String, size: Vector2) -> MeshInstance3D:
+	var path := Details.TEX + "sign_%s.png" % shop
+	if not ResourceLoader.exists(path):
+		return null
+	if not _boards.has(shop):
+		var mat := StandardMaterial3D.new()
+		mat.albedo_texture = load(path)
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+		mat.roughness = 0.85
+		var quad := QuadMesh.new()
+		quad.size = size
+		quad.material = mat
+		_boards[shop] = quad
+	var face := MeshInstance3D.new()
+	face.mesh = _boards[shop]
+	return face

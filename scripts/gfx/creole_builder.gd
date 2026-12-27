@@ -19,6 +19,7 @@ extends RefCounted
 const VBld = preload("res://scripts/gfx/voxel_buildings.gd")
 const HouseBuilder = preload("res://scripts/gfx/house_builder.gd")
 const VP = preload("res://scripts/gfx/voxel_props.gd")
+const Finish = preload("res://scripts/gfx/town_finish.gd")
 const BeastModel = preload("res://scripts/gfx/beast_model.gd")
 const RaceDB = preload("res://scripts/data/race_db.gd")
 
@@ -113,7 +114,7 @@ static func _townhouse(node: Node3D, b: Dictionary, w: float, d: float, door_lx:
 	elif shop == "uncle":
 		paint = Color("#f0cc7a")
 	var wall_col := Color(BRICK) if brick else paint
-	var mat: Material = HouseBuilder.wall_material("brick" if brick else "plaster", wall_col)
+	var mat: Material = Finish.wall("brick" if brick else "plaster", wall_col)
 	var shutter := Color(SHUTTERS[rng.randi_range(0, SHUTTERS.size() - 1)])
 	var brand := Color(VBld.SHOP_ROOF.get(shop, "#c84040"))
 	if commercial:
@@ -226,10 +227,16 @@ static func _townhouse(node: Node3D, b: Dictionary, w: float, d: float, door_lx:
 		k.box("color", Vector3(door_lx + 0.95, PLINTH + 2.05, zf + 0.06), Vector3(0.08, 0.08, 0.12), IRON)
 		k.box("glow", Vector3(door_lx + 0.95, PLINTH + 1.9, zf + 0.14), Vector3(0.16, 0.24, 0.16), Color("#ffd890"))
 	hb.finish()
+	_finish(k)
 	var km := MeshInstance3D.new()
 	km.mesh = k.mesh()
 	node.add_child(km)
 	return ridge
+
+
+static func _finish(k: VBld.Kit) -> void:
+	Finish.dress(k)
+	k.material_overrides["slate"] = Finish.shingles(SLATE)
 
 
 ## A span of a storey's front laid out in bays, a tall window in each with its shutters open against the wall (or
@@ -389,14 +396,25 @@ static func _shop_sign(node: Node3D, k: VBld.Kit, shop: String, w: float, door_l
 	var sz := zf + GALLERY - 0.08
 	for sx in [-0.62, 0.62]:
 		k.box("color", Vector3(door_lx + sx, deck_y - 0.12, sz), Vector3(0.03, 0.2, 0.03), IRON)
-	k.box("planks", Vector3(door_lx, sy, sz), Vector3(1.5, 0.48, 0.07), Color("#e8dcc0"))
-	k.box("color", Vector3(door_lx, sy, sz + 0.04), Vector3(1.32, 0.34, 0.02), brand.darkened(0.25))
-	var icon := MeshInstance3D.new()
-	icon.mesh = VP.icon(shop)
-	icon.position = Vector3(door_lx, sy - 0.02, VBld._on_face(icon.mesh, sz + 0.05))
-	node.add_child(icon)
+	_hang_board(node, k, shop, Vector3(door_lx, sy, sz), brand)
 	# the awning, from the wall under the deck sloping out (its lower edge well above everyone's heads)
 	_awning(k, -w / 2.0 + 0.1, w / 2.0 - 0.1, deck_y - 0.25, zf, 0.62, brand)
+
+
+## The shop's painted board centred at `at` (its back), or a plain board with the pixel icon where none is painted.
+static func _hang_board(node: Node3D, k: VBld.Kit, shop: String, at: Vector3, brand: Color) -> void:
+	var painted := Finish.board(shop, VBld.SIGN_SIZE)
+	if painted != null:
+		painted.position = at + Vector3(0, 0, 0.06)
+		node.add_child(painted)
+		return
+	k.box("planks", at, Vector3(VBld.SIGN_SIZE.x, VBld.SIGN_SIZE.y, 0.07), Color("#e8dcc0"))
+	k.box("color", at + Vector3(0, 0, 0.04), Vector3(VBld.SIGN_SIZE.x - 0.18, VBld.SIGN_SIZE.y - 0.12, 0.02), brand.darkened(0.25))
+	var icon := MeshInstance3D.new()
+	icon.mesh = VP.icon(shop)
+	icon.position = at + Vector3(0, -0.02, 0)
+	icon.position.z = VBld._on_face(icon.mesh, at.z + 0.05)
+	node.add_child(icon)
 
 
 ## A striped awning from x0 to x1, sloping from (zf, y) out `depth`, with a valance along its front.
@@ -483,6 +501,7 @@ static func _market(node: Node3D, w: float, d: float) -> void:
 			n += 1
 		for px in [-0.6, 0.6]:
 			k.box("color", Vector3(cx + px, PLINTH + 0.95, 0.48), Vector3(0.04, 1.6, 0.04), IRON)
+	_finish(k)
 	var km := MeshInstance3D.new()
 	km.mesh = k.mesh()
 	node.add_child(km)
@@ -504,7 +523,7 @@ static func _cottage(node: Node3D, b: Dictionary, w: float, d: float, door_lx: f
 	var paint := Color(STUCCO[rng.randi_range(0, STUCCO.size() - 1)])
 	var shotgun := not commercial and rng.randf() < 0.5
 	var wall_kind := "planks" if shotgun else "plaster"
-	var mat: Material = HouseBuilder.wall_material(wall_kind, paint)
+	var mat: Material = Finish.wall(wall_kind, paint)
 	var shutter := Color(SHUTTERS[rng.randi_range(0, SHUTTERS.size() - 1)])
 	var brand := Color(VBld.SHOP_ROOF.get(shop, "#c84040"))
 	var zf := d / 2.0 - HouseBuilder.INSET
@@ -574,16 +593,12 @@ static func _cottage(node: Node3D, b: Dictionary, w: float, d: float, door_lx: f
 		_awning(k, -w / 2.0 + 0.15, w / 2.0 - 0.15, lift + 2.42, wz + shift, 0.75, brand)
 		# the sign board on the wall above the awning
 		var sy := lift + 2.7
-		k.box("planks", Vector3(door_lx, sy, wz + shift + 0.05), Vector3(1.6, 0.44, 0.08), Color("#e8dcc0"))
-		k.box("color", Vector3(door_lx, sy, wz + shift + 0.09), Vector3(1.42, 0.32, 0.02), brand.darkened(0.25))
-		var icon := MeshInstance3D.new()
-		icon.mesh = VP.icon(shop)
-		icon.position = Vector3(door_lx, sy - 0.02, VBld._on_face(icon.mesh, wz + shift + 0.1))
-		node.add_child(icon)
+		_hang_board(node, k, shop, Vector3(door_lx, sy, wz + shift + 0.05), brand)
 	else:
 		k.box("color", Vector3(door_lx + 0.9, lift + 2.0, wz + shift + 0.06), Vector3(0.08, 0.08, 0.12), IRON)
 		k.box("glow", Vector3(door_lx + 0.9, lift + 1.85, wz + shift + 0.14), Vector3(0.16, 0.24, 0.16), Color("#ffd890"))
 	hb.finish()
+	_finish(k)
 	var km := MeshInstance3D.new()
 	km.mesh = k.mesh()
 	node.add_child(km)
@@ -716,6 +731,7 @@ static func _bell_tower(node: Node3D, w: float, d: float, door_lx: float) -> flo
 	icon.position = Vector3(door_lx, PLINTH + 2.65, VBld._on_face(icon.mesh, zf + 0.05))
 	node.add_child(icon)
 	hb.finish()
+	_finish(k)
 	var km := MeshInstance3D.new()
 	km.mesh = k.mesh()
 	node.add_child(km)
@@ -866,6 +882,7 @@ static func _arena(node: Node3D, w: float, d: float, door_lx: float, locked: boo
 	icon.mesh = VP.icon("arena")
 	icon.position = Vector3(door_lx, y0 + 2.5, VBld._on_face(icon.mesh, gz1 + 0.02))
 	node.add_child(icon)
+	_finish(k)
 	var km := MeshInstance3D.new()
 	km.mesh = k.mesh()
 	node.add_child(km)
