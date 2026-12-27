@@ -1503,8 +1503,8 @@ static func _pack_ceo_tower(node: Node3D, w: float, d: float, door_lx: float, lo
 			mi.scale = Vector3(1.0, 2.2, 1.0)
 			mi.position = Vector3(sx * (w / 2.0 - 0.6), 0.24 + 2.0 * HouseBuilder.STOREY + 0.26, -d / 2.0 + 0.6)
 			node.add_child(mi)
-	_gear(k, Vector3(door_lx - 1.5, 2.2, d / 2.0 - HouseBuilder.INSET + 0.05), 0.5, brass)
-	_gear(k, Vector3(door_lx + 1.5, 2.6, d / 2.0 - HouseBuilder.INSET + 0.05), 0.36, brass)
+	_gear(k, Vector3(door_lx - 0.72, 2.55, d / 2.0 - HouseBuilder.INSET + 0.05), 0.3, brass)
+	_gear(k, Vector3(door_lx + 0.7, 2.48, d / 2.0 - HouseBuilder.INSET + 0.05), 0.22, brass)
 	var km := MeshInstance3D.new()
 	km.mesh = k.mesh()
 	node.add_child(km)
@@ -2235,11 +2235,18 @@ static func _window(k: Kit, p: Vector3, n: Vector3, trim: Color, glass: Color) -
 
 
 static func _gear(k: Kit, c: Vector3, r: float, col: Color) -> void:
-	k.box("brass", c, Vector3(r * 1.4, r * 1.4, 0.08), col)
-	for i in 8:
-		var a := i * TAU / 8.0
-		k.box("brass", c + Vector3(cos(a), sin(a), 0) * r * 0.95, Vector3(0.12, 0.12, 0.08), col.darkened(0.15))
-	k.box("color", c + Vector3(0, 0, 0.05), Vector3(0.12, 0.12, 0.04), Color("#3a3a3a"))
+	# a round cog: eight flat-topped teeth round the rim, standing 0.08 off its wall, and a dark hub
+	var rim: Array[Vector3] = []
+	for i in 32:
+		var a := (i + 0.5) * TAU / 32.0
+		rim.append(Vector3(cos(a), sin(a), 0) * r * (1.12 if i % 4 < 2 else 0.86))
+	var front := Vector3(0, 0, 0.04)
+	for i in 32:
+		var p := c + rim[i]
+		var q := c + rim[(i + 1) % 32]
+		k.poly("brass", [c + front, p + front, q + front], Vector3.BACK, col)
+		k.poly("brass", [p - front, q - front, q + front, p + front], (rim[i] + rim[(i + 1) % 32]).normalized(), col.darkened(0.2))
+	k.blob("color", c + front, Vector3(r * 0.28, r * 0.28, 0.05), Color("#3a3a3a"))
 
 
 ## One sloped roof face (3 or 4 corners) with its tile rows running along `along`; it always faces up.
