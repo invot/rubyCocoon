@@ -3355,7 +3355,7 @@ func _building_node(b: Dictionary, style: String) -> Node3D:
 			# every town's Beast Center is the same little temple (beast_temple.gd); its step reaches down to the ground
 			# in front of its raised doorstep
 			b["step_drop"] = _lift(b["door"]) - _lift(b["door"] + Vector2i(0, 1))
-			node = BeastTemple.build(b, style == "adobe")
+			node = BeastTemple.build(b)
 		elif b["shop"] == "kennel":
 			# the roads' kennel barns look the same everywhere, but for a region's paint (barn_builder.gd)
 			node = BarnBuilder.build(b, String(biome.get("id", "coast")))

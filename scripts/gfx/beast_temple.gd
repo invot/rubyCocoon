@@ -10,7 +10,6 @@ extends RefCounted
 
 const VBld = preload("res://scripts/gfx/voxel_buildings.gd")
 const HouseModels = preload("res://scripts/gfx/house_models.gd")
-const Trim = preload("res://scripts/gfx/scaraba_trim.gd")
 
 const STONE := Color("#b9b5ad")
 const STONE_DARK := Color("#9c978e")
@@ -53,7 +52,7 @@ static func aged_stone() -> ShaderMaterial:
 ## `step_drop` is how far the ground in front of the door lies below the temple's base (its door tile is a doorstep,
 ## raised like the turf, while the path before it isn't): the step and planters reach down to it, so the hero's feet
 ## stand on the step's top rather than sinking through it, and nothing floats.
-static func build(b: Dictionary, scaraba := false) -> Node3D:
+static func build(b: Dictionary) -> Node3D:
 	var plot_width: float = b["w"]
 	var d: float = b["d"]
 	var door_lx: float = float(b["door"].x) + 0.5 - (float(b["x"]) + plot_width / 2.0)
@@ -63,7 +62,7 @@ static func build(b: Dictionary, scaraba := false) -> Node3D:
 	var low: bool = b.get("low", false)
 	var drop := maxf(0.0, float(b.get("step_drop", 0.0)))
 	b["height"] = PLINTH + WALL
-	var key := "%d:%d:%s:%.2f:%s" % [int(w * 10), int(d * 10), low, drop, scaraba]
+	var key := "%d:%d:%s:%.2f" % [int(w * 10), int(d * 10), low, drop]
 	var node := Node3D.new()
 	var meshes: Array = _cache.get(key, [])
 	if meshes.is_empty():
@@ -71,7 +70,7 @@ static func build(b: Dictionary, scaraba := false) -> Node3D:
 		var leaf := VBld.Kit.new()
 		# the same shape and colours in every town, the stone weathered with age (temple_stone.gdshader)
 		k.material_overrides["color"] = aged_stone()
-		_shell(k, leaf, w, d, low, drop, scaraba)
+		_shell(k, leaf, w, d, low)
 		meshes = [k.mesh(), leaf.mesh()]
 		_cache[key] = meshes
 	for m in meshes:
@@ -197,7 +196,7 @@ static func _frustum(k: VBld.Kit, mat: String, c: Vector3, r0: float, r1: float,
 			k.poly(mat, [c + Vector3(0, y0, 0), c + Vector3(cos(a1) * r0, y0, sin(a1) * r0), c + Vector3(cos(a0) * r0, y0, sin(a0) * r0)], Vector3.DOWN, col.darkened(0.3))
 
 
-static func _shell(k: VBld.Kit, leaf: VBld.Kit, w: float, d: float, low: bool, drop := 0.0, scaraba := false) -> void:
+static func _shell(k: VBld.Kit, leaf: VBld.Kit, w: float, d: float, low: bool, drop := 0.0) -> void:
 	var hx := w / 2.0 - 0.12
 	var front := _front(d)
 	var back := -d / 2.0 + 0.12
@@ -208,13 +207,9 @@ static func _shell(k: VBld.Kit, leaf: VBld.Kit, w: float, d: float, low: bool, d
 	_block(k, "color", hx + 0.08, hz + 0.08, ch + 0.04, 0.0, PLINTH, STONE_DARK, 0.0, cz)
 	_block(k, "color", hx, hz, ch, PLINTH, PLINTH + 1.05, STONE.darkened(0.04), 0.0, cz, true)
 	# the drum, battered in a little, and a course above it
-	var drum := Color("#dfb380") if scaraba else STONE
-	_block(k, Trim.CLAY if scaraba else "color", hx - 0.1, hz - 0.1, ch - 0.04, PLINTH + 1.05, PLINTH + WALL, drum, 0.06, cz, not scaraba)
+	_block(k, "color", hx - 0.1, hz - 0.1, ch - 0.04, PLINTH + 1.05, PLINTH + WALL, STONE, 0.06, cz, true)
 	var top := PLINTH + WALL
 	_block(k, "color", hx - 0.08, hz - 0.08, ch - 0.04, top, top + 0.16, STONE.lightened(0.06), 0.0, cz)
-	if scaraba:
-		var edge := _ring(hx - 0.13, hz - 0.13, ch - 0.06, 0.0, cz)
-		Trim.ring(k, edge.map(func(p: Vector3) -> Vector2: return Vector2(p.x, p.z)), Vector2(0, cz), top - 0.34)
 	top += 0.16
 	# the stepped terracotta tiers
 	var s := 0.6 if low else 1.0
@@ -248,11 +243,11 @@ static func _shell(k: VBld.Kit, leaf: VBld.Kit, w: float, d: float, low: bool, d
 		k.poly("color", [crest + side, tip, crest - side], Vector3(0, 0, 1), CORAL)
 		k.poly("color", [crest + side, crest - side, tip], Vector3(0, 0, -1), CORAL.darkened(0.15))
 	k.box("glow", crest + Vector3(0, 0, 0.02), Vector3(0.14, 0.14, 0.1), TEAL)
-	_portal(k, leaf, front, hx, drop, scaraba)
+	_portal(k, leaf, front, hx)
 
 
 ## The projecting entrance sits against the drum's closed front wall.
-static func _portal(k: VBld.Kit, leaf: VBld.Kit, front: float, hx: float, drop := 0.0, scaraba := false) -> void:
+static func _portal(k: VBld.Kit, leaf: VBld.Kit, front: float, hx: float, drop := 0.0) -> void:
 	var hw := clampf(1.45, 1.1, hx - 0.25)
 	var zf := front + PORTAL_DEPTH
 	var y0 := PLINTH
@@ -271,7 +266,7 @@ static func _portal(k: VBld.Kit, leaf: VBld.Kit, front: float, hx: float, drop :
 		k.poly("color", [Vector3(ex, eave, zf), Vector3(0, peak, zf), Vector3(0, peak, back), Vector3(ex, eave, back)],
 			Vector3(side * (peak - eave), hw, 0), stone)
 	_canopy(k, 0, hw, zf, back, eave, peak)
-	_portal_trim(k, 0, hw, zf, eave, scaraba)
+	_portal_trim(k, 0, hw, zf, eave)
 	_doorway(k, leaf, 0, zf)
 	# a squared step before the door, laid square to the portal: a broad slab flush with the ground the hero stands on
 	# in front (its top only a hair above it, so feet rest on it), and a narrower half-step up to the sill that stays
@@ -313,27 +308,23 @@ static func _canopy(k: VBld.Kit, x: float, hw: float, zf: float, back: float, ea
 	k.poly("color", [Vector3(x - inset_edge, eave + 0.02, inset_peak.z), Vector3(x + inset_edge, eave + 0.02, inset_peak.z), inset_peak],
 		Vector3.BACK, STONE_DARK.lightened(0.09))
 
-static func _portal_trim(k: VBld.Kit, x: float, hw: float, zf: float, eave: float, scaraba := false) -> void:
+static func _portal_trim(k: VBld.Kit, x: float, hw: float, zf: float, eave: float) -> void:
 	var band_y := eave - 0.18
 	var width := hw * 2.0
 	k.box("color", Vector3(x, band_y, zf + 0.025), Vector3(width, 0.17, 0.12), GLAZE.darkened(0.19), true)
 	for dy: float in [-0.10, 0.10]:
 		k.box("color", Vector3(x, band_y + dy, zf + 0.035), Vector3(width + 0.08, 0.045, 0.16), LIMESTONE, true)
 	_paw_roundel(k, Vector3(x, eave + 0.155, zf + 0.126))
-	if scaraba:
-		Trim.frieze(k, Vector3(x - hw, band_y - 0.085, zf + 0.09),
-			Vector3(x + hw, band_y - 0.085, zf + 0.09), Vector3.BACK, 0.17)
 	for side: float in [-1.0, 1.0]:
-		if not scaraba:
-			for offset: float in [0.51, 0.79, 1.07]:
-				var tile := Vector3(x + side * offset * hw / 1.45, band_y, zf + 0.088)
-				k.poly("color", [tile + Vector3.UP * 0.055, tile + Vector3.RIGHT * 0.078,
-					tile + Vector3.DOWN * 0.055, tile + Vector3.LEFT * 0.078], Vector3.BACK, BRONZE.lightened(0.22))
+		for offset: float in [0.51, 0.79, 1.07]:
+			var tile := Vector3(x + side * offset * hw / 1.45, band_y, zf + 0.088)
+			k.poly("color", [tile + Vector3.UP * 0.055, tile + Vector3.RIGHT * 0.078,
+				tile + Vector3.DOWN * 0.055, tile + Vector3.LEFT * 0.078], Vector3.BACK, BRONZE.lightened(0.22))
 		var px := x + side * (hw - 0.15)
 		var bottom := PLINTH + 0.25
 		var top := band_y - 0.27
 		var shaft := Vector3(px, (bottom + top) / 2.0, zf + 0.04)
-		k.box(Trim.CLAY if scaraba else "color", shaft, Vector3(0.34 if scaraba else 0.23, top - bottom, 0.13), LIMESTONE.darkened(0.12))
+		k.box("color", shaft, Vector3(0.23, top - bottom, 0.13), LIMESTONE.darkened(0.12))
 		for dx: float in [-0.071, 0.071]:
 			k.box("color", shaft + Vector3(dx, 0, 0.066), Vector3(0.043, top - bottom, 0.036), LIMESTONE)
 		k.box("color", Vector3(px, PLINTH + 0.10, zf + 0.06), Vector3(0.37, 0.20, 0.21), STONE_DARK)
