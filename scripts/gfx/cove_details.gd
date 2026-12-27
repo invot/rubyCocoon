@@ -129,6 +129,20 @@ class Batch:
 					var side: Vector3 = (corners[i] + corners[j]) / 2.0 - (centre + out * h[axis])
 					quad(surface, corners[i], corners[j], rim[j], rim[i], (out + side.normalized()).normalized(), colour)
 
+	## A soft round clump (leaves, flower heads).
+	func blob(surface: String, centre: Vector3, radii: Vector3, colour: Color, sides := 8, rings := 4) -> void:
+		var at := func(i: int, j: int) -> Vector3:
+			var a := TAU * i / sides
+			var b := PI * j / rings - PI / 2.0
+			return Vector3(cos(a) * cos(b), sin(b), sin(a) * cos(b))
+		for i in sides:
+			for j in rings:
+				var n := [at.call(i, j), at.call(i + 1, j), at.call(i + 1, j + 1), at.call(i, j + 1)]
+				var p := n.map(func(v: Vector3) -> Vector3: return centre + v * radii)
+				var out: Vector3 = n[0] + n[1] + n[2] + n[3]
+				tri(surface, p[0], p[1], p[2], out, colour, [n[0], n[1], n[2]])
+				tri(surface, p[0], p[2], p[3], out, colour, [n[0], n[2], n[3]])
+
 	## A rounded tube from `a` to `b`.
 	func tube(surface: String, a: Vector3, b: Vector3, radius: float, colour: Color, sides := 7, cap := true) -> void:
 		var along := (b - a).normalized()
@@ -260,7 +274,79 @@ static func make(mesh: Mesh, xf: Transform3D, door: Vector3, key: String, hut: b
 			_chimney(batch, planes)
 	if not temple:
 		_door_dressing(batch, shell, door, shop or porch or hut, porch, trim(paint))
+	if not hut and not temple:
+		_window_dressing(batch, mesh.get_meta("windows", []), xf, door, paint, not shop and not porch, rng)
 	return batch.mesh()
+
+
+## What makes the front windows homely: tied curtains behind the glazing bars, a planted box under each, painted
+## shutters upstairs, and on a house with an upstairs window over its door, a little balcony there.
+static func _window_dressing(batch: Batch, windows: Array, xf: Transform3D, door: Vector3, paint: String, home: bool,
+		rng: RandomNumberGenerator) -> void:
+	var scale := xf.basis.get_scale().x
+	var accent := trim(paint)
+	var shutter: Color = accent if paint in ["red", "sage"] else Color("#3d7f86")
+	var cloth := Color("#f3e2bc")
+	var blooms := [Color("#d8243f"), Color("#f2a900"), Color("#fff4e0"), Color("#b4328f")]
+	for window in windows:
+		if (window["n"] as Vector3).z < 0.7:
+			continue
+		var c: Vector3 = xf * (window["p"] as Vector3)
+		var w: float = window["w"] * scale
+		var h: float = window["h"] * scale
+		# the door's own little light takes none
+		if c.y < 2.0 and absf(c.x - door.x) < 0.6:
+			continue
+		var pane := c.z + 0.125 * scale
+		for side in [-1.0, 1.0]:
+			var x: float = c.x + side * w / 2.0
+			batch.tri("detail_trim", Vector3(x, c.y + h / 2.0, pane), Vector3(x - side * w * 0.36, c.y + h / 2.0, pane),
+				Vector3(x, c.y - h * 0.2, pane), Vector3.BACK, cloth)
+		var upstairs := c.y > 3.0
+		if upstairs:
+			var sw := w * 0.34
+			for side in [-1.0, 1.0]:
+				var at := Vector3(c.x + side * (w / 2.0 + 0.15 + sw / 2.0), c.y, c.z + 0.04)
+				if home and absf(c.x - door.x) < 0.2:
+					continue
+				batch.box("detail_trim", at, Vector3(sw, h + 0.12, 0.05), shutter)
+				for i in 4:
+					batch.box("detail_trim", at + Vector3(0, (i - 1.5) * h / 4.4, 0.035), Vector3(sw - 0.08, 0.05, 0.025), shutter.lightened(0.14))
+		if home and upstairs and absf(c.x - door.x) < 0.2:
+			_balcony(batch, Vector3(c.x, c.y - h / 2.0 - 0.16, c.z), w + 0.6, accent, rng, blooms)
+			continue
+		var box := Vector3(c.x, c.y - h / 2.0 - 0.26, c.z + 0.16)
+		batch.box("detail_trim", box, Vector3(w + 0.14, 0.17, 0.2), Color("#8a4a30"), Basis.IDENTITY, 0.03)
+		_plants(batch, box + Vector3(0, 0.12, 0), w + 0.04, rng, blooms)
+
+
+## Leaves and flower heads along a box's soil.
+static func _plants(batch: Batch, centre: Vector3, width: float, rng: RandomNumberGenerator, blooms: Array) -> void:
+	var count := maxi(3, int(width / 0.14))
+	var first := rng.randi() % blooms.size()
+	for i in count:
+		var p := centre + Vector3((float(i) / (count - 1) - 0.5) * (width - 0.14), rng.randf_range(-0.02, 0.02), rng.randf_range(-0.02, 0.04))
+		batch.blob("detail_trim", p, Vector3(0.12, 0.1, 0.11), Color("#2f7a26").darkened(rng.randf() * 0.2))
+		batch.blob("detail_trim", p + Vector3(rng.randf_range(-0.04, 0.04), 0.09, 0.07), Vector3.ONE * 0.062, blooms[(first + i % 2) % blooms.size()])
+
+
+static func _balcony(batch: Batch, at: Vector3, width: float, paint: Color, rng: RandomNumberGenerator, blooms: Array) -> void:
+	var depth := 0.45
+	var front := at.z + depth
+	batch.box("detail_wood", at + Vector3(0, -0.04, depth / 2.0), Vector3(width, 0.09, depth), Color("#c9956a"))
+	for side in [-1.0, 1.0]:
+		var x: float = at.x + side * (width / 2.0 - 0.09)
+		batch.tube("detail_trim", Vector3(x, at.y - 0.36, at.z), Vector3(x, at.y - 0.08, front - 0.08), 0.035, paint)
+		batch.tube("detail_trim", Vector3(at.x + side * width / 2.0, at.y + 0.44, at.z), Vector3(at.x + side * width / 2.0, at.y + 0.44, front), 0.035, paint)
+	var posts := int(width / 0.17)
+	for i in posts + 1:
+		var x := at.x - width / 2.0 + width * i / posts
+		batch.tube("detail_trim", Vector3(x, at.y, front), Vector3(x, at.y + 0.42, front), 0.028, Color("#f1e7cc"))
+	batch.tube("detail_trim", Vector3(at.x - width / 2.0 - 0.03, at.y + 0.45, front), Vector3(at.x + width / 2.0 + 0.03, at.y + 0.45, front), 0.045, paint)
+	for side in [-1.0, 1.0]:
+		var pot := Vector3(at.x + side * (width / 2.0 - 0.18), at.y + 0.09, at.z + depth * 0.55)
+		batch.box("detail_brick", pot, Vector3(0.2, 0.17, 0.2), Color("#c9714a"), Basis.IDENTITY, 0.04)
+		_plants(batch, pot + Vector3(0, 0.12, 0), 0.26, rng, blooms)
 
 
 ## Painted boards along the eaves and gable edges, rounded caps over the ridges and hips.

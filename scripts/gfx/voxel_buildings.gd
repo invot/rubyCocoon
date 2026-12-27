@@ -37,6 +37,8 @@ const SHOP_ROOF := {"center": "#d84848", "arena": "#c8a030", "electronics": "#3a
 ##   floors 1 or 2; ground / upper: [texture, colour]; roof: flat (behind a parapet), gable, steep, false_front, pagoda, hip
 ##   jetty: the upper floor juts out over the street; balcony: a porch roof with a railing above it; skirt: a tiled
 ##   skirt roof between the floors; vigas: log beam ends under the roof; open: an open market counter instead of windows
+## Every shop's sign board is one size, roomy enough for its picture.
+const SIGN_SIZE := Vector2(1.6, 0.6)
 const COMMERCIAL := ["apothecary", "beast_gear", "trainer_gear", "bookstore", "cafe", "music_shop", "fortune"]
 ## Other buildings that are a house from the PSX pack with the shop front (awning and sign) added (house_models.gd).
 const SIGNED_HOUSES := ["dojo", "museum", "music_hall"]
@@ -469,8 +471,8 @@ static func _pack_building(node: Node3D, b: Dictionary, style_name: String, st: 
 		# the awning's valance
 		k.box("color", Vector3(0, ay - 0.5, front + 0.86), Vector3(w - 0.4, 0.16, 0.03), brand.darkened(0.15))
 		# the sign board, above the awning
-		k.box("planks", Vector3(door_lx, y0 + 2.62, front + 0.05), Vector3(1.7, 0.42, 0.08), trim)
-		k.box("color", Vector3(door_lx, y0 + 2.62, front + 0.09), Vector3(1.5, 0.3, 0.02), brand.darkened(0.25))
+		k.box("planks", Vector3(door_lx, y0 + 2.62, front + 0.05), Vector3(SIGN_SIZE.x, SIGN_SIZE.y, 0.08), trim)
+		k.box("color", Vector3(door_lx, y0 + 2.62, front + 0.09), Vector3(SIGN_SIZE.x - 0.18, SIGN_SIZE.y - 0.12, 0.02), brand.darkened(0.25))
 		var icon := MeshInstance3D.new()
 		icon.mesh = VP.icon(shop)
 		icon.position = Vector3(door_lx, y0 + 2.6, _on_face(icon.mesh, front + 0.1))
@@ -569,10 +571,9 @@ static func _shop_front(node: Node3D, plan: Dictionary, shop: String, st: Dictio
 
 	# the sign board, on the wall above the awning (over a porch, at the porch's end: standing on the awning's front
 	# edge, so the awning can sit high on the posts)
-	var sign_y := ay + 0.34
+	var sign_y := ay + 0.36
 	var sign_z := front + 0.04
 	if not pc.is_empty():
-		sign_y = ay + 0.27
 		sign_z = front + depth - 0.06
 	# a town with painted boards (Cocoon Cove, cove_buildings.gd) hangs one instead of the pixel icon
 	var painted := "res://assets/exteriors/cove_detail/sign_%s.png" % shop
@@ -581,7 +582,7 @@ static func _shop_front(node: Node3D, plan: Dictionary, shop: String, st: Dictio
 		awning.mesh = k.mesh()
 		node.add_child(awning)
 		var board := QuadMesh.new()
-		board.size = Vector2(1.5, 1.5 * 192.0 / 512.0)
+		board.size = SIGN_SIZE
 		var mat := StandardMaterial3D.new()
 		mat.albedo_texture = load(painted)
 		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
@@ -589,11 +590,11 @@ static func _shop_front(node: Node3D, plan: Dictionary, shop: String, st: Dictio
 		board.material = mat
 		var face := MeshInstance3D.new()
 		face.mesh = board
-		face.position = Vector3(door.x, sign_y + 0.04, sign_z + 0.06)
+		face.position = Vector3(door.x, sign_y, sign_z + 0.06)
 		node.add_child(face)
 		return
-	k.box("planks", Vector3(door.x, sign_y, sign_z), Vector3(1.5, 0.46, 0.08), trim)
-	k.box("color", Vector3(door.x, sign_y, sign_z + 0.045), Vector3(1.3, 0.34, 0.02), brand.darkened(0.25))
+	k.box("planks", Vector3(door.x, sign_y, sign_z), Vector3(SIGN_SIZE.x, SIGN_SIZE.y, 0.08), trim)
+	k.box("color", Vector3(door.x, sign_y, sign_z + 0.045), Vector3(SIGN_SIZE.x - 0.18, SIGN_SIZE.y - 0.12, 0.02), brand.darkened(0.25))
 	var mi := MeshInstance3D.new()
 	mi.mesh = k.mesh()
 	node.add_child(mi)

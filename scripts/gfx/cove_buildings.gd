@@ -25,6 +25,8 @@ static var _stucco_materials := {}
 const TIMBER := VT.WOOD
 ## The panes: sea glass, softer than the other towns' bright blue, so they sit quietly in the plaster.
 const GLASS := Color("#7fa9ad")
+## Upstairs panes on the two-storey houses: a lamp lit behind them.
+const LAMPLIT := Color("#d9b375")
 ## The shops' awnings: clay canvas and cream, the colours of the roofs and plaster, rather than each shop's brand.
 const AWNING := [Color("#c9714a"), Color("#f3e5c6")]
 const DOORS := {
@@ -161,7 +163,89 @@ static func _make_warped(key: String, scale: float) -> Mesh:
 		out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arr)
 		out.surface_set_name(out.get_surface_count()-1,m.surface_get_name(si))
 		out.surface_set_material(out.get_surface_count()-1,m.surface_get_material(si))
-	return Windows.dress(out, [], true, VT.WOOD.lightened(0.14) if key.begins_with("hut") else TIMBER, false, GLASS)
+	var upstairs := _upstairs(out, key) if plastered and FLOORS[key].size() > 1 else []
+	return Windows.dress(out, [], true, VT.WOOD.lightened(0.14) if key.begins_with("hut") else TIMBER, false, GLASS, upstairs)
+
+
+## A two-storey front laid out evenly about its door: the kit's own upstairs windows are taken out (their holes
+## plastered over) and returned as a new row standing over the ground floor's, lamp-lit, for dress() to draw.
+static func _upstairs(mesh: ArrayMesh, key: String) -> Array:
+	var door: Vector3 = DOORS[key]
+	var above: Array = []
+	var below: Array = []
+	for w in Windows.openings(mesh, [], true):
+		if (w["n"] as Vector3).z > 0.7 and absf(w["p"].x - door.x) > 0.5:
+			(above if w["p"].y * 1.0 > door.y * 3.0 else below).append(w)
+	if above.is_empty() or below.is_empty():
+		return []
+	var half := 0.0
+	for w in below:
+		half += absf(w["p"].x - door.x) / below.size()
+	var width := float(below[0]["w"])
+	var height := float(above[0]["h"])
+	var y: float = above[0]["p"].y
+	_cut_and_plaster(mesh, above, door.z)
+	var face := door.z + 0.07
+	var out: Array = []
+	# three upstairs on the wide house (one over the door), two on the narrower apothecary
+	for x in [-half, 0.0, half] if half > 2.5 else [-half, half]:
+		out.append({"p": Vector3(door.x + x, y, face), "n": Vector3.BACK, "w": width, "h": height, "glass": LAMPLIT})
+	# and a ground window to match on the side that had none
+	for side in [-1.0, 1.0]:
+		if below.all(func(w): return signf(w["p"].x - door.x) != side):
+			out.append({"p": Vector3(door.x + side * half, below[0]["p"].y, face), "n": Vector3.BACK,
+				"w": width, "h": float(below[0]["h"]), "glass": GLASS})
+	return out
+
+
+## Remove everything standing on the wall where `windows` were, and lay plaster flush over each place.
+static func _cut_and_plaster(mesh: ArrayMesh, windows: Array, face: float) -> void:
+	var kept: Array = []
+	var stucco: Material = null
+	for si in mesh.get_surface_count():
+		var mat := mesh.surface_get_material(si)
+		var arr := mesh.surface_get_arrays(si)
+		if mat != null and mat.resource_name == "cove_stucco":
+			stucco = mat
+		else:
+			var vs: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+			var idx = arr[Mesh.ARRAY_INDEX]
+			if idx == null or (idx as PackedInt32Array).is_empty():
+				idx = PackedInt32Array(range(vs.size()))
+			var keep := PackedInt32Array()
+			for t in range(0, idx.size() - 2, 3):
+				var gone := false
+				for w in windows:
+					var inside := true
+					for j in 3:
+						var d: Vector3 = vs[idx[t + j]] - w["p"]
+						if absf(d.x) > w["w"] / 2.0 + 0.45 or absf(d.y) > w["h"] / 2.0 + 0.55 \
+								or vs[idx[t + j]].z < face - 0.05 or vs[idx[t + j]].z > face + 0.7:
+							inside = false
+							break
+					gone = gone or inside
+				if not gone:
+					keep.append_array([idx[t], idx[t + 1], idx[t + 2]])
+			if keep.is_empty():
+				continue
+			arr[Mesh.ARRAY_INDEX] = keep
+		kept.append([arr, mesh.surface_get_name(si), mat])
+	var plaster := Windows.Shape.new()
+	for w in windows:
+		var c: Vector3 = w["p"]
+		var h := Vector2(w["w"], w["h"]) / 2.0 + Vector2(0.12, 0.12)
+		plaster.face([Vector3(c.x - h.x, c.y - h.y, face + 0.004), Vector3(c.x + h.x, c.y - h.y, face + 0.004),
+			Vector3(c.x + h.x, c.y + h.y, face + 0.004), Vector3(c.x - h.x, c.y + h.y, face + 0.004)], Vector3.BACK, Color.WHITE)
+	var patch := []
+	patch.resize(Mesh.ARRAY_MAX)
+	patch[Mesh.ARRAY_VERTEX] = plaster.vertices
+	patch[Mesh.ARRAY_NORMAL] = plaster.normals
+	kept.append([patch, "plaster_patch", stucco])
+	mesh.clear_surfaces()
+	for s in kept:
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, s[0])
+		mesh.surface_set_name(mesh.get_surface_count() - 1, s[1])
+		mesh.surface_set_material(mesh.get_surface_count() - 1, s[2])
 
 
 ## Fold the kit's flat timber strips (thin, narrow, long pieces lying on a wall) away to nothing. Each separate piece

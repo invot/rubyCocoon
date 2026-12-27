@@ -1,7 +1,7 @@
 shader_type spatial;
-// The Beast Center's age (beast_temple.gd): its own shape and vertex colours, weathered. Grey and pale stone takes a
-// pitted grain, cracks, dark streaks run down it and moss gathers low on the walls and on ledges; painted and gilded
-// parts (anything with a strong colour) only take the grain, so the dome, banners and door stay clear.
+// The Beast Center's age (beast_temple.gd): its own shape and vertex colours, gently weathered (cozy, never gritty).
+// Grey and pale stone takes a faint grain, the odd crack and streak and a little moss low on the walls; painted and
+// gilded parts (anything with a strong colour) only take the grain, so the dome, banners and door stay clear.
 
 uniform sampler2D albedo_tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable, hint_default_white;
 uniform sampler2D normal_tex : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
@@ -64,29 +64,29 @@ void fragment() {
 	vec2 tx = texture(normal_tex, ux).xy * 2.0 - 1.0;
 	vec2 ty = texture(normal_tex, uy).xy * 2.0 - 1.0;
 	vec2 tz = texture(normal_tex, uz).xy * 2.0 - 1.0;
-	vec3 bent = normalize(n + (vec3(0.0, tx.y, tx.x) * w.x + vec3(ty.x, 0.0, -ty.y) * w.y + vec3(tz.x, tz.y, 0.0) * w.z) * 0.9);
+	vec3 bent = normalize(n + (vec3(0.0, tx.y, tx.x) * w.x + vec3(ty.x, 0.0, -ty.y) * w.y + vec3(tz.x, tz.y, 0.0) * w.z) * 0.35);
 	NORMAL = normalize((VIEW_MATRIX * vec4(bent, 0.0)).xyz);
 
 	// the vertex colour as authored (sRGB)
 	vec3 authored = COLOR.rgb;
 	float spread = max(authored.r, max(authored.g, authored.b)) - min(authored.r, min(authored.g, authored.b));
 	float stone = 1.0 - smoothstep(0.14, 0.24, spread);
-	vec3 base = pow(authored, vec3(2.2)) * mix(vec3(1.0), tex * 1.08, 0.5 + 0.5 * stone);
+	vec3 base = pow(authored, vec3(2.2)) * mix(vec3(1.0), tex * 1.08, 0.15 + 0.25 * stone);
 
 	// a warm, uneven patina
 	float patch_ = vnoise(vec2(wpos.x + wpos.z, wpos.y) * 1.3);
-	base *= mix(vec3(1.0), mix(vec3(0.8, 0.76, 0.68), vec3(1.08, 1.03, 0.92), patch_), stone);
+	base *= mix(vec3(1.0), mix(vec3(0.97, 0.93, 0.85), vec3(1.14, 1.08, 0.96), patch_), stone);
 	float face = vec2(wpos.x + wpos.z * 1.7, wpos.y).x;
 	// rain streaks down the walls
 	float streak = smoothstep(0.55, 0.85, vnoise(vec2(face * 5.0, wpos.y * 0.7))) * (1.0 - abs(n.y));
-	base *= 1.0 - streak * 0.28 * stone;
+	base *= 1.0 - streak * 0.08 * stone;
 	float crack = max(cracks(vec2(face, wpos.y) * 1.5), 0.0) * (1.0 - abs(n.y));
-	base *= 1.0 - crack * 0.6 * stone;
+	base *= 1.0 - crack * 0.2 * stone;
 	// moss creeping up from the ground and settling on the ledges
 	float grow = vnoise(wpos.xz * 2.6 + wpos.y * 1.9) * 0.65 + vnoise(wpos.xz * 9.0 + wpos.y * 8.0) * 0.35;
 	float low = (1.0 - smoothstep(0.15, 1.5, lpos.y)) * 0.3 + max(n.y, 0.0) * 0.08;
 	// none on the doorstep: underfoot it reads as turf
-	float moss = smoothstep(0.62, 0.72, grow + low - 0.12) * stone * smoothstep(0.22, 0.4, lpos.y);
+	float moss = smoothstep(0.7, 0.84, grow + low - 0.12) * stone * smoothstep(0.22, 0.4, lpos.y);
 	vec3 green = mix(vec3(0.07, 0.14, 0.03), vec3(0.2, 0.33, 0.07), vnoise(wpos.xz * 14.0 + wpos.y * 11.0));
 	ALBEDO = mix(base, green * tex, moss);
 	ROUGHNESS = 0.93;
