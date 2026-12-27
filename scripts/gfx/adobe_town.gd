@@ -14,6 +14,7 @@ extends RefCounted
 ## The street props (world.gd _street_mesh "adobe_*") are the market's: a stall under a striped cloth awning on poles
 ## with baskets of fruit on its counter, a cluster of clay jars, and a round stone well with a timber frame and bucket.
 
+const Finish = preload("res://scripts/gfx/town_finish.gd")
 const VBld = preload("res://scripts/gfx/voxel_buildings.gd")
 const Elev = preload("res://scripts/world/elevation.gd")
 const MapGen = preload("res://scripts/world/map_gen.gd")
@@ -43,6 +44,7 @@ static func wall(map: Dictionary, lift: Callable) -> Mesh:
 	var low_from := int(cfg.get("low_from", map["h"]))
 	var low_at: Array = cfg.get("low_at", [])
 	var k := VBld.Kit.new()
+	k.soft = true
 	var windows: Array[Transform3D] = []
 	var w: int = map["w"]
 	var h: int = map["h"]
@@ -180,6 +182,7 @@ static func prop(name: String) -> Mesh:
 	if _props.has(name):
 		return _props[name]
 	var k := VBld.Kit.new()
+	k.soft = true
 	match name:
 		"adobe_stall":
 			_stall(k)
@@ -322,6 +325,7 @@ static func town_front(spec: Dictionary) -> Node3D:
 	var root := Node3D.new()
 	root.name = "ScarabaFront"
 	var k := VBld.Kit.new()
+	k.soft = true
 	var windows: Array[Transform3D] = []
 	var base := -0.3
 	for end in [[x0, Vector2i(1, 0)], [x1, Vector2i(-1, 0)]]:
@@ -376,6 +380,7 @@ static func town_front(spec: Dictionary) -> Node3D:
 ## The building: its ground storey with the door, the flat roof, and the storey set back above. Returns its top.
 static func _block(node: Node3D, w: float, d: float, rng: RandomNumberGenerator, o: Dictionary) -> float:
 	var k := VBld.Kit.new()
+	k.soft = true
 	var col: Color = o["col"]
 	var mat: Material = HouseBuilder.wall_material(Trim.CLAY, col)
 	var ornate: bool = o["ornate"]
@@ -432,6 +437,7 @@ static func _block(node: Node3D, w: float, d: float, rng: RandomNumberGenerator,
 		Frontier._openings(hu, ux0, ux1, uy, mat, "house")
 		Frontier._walls(hu, ux0, ux1, ud, uy, mat)
 		var uk := VBld.Kit.new()
+		uk.soft = true
 		_round_corners(uk, uw, ud, uy, S, col, ornate)
 		_roof(uk, uw, ud, uy + S, col, rng, false, ornate, o["store"])
 		# a ladder leaning on its front from the roof below, at the end nearer the middle of the building
@@ -563,12 +569,16 @@ static func _sign(node: Node3D, k: VBld.Kit, w: float, zf: float, top: float, o:
 	var brand: Color = o.get("awning", Color("#5a3424"))
 	if o.has("words"):
 		var text := String(o["words"])
-		var bw := minf(w - 0.6, 0.42 * text.length() + 0.5)
-		k.box("planks", Vector3(0, sy, z), Vector3(bw, 0.62, 0.06), Color("#f4ecdc"))
+		var bw := minf(w - 0.6, maxf(VBld.SIGN_SIZE.x, 0.42 * text.length() + 0.5))
+		k.box("planks", Vector3(0, sy, z), Vector3(bw, VBld.SIGN_SIZE.y, 0.06), Color("#f4ecdc"))
 		k.box("color", Vector3(0, sy, z + 0.035), Vector3(bw - 0.14, 0.5, 0.02), brand.darkened(0.3))
 		Frontier._words(node, text, Vector3(0, sy, z + 0.05), Color("#ffe7a8"))
+	elif o.has("icon") and Finish.board(String(o["icon"]), VBld.SIGN_SIZE) != null:
+		var board := Finish.board(String(o["icon"]), VBld.SIGN_SIZE)
+		board.position = Vector3(0, sy, z + 0.07)
+		node.add_child(board)
 	elif o.has("icon"):
-		k.box("planks", Vector3(0, sy, z), Vector3(1.7, 0.56, 0.06), Color("#f4ecdc"))
+		k.box("planks", Vector3(0, sy, z), Vector3(VBld.SIGN_SIZE.x, VBld.SIGN_SIZE.y, 0.06), Color("#f4ecdc"))
 		k.box("color", Vector3(0, sy, z + 0.035), Vector3(1.5, 0.42, 0.02), brand.darkened(0.25))
 		var icon := MeshInstance3D.new()
 		icon.mesh = VP.icon(String(o["icon"]))
