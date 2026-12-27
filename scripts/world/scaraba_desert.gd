@@ -107,7 +107,7 @@ static func source(flags: Dictionary) -> Dictionary:
 	for pool: Vector2i in OASES:
 		oases.append([pool.x - 2, pool.y - 2, 5, 3])
 	var looks := {"2": {"name": "Dune Supply Stop", "paint": "ochre"},
-		"3": {"name": "Bever's Cliff Cave", "rooms": ["scaraba_bever_cave", "scaraba_bever_gallery", "scaraba_bever_dig"], "cliff_cave": true}}
+		"3": {"name": "Bever's Cliff Cave", "rooms": ["scaraba_bever_cave"], "cliff_cave": true}}
 	return {"rows": (built["rows"] as Array).duplicate(), "heights": (built["heights"] as Array).duplicate(),
 		"anchors": {"1": "chest:desert_diamond#0"}, "desert_dry_grass": [], "palm_groves": oases,
 		"signs": built["signs"], "keep_order_ids": true, "sand_fill": true,

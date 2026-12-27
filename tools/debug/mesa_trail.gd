@@ -77,14 +77,22 @@ func _play(main) -> void:
 	await main.world._interact()
 	await main._settle(cave["interior"])
 	_check(main.world.map_id == cave["interior"] and not GameState.flag("met_sheriff"), "the cliff cave opens on the first desert visit")
-	var gallery := Maps.floor_id(CAVE, 2)
-	var dig := Maps.floor_id(CAVE, 3)
-	_check(main.world._wild_target > 0, "the entry gallery has roaming encounter tiles")
-	if not await _stairs(main, gallery, "from_below"):
+	_check(main.world.map["floors"] == 1 and main.world.map["front_doors"].size() == 1, "the cave is one long descent with one way in")
+	# (the incense keeps beasts away from this walk: set some down by hand to see where they may go)
+	for i in 12:
+		main.world._spawn_wild(2.0)
+	_check(main.world._wild_target > 0 and not main.world.wilds.is_empty(), "wild beasts roam the cave's ledges")
+	_check(main.world.wilds.all(func(w): return Elev.surface(main.world.map, w["pos"]) > Elev.surface(main.world.map, main.world.map["anchors"]["scaraba_bever"])),
+		"none of them roam Tuck's own floor")
+	for w in main.world.wilds:
+		w["node"].queue_free()
+	main.world.wilds.clear()
+	var chest_at: Vector2i = main.world.map["chests"][0]["pos"]
+	if await _walk(main, chest_at + Vector2i.DOWN) < 0:
 		return
-	_check(main.world._wild_target > 0, "the lower gallery has roaming encounter tiles")
-	if not await _stairs(main, dig, "from_below"):
-		return
+	main.world.facing = Vector2i.UP
+	await main.world._interact()
+	_check(GameState.flag(main.world.map["chests"][0]["flag"]), "the chest part-way down can be opened")
 	var tuck: Vector2i = main.world.map["anchors"]["scaraba_bever"]
 	if await _walk(main, tuck + Vector2i.DOWN) < 0:
 		return
@@ -101,15 +109,11 @@ func _play(main) -> void:
 	await main.world._interact()
 	_check(GameState.item_count(TOOLS) == 1 and GameState.item_count(Rubywave.DIAMOND) == 1,
 		"talking to defeated Tuck again grants no duplicate rewards")
-	if not await _stairs(main, gallery, "from_above"):
-		return
-	if not await _stairs(main, CAVE, "from_above"):
-		return
 	var exit: Vector2i = main.world.map["front_doors"][0]
-	await _walk(main, exit + Vector2i.LEFT)
-	main.world._step(Vector2i.RIGHT, false)
+	await _walk(main, exit + Vector2i.DOWN)
+	main.world._step(Vector2i.UP, false)
 	await main._settle("route5")
-	_check(main.world.player_pos == front and is_zero_approx(main.world.tile_pos(front).y), "the side door returns to ground level at the cliff")
+	_check(main.world.player_pos == front and is_zero_approx(main.world.tile_pos(front).y), "the back-wall door returns to ground level at the cliff")
 	var chest: Dictionary = main.world.npcs.get(Desert.DIAMOND, {})
 	_check(chest.get("chest", "") == Desert.DIAMOND_CHEST_FLAG and GameState.flag(chest["chest"]),
 		"the lone-palm chest shares Tuck's Diamond claim")
@@ -149,24 +153,6 @@ func _play(main) -> void:
 		"the restored save keeps the bridge open, Tuck defeated and the Diamond in the bag")
 
 
-## Reach the stair's legitimate approach on foot before stepping onto it.
-func _stairs(main, target: String, approach: String) -> bool:
-	var world = main.world
-	var from: Vector2i = world.map["spawns"][approach]
-	for tile: Vector2i in world.stair_ways:
-		if not from in world.stair_ways[tile] or world.map["exits"][tile]["to"] != target:
-			continue
-		if await _walk(main, from) < 0:
-			return false
-		world._step(tile - from, false)
-		await main._settle(target)
-		var arrived: bool = main.world.map_id == target
-		_check(arrived, "walked the stairs to %s" % target)
-		return arrived
-	_check(false, "%s has a stair approach to %s" % [world.map_id, target])
-	return false
-
-
 ## The trail's bends (tiles, on the map) from its start up to the one nearest `goal`.
 func _along(points: Array, goal: Vector2i) -> Array:
 	var stop := 0
@@ -200,9 +186,11 @@ func _shots(main, dir: String) -> void:
 			["mesa-switchbacks", "route4", Vector2i(30, 77)],
 			["mesa-boulder", "route4", Vector2i(8, 74)],
 			["mesa-cliff-cave", "route5", Desert.BEVER_CAVE + Vector2i(0, 3)],
-		["bever-cave-entry", CAVE, Vector2i(15, 9)],
-		["bever-lower-gallery", Maps.floor_id(CAVE, 2), Vector2i(15, 8)],
-		["bever-tuck", Maps.floor_id(CAVE, 3), Vector2i(8, 4)],
+			["bever-cave-entry", CAVE, Vector2i(7, 2)],
+			["bever-cave-ladder", CAVE, Vector2i(9, 10)],
+			["bever-cave-chest", CAVE, Vector2i(4, 13)],
+			["bever-cave-lower", CAVE, Vector2i(9, 19)],
+			["bever-tuck", CAVE, Vector2i(8, 29)],
 			["mesa-repaired", "route4", Vector2i(18, 50)],
 			["mesa-top", "route4", Vector2i(30, 18)],
 		["mesa-entry", "route4", Vector2i(12, 92)]]:

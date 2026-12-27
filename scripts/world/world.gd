@@ -4747,7 +4747,7 @@ var _shaft := {}
 
 
 ## The way up the ladder on tile p, or ZERO if there's none: a rope ladder up a cliff (a ROPE tile on a ramp), or one of
-## the Dustwell Well's wooden ladders (every ramp in its caves, well_cave.gd _ladders). You climb them facing them.
+## a cave's wooden ladders (every ramp in a "cavern" room, well_cave.gd _ladders). You climb them facing them.
 func _ladder_dir(p: Vector2i) -> Vector2i:
 	if not Elev.has(map) or p.x < 0 or p.y < 0 or p.x >= map["w"] or p.y >= map["h"]:
 		return Vector2i.ZERO
@@ -4755,7 +4755,8 @@ func _ladder_dir(p: Vector2i) -> Vector2i:
 	if d == Vector2i.ZERO:
 		return d
 	# (Dale's workroom has a stone stairway instead: walked like any ramp)
-	if MapGen.get_t(map, p.x, p.y) == MapGen.ROPE or String(map.get("room_key", "")).begins_with("well_") 			and not map.get("room", {}).get("stone_stairs", false):
+	if MapGen.get_t(map, p.x, p.y) == MapGen.ROPE or map.get("room", {}).get("cavern", false) \
+			and not map.get("room", {}).get("stone_stairs", false):
 		return d
 	return Vector2i.ZERO
 

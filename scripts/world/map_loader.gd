@@ -1360,6 +1360,12 @@ static func _interior(id: String, flags: Dictionary) -> Dictionary:
 		# a temple's maze: its beasts prowl the corridors in plain sight (world.gd _spawn_wilds), not in mist
 		if enc.get("roam", false):
 			m["encounter"]["roam"] = true
+		# (its beasts keep to part of the room, "area": [x, y, w, h])
+		if enc.has("area"):
+			m["wild_area"] = {}
+			for y in range(int(enc["area"][1]), int(enc["area"][1]) + int(enc["area"][3])):
+				for x in range(int(enc["area"][0]), int(enc["area"][0]) + int(enc["area"][2])):
+					m["wild_area"][Vector2i(x, y)] = true
 	for npc in m["npcs"]:
 		if npc.get("kind", "") == "resident" and npc.get("name", "") == "Marlyse" and parent == "cogsworth":
 			npc["kind"] = "story"
