@@ -7,22 +7,20 @@ const DIR := "res://assets/exteriors/cove_"
 const Houses = preload("res://scripts/gfx/house_models.gd")
 const Windows = preload("res://scripts/gfx/cartoon_windows.gd")
 const MeshStore = preload("res://scripts/gfx/mesh_store.gd")
+const Details = preload("res://scripts/gfx/cove_details.gd")
+## the kit's plain roof red (see _name_clay)
+const ROOF_CLAY := Color("#bb704d")
 const STUCCO := {
-	"red": Color("#ba3e36"),
-	"sky": Color("#a3cad8"), "coral": Color("#e4ac99"),
-	"sage": Color("#b4cb9c"), "rose": Color("#d8adb8"),
-	"butter": Color("#ead398"), "lavender": Color("#c7b9d9"),
+	"red": Color("#b0463a"),
+	"sky": Color("#a9cbd2"), "coral": Color("#e4ac99"),
+	"sage": Color("#adc7a0"), "rose": Color("#e9bca2"),
+	"butter": Color("#f0d695"), "lavender": Color("#efe7d2"),
 	# the Beast Center's temple: pale dressed stone (voxel_buildings.gd SHRINE_STONE)
 	"shrine": Color("#e9dfc8"),
 }
 ## The plaster's finish: painted stucco with soft trowel sweeps (cove_stucco.gdshader), one material per paint.
 const StuccoShader = preload("res://scripts/gfx/cove_stucco.gdshader")
 static var _stucco_materials := {}
-## The roofs' finish: courses of clay tiles (cove_roof.gdshader) over the kit's flat roof reds, one material per
-## palette (or per plain clay colour).
-const RoofShader = preload("res://scripts/gfx/cove_roof.gdshader")
-const ROOF_CLAY := Color("#bb704d")
-static var _roof_materials := {}
 ## The kit's own painted timber, which the windows' frames and sills match (the kit's "Cove painted wood").
 const TIMBER := VT.WOOD
 ## The panes: sea glass, softer than the other towns' bright blue, so they sit quietly in the plaster.
@@ -57,31 +55,14 @@ const UPPER_STOREY := 2.45
 ## full-size door build() puts there lies on the wall like every other town's, over the kit's sealed infill.
 const DOOR_CUT := Vector3(0.9,0.4,0.6)
 static var _meshes := {}
-## The plastered houses' timber is Kelpwick's hut wood (the boards the huts and fences use), its grain run along each
-## beam: one repeat of the texture covers WOOD_TILE (across, along) of the world.
-const HUT_WOOD := "res://assets/exteriors/tribal_hut_wood.res"
-const WOOD_TILE := Vector2(0.9, 3.6)
-static var _hut_wood := {}
-## The plastered houses' half-timbering and corner posts are chunkier than the kit's: a flat strip on a wall is
-## TRIM_WIDEN times as wide and stands TRIM_DEEPEN times as far out from it; a corner post is POST_WIDEN times as thick.
-const TRIM_WIDEN := 1.6
-const TRIM_DEEPEN := 1.6
-const POST_WIDEN := 1.3
-## Stone blocks standing a little proud of the plaster here and there, as on Kelpwick's arena: this much darker than
-## the house's paint, sized in the world's units (width range, height range, how far they stand out).
-const BLOCK_SHADE := 0.11
-const BLOCK_W := Vector2(0.30, 0.42)
-const BLOCK_H := Vector2(0.15, 0.19)
-const BLOCK_OUT := 0.05
-## About one cluster of blocks for every this many square units of outside wall.
-const BLOCK_AREA := 1.6
-static var _block_materials := {}
-
+static var _board_materials := {}
+static var _trim_materials := {}
 
 static func plan(b: Dictionary) -> Dictionary:
 	var key: String = b.get("cove_model","house_2")
 	if not _meshes.has(key):
 		_meshes[key] = load(DIR+key+".res")
+		_name_clay(_meshes[key])
 	var mesh: Mesh = _meshes[key]
 	var bb := mesh.get_aabb()
 	var door: Vector3 = DOORS[key]
@@ -104,6 +85,16 @@ static func plan(b: Dictionary) -> Dictionary:
 		out["porch"] = {"rect":deck,"top":2.7,"y":0.02}
 		out["rect"] = (out["rect"] as Rect2).merge(deck)
 	return out
+
+
+## Name the kit's plain clay roof material before anything draws it: surface_finish.gd gives every untextured material
+## a soft near-white texture, which the roof shader would otherwise take for the kit's palette and paint the roof white.
+static func _name_clay(mesh: Mesh) -> void:
+	for si in mesh.get_surface_count():
+		var material := mesh.surface_get_material(si) as StandardMaterial3D
+		if material != null and material.resource_name == "" and material.albedo_texture == null \
+				and material.albedo_color.is_equal_approx(ROOF_CLAY):
+			material.resource_name = Details.CLAY_NAME
 
 
 ## Map the doorway, wall tops and upper floors independently; roof proportions stay intact.
@@ -134,8 +125,6 @@ static func warped(key: String, scale: float) -> Mesh:
 		return _meshes[ck]
 	var dressed: Mesh = MeshStore.fetch("cove", ck, func() -> Mesh: return _make_warped(key, scale))
 	_meshes[ck] = dressed
-	if not key.begins_with("hut"):
-		_meshes[ck+"#blocks"] = MeshStore.fetch("cove", ck+"#blocks", func() -> Mesh: return _stucco_blocks(dressed, key, scale))
 	return dressed
 
 
@@ -149,10 +138,9 @@ static func _make_warped(key: String, scale: float) -> Mesh:
 		if (arr[Mesh.ARRAY_INDEX] as PackedInt32Array).is_empty():
 			continue
 		var material: Material = m.surface_get_material(si)
-		var timber := plastered and material != null and material.resource_name == "Cove painted wood"
-		var long_axes := PackedInt32Array()
-		if timber:
-			long_axes = _thicken(arr, m.get_aabb().get_center())
+		# no half-timbering: the kit's flat strips on the walls are folded away
+		if plastered and material != null and material.resource_name == "Cove painted wood":
+			_strip_trim(arr)
 		var vs: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
 		var ns = arr[Mesh.ARRAY_NORMAL]
 		# The old bake's sealing box extended to 3.08, above this roof's 2.80 eave.
@@ -170,26 +158,19 @@ static func _make_warped(key: String, scale: float) -> Mesh:
 		arr[Mesh.ARRAY_VERTEX] = vs
 		if ns != null:
 			arr[Mesh.ARRAY_NORMAL] = ns
-			if timber:
-				arr[Mesh.ARRAY_TEX_UV] = _grain_uvs(vs, ns, long_axes, scale)
 		out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arr)
 		out.surface_set_name(out.get_surface_count()-1,m.surface_get_name(si))
 		out.surface_set_material(out.get_surface_count()-1,m.surface_get_material(si))
-	var dressed := Windows.dress(out, [], true, VT.WOOD.lightened(0.14) if key.begins_with("hut") else TIMBER, false, GLASS)
-	if plastered:
-		dressed = _grained_frames(dressed, scale)
-	return dressed
+	return Windows.dress(out, [], true, VT.WOOD.lightened(0.14) if key.begins_with("hut") else TIMBER, false, GLASS)
 
 
-## Widen the kit's timber in place (see TRIM_WIDEN): each separate piece is found by its touching corners, and only
-## flat strips laid on a wall and upright square posts change. Returns each vertex's piece's long axis (0 x, 1 y, 2 z),
-## which the grain follows.
-static func _thicken(arr: Array, centre: Vector3, widen := true) -> PackedInt32Array:
+## Fold the kit's flat timber strips (thin, narrow, long pieces lying on a wall) away to nothing. Each separate piece
+## is found by its touching corners.
+static func _strip_trim(arr: Array) -> void:
 	var vs: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
 	var idx = arr[Mesh.ARRAY_INDEX]
 	if idx == null or (idx as PackedInt32Array).is_empty():
 		idx = PackedInt32Array(range(vs.size()))
-	# One root per position, so a box's separately-normalled corners join up; then join each triangle's corners.
 	# (a plain Array: the lambda below must see the joins made after it)
 	var root := []
 	root.resize(vs.size())
@@ -213,239 +194,16 @@ static func _thicken(arr: Array, centre: Vector3, widen := true) -> PackedInt32A
 	for i in idx:
 		var r: int = find.call(i)
 		boxes[r] = (boxes[r] as AABB).expand(vs[i]) if boxes.has(r) else AABB(vs[i], Vector3.ZERO)
-	var long_axes := PackedInt32Array()
-	long_axes.resize(vs.size())
-	long_axes.fill(-1)
-	var moves := {}
-	for r in boxes:
-		var box: AABB = boxes[r]
-		var order := [0, 1, 2]
-		order.sort_custom(func(a, b): return box.size[a] < box.size[b])
-		var d0: float = box.size[order[0]]
-		var d1: float = box.size[order[1]]
-		var d2: float = box.size[order[2]]
-		var c := box.get_center()
-		var move := {"long": order[2]}
-		if not widen:
-			pass
-		elif d0 <= 0.16 and d1 >= 0.12 and d1 <= 0.5 and d2 >= 0.9:
-			# a strip on a wall: wider about its middle, and further out from the wall it lies on
-			var inner: float = box.position[order[0]] if c[order[0]] > centre[order[0]] else box.end[order[0]]
-			move["scale"] = [[order[1], c[order[1]], TRIM_WIDEN], [order[0], inner, TRIM_DEEPEN]]
-		elif order[2] == 1 and d0 >= 0.2 and d1 <= 0.5 and d2 >= 1.5:
-			move["scale"] = [[order[0], c[order[0]], POST_WIDEN], [order[1], c[order[1]], POST_WIDEN]]
-		moves[r] = move
 	for i in vs.size():
 		var r: int = find.call(i)
-		if not moves.has(r):
+		if not boxes.has(r):
 			continue
-		var move: Dictionary = moves[r]
-		long_axes[i] = move["long"]
-		var v := vs[i]
-		for s in move.get("scale", []):
-			v[s[0]] = s[1] + (v[s[0]] - s[1]) * s[2]
-		vs[i] = v
+		var box: AABB = boxes[r]
+		var sizes := [box.size.x, box.size.y, box.size.z]
+		sizes.sort()
+		if sizes[0] <= 0.16 and sizes[1] >= 0.12 and sizes[1] <= 0.5 and sizes[2] >= 0.9:
+			vs[i] = box.get_center()
 	arr[Mesh.ARRAY_VERTEX] = vs
-	return long_axes
-
-
-## The window frames Windows.dress() drew, given the hut wood's grain UVs (unwidened), so build() can dress them in
-## the same timber as the beams.
-static func _grained_frames(mesh: ArrayMesh, scale: float) -> ArrayMesh:
-	var out := ArrayMesh.new()
-	for si in mesh.get_surface_count():
-		var arr := mesh.surface_get_arrays(si)
-		if mesh.surface_get_name(si) == "window_frame":
-			var long_axes := _thicken(arr, Vector3.ZERO, false)
-			arr[Mesh.ARRAY_TEX_UV] = _grain_uvs(arr[Mesh.ARRAY_VERTEX], arr[Mesh.ARRAY_NORMAL], long_axes, scale)
-		out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
-		out.surface_set_name(si, mesh.surface_get_name(si))
-		out.surface_set_material(si, mesh.surface_get_material(si))
-	for key in mesh.get_meta_list():
-		out.set_meta(key, mesh.get_meta(key))
-	return out
-
-
-## Texture coordinates for the hut wood: in world units (the kit's times `scale`), the grain along each piece's long
-## axis, across it on the faces that show its length and over the end grain on its ends.
-static func _grain_uvs(vs: PackedVector3Array, ns: PackedVector3Array, long_axes: PackedInt32Array, scale: float) -> PackedVector2Array:
-	var uvs := PackedVector2Array()
-	uvs.resize(vs.size())
-	for i in vs.size():
-		var n := ns[i].abs()
-		var facing := 0 if n.x >= n.y and n.x >= n.z else (1 if n.y >= n.z else 2)
-		var along := long_axes[i] if long_axes[i] >= 0 else 1
-		if along == facing:
-			along = (facing + 1) % 3
-		var across := 3 - facing - along
-		var p := vs[i] * scale
-		uvs[i] = Vector2(p[across] / WOOD_TILE.x, p[along] / WOOD_TILE.y)
-	return uvs
-
-
-## Small blocks of darker plaster standing proud of a house's outside walls (see BLOCK_SHADE), in clusters of one to
-## three, wherever plaster faces outwards with nothing in front of it: clear of windows, timber, the eaves and the
-## front door. Built in the kit's (warped) space, like the house; null when nothing fits.
-static func _stucco_blocks(mesh: ArrayMesh, key: String, scale: float) -> ArrayMesh:
-	var tris := PackedVector3Array()
-	var stucco := PackedByteArray()
-	for si in mesh.get_surface_count():
-		var material := mesh.surface_get_material(si)
-		var plaster := material != null and material.resource_name == "cove_stucco"
-		var arr := mesh.surface_get_arrays(si)
-		var vs: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
-		var idx = arr[Mesh.ARRAY_INDEX]
-		if idx == null or (idx as PackedInt32Array).is_empty():
-			idx = PackedInt32Array(range(vs.size()))
-		for t in range(0, idx.size()-2, 3):
-			tris.append_array([vs[idx[t]], vs[idx[t+1]], vs[idx[t+2]]])
-			stucco.append(1 if plaster else 0)
-	# a coarse grid of the triangles, so each ray only meets its neighbours
-	var cell := 1.0
-	var grid := {}
-	for t in stucco.size():
-		var box := AABB(tris[t*3], Vector3.ZERO).expand(tris[t*3+1]).expand(tris[t*3+2])
-		var c0 := Vector3i((box.position / cell).floor())
-		var c1 := Vector3i((box.end / cell).floor())
-		for x in range(c0.x, c1.x+1):
-			for y in range(c0.y, c1.y+1):
-				for z in range(c0.z, c1.z+1):
-					var key3 := Vector3i(x, y, z)
-					if not grid.has(key3):
-						grid[key3] = []
-					grid[key3].append(t)
-	var centre := mesh.get_aabb().get_center()
-	var walls := []
-	var total := 0.0
-	for t in stucco.size():
-		if stucco[t] == 0:
-			continue
-		var a := tris[t*3]
-		var b := tris[t*3+1]
-		var c := tris[t*3+2]
-		# (Godot's front faces wind clockwise, so this points out of the face)
-		var cross := (c - a).cross(b - a)
-		var area := cross.length() / 2.0
-		if area < 0.05:
-			continue
-		var n := cross.normalized()
-		var mid := (a + b + c) / 3.0
-		if absf(n.y) > 0.05 or Vector2(n.x, n.z).dot(Vector2(mid.x - centre.x, mid.z - centre.z)) <= 0.0:
-			continue
-		total += area
-		walls.append([total, t, n])
-	if walls.is_empty():
-		return null
-	var door: Vector3 = DOORS[key]
-	var rng := RandomNumberGenerator.new()
-	rng.seed = hash(key)
-	var reach := 0.6 / scale
-	# Whether a point on the wall facing `n` is open plaster: a ray from in front first meets plaster, right there.
-	var open := func(q: Vector3, n: Vector3) -> bool:
-		var from := q + n * reach
-		var to := q - n * (0.05 / scale)
-		var near := INF
-		var plaster := false
-		var seen := {}
-		var steps := 4
-		for s in steps + 1:
-			var cell_at := Vector3i((from.lerp(to, float(s) / steps) / cell).floor())
-			for t in grid.get(cell_at, []):
-				if seen.has(t):
-					continue
-				seen[t] = true
-				var hit = Geometry3D.segment_intersects_triangle(from, to, tris[t*3], tris[t*3+1], tris[t*3+2])
-				if hit != null and from.distance_to(hit) < near:
-					near = from.distance_to(hit)
-					plaster = stucco[t] == 1
-		return plaster and absf(near - reach) < 0.02 / scale
-	var placed := []
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var clusters := int(total * scale * scale / BLOCK_AREA)
-	for attempt in clusters * 4:
-		if placed.size() >= clusters * 2:
-			break
-		var pick := rng.randf() * total
-		var lo := 0
-		var hi := walls.size() - 1
-		while lo < hi:
-			var mid := (lo + hi) / 2
-			if float(walls[mid][0]) < pick:
-				lo = mid + 1
-			else:
-				hi = mid
-		var wall: Array = walls[lo]
-		var t: int = wall[1]
-		var n: Vector3 = wall[2]
-		var r1 := rng.randf()
-		var r2 := rng.randf()
-		if r1 + r2 > 1.0:
-			r1 = 1.0 - r1
-			r2 = 1.0 - r2
-		var p := tris[t*3] + (tris[t*3+1] - tris[t*3]) * r1 + (tris[t*3+2] - tris[t*3]) * r2
-		if p.y * scale < 0.35:
-			continue
-		# keep the doorway's wall clear, where the door, its frame and any shop front or porch go
-		if absf(p.x - door.x) < 1.0 / scale and absf(p.z - door.z) < 0.6 / scale and p.y * scale < 2.4:
-			continue
-		var along := Vector3.UP.cross(n).normalized()
-		var w := rng.randf_range(BLOCK_W.x, BLOCK_W.y) / scale
-		var h := rng.randf_range(BLOCK_H.x, BLOCK_H.y) / scale
-		var gap := 0.05 / scale
-		var cluster := [p]
-		var more := rng.randi_range(0, 2)
-		if more >= 1:
-			cluster.append(p + Vector3.UP * (h + gap) + along * w * rng.randf_range(-0.6, 0.6))
-		if more >= 2:
-			cluster.append(p + along * (w + gap) * (1.0 if rng.randf() < 0.5 else -1.0))
-		for i in cluster.size():
-			var q: Vector3 = cluster[i]
-			var clear := true
-			for other in placed:
-				if (other as Vector3).distance_to(q) < (w + gap) * 1.1:
-					clear = false
-					break
-			var margin := 0.05 / scale
-			for corner in [Vector2.ZERO, Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
-				if not clear:
-					break
-				var probe: Vector3 = q + along * corner.x * (w / 2.0 + margin) + Vector3.UP * corner.y * (h / 2.0 + margin)
-				clear = open.call(probe, n)
-			if not clear:
-				if i == 0:
-					break
-				continue
-			placed.append(q)
-			_block(st, q, n, along, w * rng.randf_range(0.9, 1.0), h, BLOCK_OUT / scale, 0.018 / scale)
-	if placed.is_empty():
-		return null
-	return st.commit()
-
-
-## One block on a wall: a box standing `out` proud of it with its front face drawn in by `bevel` all round, so its
-## edges catch the light softly. It sinks a little into the wall, so no gap shows behind it.
-static func _block(st: SurfaceTool, q: Vector3, n: Vector3, along: Vector3, w: float, h: float, out: float, bevel: float) -> void:
-	var up := Vector3.UP
-	var back := q - n * out * 0.3
-	var front := q + n * out
-	var b := [back - along*w/2 - up*h/2, back + along*w/2 - up*h/2, back + along*w/2 + up*h/2, back - along*w/2 + up*h/2]
-	var f := [front - along*(w/2-bevel) - up*(h/2-bevel), front + along*(w/2-bevel) - up*(h/2-bevel),
-		front + along*(w/2-bevel) + up*(h/2-bevel), front - along*(w/2-bevel) + up*(h/2-bevel)]
-	var quad := func(a: Vector3, b2: Vector3, c: Vector3, d: Vector3) -> void:
-		var normal := (b2 - a).cross(c - a).normalized()
-		if normal.dot((a + b2 + c + d) / 4.0 - q) < 0.0:
-			normal = -normal
-			var swap := b2
-			b2 = d
-			d = swap
-		st.set_normal(normal)
-		for v in [a, c, b2, a, d, c]:
-			st.add_vertex(v)
-	quad.call(f[0], f[1], f[2], f[3])
-	for i in 4:
-		var j := (i + 1) % 4
-		quad.call(b[i], b[j], f[j], f[i])
 
 
 ## A surface's arrays without the triangles lying wholly in the doorway in front of the wall (see DOOR_CUT).
@@ -485,42 +243,36 @@ static func build(b: Dictionary) -> Node3D:
 		material.resource_name = "Cove stucco: " + paint
 		material.shader = StuccoShader
 		material.set_shader_parameter("paint", STUCCO.get(paint, STUCCO["butter"]))
+		# the temple's walls are dressed stone, the houses' trowelled plaster
+		var finish := "ashlar" if paint == "shrine" else "siding"
+		material.set_shader_parameter("albedo_tex", load(Details.TEX + finish + ".png"))
+		material.set_shader_parameter("normal_tex", load(Details.TEX + finish + "_n.png"))
+		material.set_shader_parameter("uv_scale", 0.55 if paint == "shrine" else 0.68)
+		material.set_shader_parameter("relief_depth", 0.45 if paint == "shrine" else 0.6)
 		_stucco_materials[paint] = material
+	var hut := String(p["key"]).begins_with("hut")
 	for surface in inst.mesh.get_surface_count():
 		var material: Material = inst.mesh.surface_get_material(surface)
 		if material != null and material.resource_name == "cove_stucco":
 			inst.set_surface_override_material(surface, _stucco_materials[paint])
 		elif material != null and material.resource_name == "Cove painted wood":
-			# the kit's timber in the game's wood family (voxel_textures.gd): the dock shacks' walls and plank roofs in
-			# sea-weathered boards, a house's frames and trim in wide beams, lighter boards a shade lighter
-			var light := (material as StandardMaterial3D).albedo_color.get_luminance() > Color("#89684b").get_luminance() + 0.02
-			if String(p["key"]).begins_with("hut"):
-				inst.set_surface_override_material(surface, VT.wood_material("wood_drift", 0.12 if light else 0.0, VT.WOOD_DRIFT))
+			# the dock shacks in weathered boards; on a house whatever timber is left (posts, gable ends) is painted
+			# as the wall is, so it reads as part of the clapboard
+			if hut:
+				var light := (material as StandardMaterial3D).albedo_color.get_luminance() > Color("#89684b").get_luminance() + 0.02
+				inst.set_surface_override_material(surface, _boards(light))
 			else:
-				inst.set_surface_override_material(surface, hut_wood(light))
+				inst.set_surface_override_material(surface, _stucco_materials[paint])
 		elif _roof(material):
-			inst.set_surface_override_material(surface, _roof_material(material))
-		elif inst.mesh.surface_get_name(surface) == "window_frame" and not String(p["key"]).begins_with("hut"):
-			# the window frames and sills in the same hut wood as the house's beams
-			inst.set_surface_override_material(surface, hut_wood())
+			var own := material as StandardMaterial3D
+			var atlas: Texture2D = own.albedo_texture if own.resource_name != Details.CLAY_NAME else null
+			inst.set_surface_override_material(surface, Details.roof_material(paint, atlas))
+		elif inst.mesh.surface_get_name(surface) == "window_frame" and not hut:
+			inst.set_surface_override_material(surface, _painted(Details.trim(paint)))
 	inst.scale = Vector3.ONE*float(p["scale"])
 	inst.position = p["offset"]
 	node.add_child(inst)
-	var blocks: ArrayMesh = _meshes.get("%s@%.4f#blocks" % [p["key"], float(p["scale"])])
-	if blocks != null and paint != "shrine":
-		if not _block_materials.has(paint):
-			var block_material := (_stucco_materials[paint] as ShaderMaterial).duplicate() as ShaderMaterial
-			block_material.resource_name = "Cove stucco blocks: " + paint
-			block_material.set_shader_parameter("paint", (STUCCO.get(paint, STUCCO["butter"]) as Color).darkened(BLOCK_SHADE))
-			_block_materials[paint] = block_material
-		var stones := MeshInstance3D.new()
-		stones.name = "StuccoBlocks"
-		stones.mesh = blocks
-		stones.material_override = _block_materials[paint]
-		stones.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		stones.scale = inst.scale
-		stones.position = inst.position
-		node.add_child(stones)
+	_detail(node, p, inst.mesh, paint, shop)
 	var builders = load("res://scripts/gfx/voxel_buildings.gd")
 	if p.has("porch"):
 		_porch(node,p)
@@ -561,46 +313,68 @@ static func build(b: Dictionary) -> Node3D:
 		# Reuse the game's striped shop fronts, colors and pixel sign icons.
 		if shop == "bookstore":
 			p["awning_width"] = p["door_size"].x+0.35
+		p["painted_sign"] = true
 		p["awning_a"] = AWNING[0]
 		p["awning_b"] = AWNING[1]
 		builders._shop_front(node,p,shop,builders.STYLES["coastal"])
 	return node
 
 
-## Kelpwick's hut wood (HUT_WOOD) for the plastered houses' timber, on the grain UVs warped() gives it; `light` boards a
-## shade lighter.
-static func hut_wood(light := false) -> StandardMaterial3D:
-	if not _hut_wood.has(light):
+## The roof edges, footing, chimney, door roof and lanterns laid over the kit house (cove_details.gd).
+static func _detail(node: Node3D, p: Dictionary, shell: Mesh, paint: String, shop: String) -> void:
+	var key := String(p["key"])
+	var scale := float(p["scale"])
+	var porch := p.has("porch")
+	var front := shop in ["apothecary", "bookstore"]
+	var ck := "%s@%.4f#detail:%s:%s:%s:%s:%s" % [key, scale, paint, shop == "center", front, porch, p["offset"]]
+	if not _meshes.has(ck):
+		_meshes[ck] = MeshStore.fetch("cove", ck, func() -> Mesh:
+			var door: Vector3 = p["door_at"]
+			return Details.make(shell, Transform3D(Basis.from_scale(Vector3.ONE * scale), p["offset"]),
+				Vector3(door.x, 0.0, door.z), key, key.begins_with("hut"),
+				shop == "center", front, porch, paint))
+	var inst := MeshInstance3D.new()
+	inst.name = "Detail"
+	inst.mesh = _meshes[ck]
+	for surface in inst.mesh.get_surface_count():
+		var named: String = inst.mesh.surface_get_name(surface)
+		var material: Material
+		if named in ["detail_roof", "detail_tinroof"]:
+			material = Details.roof_material(paint, null, named == "detail_tinroof")
+		else:
+			material = Details.material(named)
+		inst.set_surface_override_material(surface, material)
+	node.add_child(inst)
+
+
+## The dock shacks' walls: sea-weathered boards, `light` ones a shade lighter.
+static func _boards(light: bool) -> ShaderMaterial:
+	if not _board_materials.has(light):
+		var material := Details.material("detail_wood").duplicate() as ShaderMaterial
+		material.resource_name = "Cove weathered boards"
+		material.set_shader_parameter("tint", Color("#a88a6a") if light else Color("#8b6a4e"))
+		material.set_shader_parameter("bump", 1.0)
+		_board_materials[light] = material
+	return _board_materials[light]
+
+
+## Painted woodwork: window frames and sills.
+static func _painted(colour: Color) -> StandardMaterial3D:
+	if not _trim_materials.has(colour):
 		var material := StandardMaterial3D.new()
-		material.resource_name = "Cove hut wood"
-		material.albedo_texture = load(HUT_WOOD)
-		material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
-		material.roughness = 0.95
-		if light:
-			material.albedo_color = Color(1.14, 1.14, 1.14)
-		_hut_wood[light] = material
-	return _hut_wood[light]
+		material.resource_name = "Cove painted trim"
+		material.albedo_color = colour
+		material.roughness = 0.8
+		_trim_materials[colour] = material
+	return _trim_materials[colour]
 
 
 ## Whether a kit material is a roof's: the palette its roof reds come from, or the plain clay of the larger houses.
 static func _roof(material: Material) -> bool:
 	var m := material as StandardMaterial3D
-	if m == null or m.resource_name != "":
+	if m == null:
 		return false
-	return m.albedo_texture != null or m.albedo_color.is_equal_approx(ROOF_CLAY)
-
-
-static func _roof_material(source: StandardMaterial3D) -> ShaderMaterial:
-	var key: Variant = source.albedo_texture if source.albedo_texture != null else source.albedo_color
-	if not _roof_materials.has(key):
-		var material := ShaderMaterial.new()
-		material.resource_name = "Cove roof tiles"
-		material.shader = RoofShader
-		material.set_shader_parameter("use_atlas", source.albedo_texture != null)
-		if source.albedo_texture != null:
-			material.set_shader_parameter("atlas", source.albedo_texture)
-		_roof_materials[key] = material
-	return _roof_materials[key]
+	return m.resource_name == Details.CLAY_NAME or (m.resource_name == "" and m.albedo_texture != null)
 
 
 ## A low, flush wood porch under the old town's shared striped shop awning.

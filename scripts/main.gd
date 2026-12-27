@@ -220,7 +220,9 @@ func _title() -> void:
 			stage.logo.visible = false
 			load_slot = await slot_manager()
 			stage.logo.visible = true
-		if load_slot >= 0 and GameState.slot_outdated(load_slot):
+		if load_slot >= 0 and GameState.slot_damaged(load_slot):
+			UI.toast("That save file is damaged, so it can't be loaded.")
+		elif load_slot >= 0 and GameState.slot_outdated(load_slot):
 			UI.toast("That save is from before the new beasts, so it can't be loaded. Start a new game!")
 		elif load_slot >= 0 and GameState.load_game(load_slot):
 			# the same swirl as New Game's winds in over the title, and the journey loads under it

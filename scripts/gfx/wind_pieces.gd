@@ -328,6 +328,7 @@ static func curtain() -> Node3D:
 	qm.size = Vector2(0.94, 2.3)
 	sheet.mesh = qm
 	sheet.material_override = curtain_material()
+	sheet.add_to_group("untextured_fx")
 	sheet.position = Vector3(0, 1.15, 0)
 	root.add_child(sheet)
 	var heap := _ball(root, 0.5, Vector3(0, 0.02, 0), mat(SAND), 0.18)

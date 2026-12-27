@@ -368,7 +368,11 @@ func _prepare_halves() -> void:
 					# this half's own level, so a terrace's top doesn't get a triangle of the low ground's sand)
 					var on_a := _diag(x + s[0].x, z + s[0].y) == 0 and is_equal_approx(base_lo[a], half["level"]) and is_equal_approx(base_hi[a], half["level"])
 					var on_b := _diag(x + s[1].x, z + s[1].y) == 0 and is_equal_approx(base_lo[b], half["level"]) and is_equal_approx(base_hi[b], half["level"])
-					if on_a != on_b:
+					# (unless the cut tile beside it carries this half's own grass on: then the lawn runs on along the cut)
+					var other := 1 if on_a else 0
+					var lawn_on: bool = grassy_layer(layer[i]) and layer[[a, b][other]] == layer[i] \
+						and _diag(x + s[other].x, z + s[other].y) != 0
+					if on_a != on_b and not lawn_on:
 						half["layer"] = layer[a] if on_a else layer[b]
 				if liquid[a] == liquid[b] and liquid[a] != liquid[i]:
 					half["liquid"] = liquid[a]

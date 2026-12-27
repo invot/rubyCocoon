@@ -357,8 +357,10 @@ func music(kind: String) -> void:
 	if kind == _music_kind:
 		return
 	_music_kind = kind
-	var old := _music_a if _music_a.playing else _music_b
-	if old.playing:
+	# both play during a crossfade: fade out whatever is sounding
+	for old: AudioStreamPlayer in [_music_a, _music_b]:
+		if not old.playing:
+			continue
 		_cancel_music_tween(old)
 		var tw := create_tween()
 		_music_tweens[old] = tw
@@ -379,7 +381,10 @@ func music(kind: String) -> void:
 func _fade_in_music(s: AudioStream) -> void:
 	if s == null:
 		return
-	var new := _music_b if _music_a.playing else _music_a
+	# a free player, else the quieter of two that are still fading
+	var new := _music_a
+	if _music_a.playing and (not _music_b.playing or _music_b.volume_db < _music_a.volume_db):
+		new = _music_b
 	_cancel_music_tween(new)
 	new.stream = s
 	new.volume_db = -40.0

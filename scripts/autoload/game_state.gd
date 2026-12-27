@@ -74,7 +74,7 @@ var facing := Vector2i(0, 1)
 var last_center := "caccoon"
 var seen := {}
 var caught := {}
-## Each kennel barn's pens, by the road it stands on: [{"beast": Beast or null, "yours": bool, "since": play_time}] (not saved: it restocks).
+## Each kennel barn's pens, by the road it stands on: [{"beast": Beast or null, "yours": bool, "since": play_time}] (saved: a beast you left may be waiting there).
 var kennels := {}
 var play_time := 0.0
 ## How long a journey saved before the Codex existed must have been played for the Codex to switch its tips off.
@@ -954,7 +954,7 @@ func slot_exists(i: int) -> bool:
 func has_save() -> bool:
 	_migrate_legacy()
 	for i in SLOT_COUNT:
-		if slot_exists(i) and not slot_outdated(i):
+		if slot_loadable(i):
 			return true
 	return false
 
@@ -963,6 +963,16 @@ func has_save() -> bool:
 func slot_outdated(i: int) -> bool:
 	var d := _read_slot(i)
 	return not d.is_empty() and int(d.get("version", 1)) < SAVE_VERSION
+
+
+## A save file that can't be read (cut short or damaged): it stays in its slot until you delete it.
+func slot_damaged(i: int) -> bool:
+	return slot_exists(i) and _read_slot(i).is_empty()
+
+
+func slot_loadable(i: int) -> bool:
+	var d := _read_slot(i)
+	return not d.is_empty() and int(d.get("version", 1)) >= SAVE_VERSION
 
 
 func first_free_slot() -> int:
@@ -977,7 +987,7 @@ func latest_slot() -> int:
 	var best := -1
 	var best_t := -1.0
 	for i in SLOT_COUNT:
-		if slot_exists(i) and not slot_outdated(i):
+		if slot_loadable(i):
 			var t := float(slot_info(i).get("saved_at", 0.0))
 			if t > best_t:
 				best_t = t
@@ -991,7 +1001,7 @@ func oldest_slot() -> int:
 	var best_t := INF
 	for i in SLOT_COUNT:
 		if slot_exists(i):
-			var t := -1.0 if slot_outdated(i) else float(slot_info(i).get("saved_at", 0.0))
+			var t := float(slot_info(i).get("saved_at", 0.0)) if slot_loadable(i) else -1.0
 			if t < best_t:
 				best_t = t
 				best = i
@@ -1004,7 +1014,10 @@ func _read_slot(i: int) -> Dictionary:
 	var f := FileAccess.open(slot_path(i), FileAccess.READ)
 	if f == null:
 		return {}
-	var parsed = JSON.parse_string(f.get_as_text())
+	var json := JSON.new()
+	var parsed = null
+	if json.parse(f.get_as_text()) == OK:
+		parsed = json.data
 	f.close()
 	return parsed if typeof(parsed) == TYPE_DICTIONARY else {}
 
@@ -1013,7 +1026,10 @@ func _read_slot(i: int) -> Dictionary:
 func slot_info(i: int) -> Dictionary:
 	var d := _read_slot(i)
 	if d.is_empty():
-		return {}
+		if not slot_exists(i):
+			return {}
+		return {"name": "Damaged save", "place": "Unreadable file", "play_time": 0.0, "saved_at": 0.0, "date": "unknown",
+			"crests": 0, "party": ["This file is damaged: it can't be loaded"], "summary": "Damaged save"}
 	var party_txt := []
 	for bd in d.get("party", []):
 		party_txt.append("%s Lv%d" % [String(bd.get("nickname", "?")), int(bd.get("level", 1))])
@@ -1090,6 +1106,7 @@ func save_game(slot := -2, shot: Image = null) -> bool:
 		"beast_slots": beast_slots, "trainer_level": trainer_level, "trainer_xp": trainer_xp, "ladder": ladder, "ladder_roster": 2,
 		"known_spells": known_spells, "trainer_mp": trainer_mp, "single_stones": true,
 		"ring_side": ring_side,
+		"kennels": _kennels_to_dict(), "lucky_battles": lucky_battles, "incense_steps": incense_steps, "incense_kind": incense_kind,
 		"preferred_ring_side": preferred_ring_side,
 		"saved_at": Time.get_unix_time_from_system(),
 	}
@@ -1110,6 +1127,24 @@ func save_game(slot := -2, shot: Image = null) -> bool:
 		shot.save_png(slot_shot_path(slot))
 	current_slot = slot
 	return true
+
+
+func _kennels_to_dict() -> Dictionary:
+	var out := {}
+	for town in kennels:
+		out[town] = kennels[town].map(func(pen): return {"beast": pen["beast"].to_dict() if pen["beast"] != null else null,
+			"yours": pen["yours"], "since": pen["since"]})
+	return out
+
+
+## Older saves have no kennels: each barn then fills with new arrivals.
+func _kennels_from_dict(saved: Dictionary) -> Dictionary:
+	var out := {}
+	for town in saved:
+		out[String(town)] = (saved[town] as Array).map(func(pen): return {
+			"beast": Beasts.from_dict(pen["beast"]) if pen.get("beast") != null else null,
+			"yours": bool(pen.get("yours", false)), "since": float(pen.get("since", 0.0))})
+	return out
 
 
 ## The Scaraba chapter's new route (docs/scaraba-implementation-plan.md §3, 24 November 2026): the Mesa Trail now
@@ -1214,6 +1249,10 @@ func load_game(slot := -2) -> bool:
 	new_game(d.get("player_name", "Andrew"), d.get("hero", {}))
 	current_slot = slot
 	gold = int(d.get("gold", 0))
+	kennels = _kennels_from_dict(d.get("kennels", {}))
+	lucky_battles = int(d.get("lucky_battles", 0))
+	incense_steps = int(d.get("incense_steps", 0))
+	incense_kind = int(d.get("incense_kind", 0))
 	party = []
 	for bd in d.get("party", []):
 		party.append(Beasts.from_dict(bd))

@@ -18,7 +18,8 @@ const LINKS := SHARED + "links.json"
 ## What each group's meshes are made from: its scripts and source models. (A file in a folder: every file in it.)
 const GROUPS := {
 	"cove": ["res://scripts/gfx/cove_buildings.gd", "res://scripts/gfx/cartoon_windows.gd",
-		"res://scripts/gfx/window_glass.gd", "res://scripts/gfx/voxel_textures.gd", "res://assets/exteriors/cove_*.res"],
+		"res://scripts/gfx/window_glass.gd", "res://scripts/gfx/voxel_textures.gd", "res://scripts/gfx/cove_details.gd",
+		"res://assets/exteriors/cove_*.res"],
 	"props": ["res://scripts/gfx/voxel_props.gd", "res://scripts/gfx/lowpoly_mesher.gd",
 		"res://scripts/gfx/voxel_textures.gd", "res://scripts/gfx/voxel_buildings.gd"],
 	"houses": ["res://scripts/gfx/house_builder.gd", "res://scripts/gfx/cartoon_windows.gd",

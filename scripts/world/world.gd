@@ -40,6 +40,7 @@ const Courier = preload("res://scripts/core/sky_courier.gd")
 const Phone = preload("res://scripts/world/phone.gd")
 const HouseModels = preload("res://scripts/gfx/house_models.gd")
 const CoveBuildings = preload("res://scripts/gfx/cove_buildings.gd")
+const CoveDetails = preload("res://scripts/gfx/cove_details.gd")
 const Creole = preload("res://scripts/gfx/creole_builder.gd")
 const Frontier = preload("res://scripts/gfx/frontier_builder.gd")
 const AdobeTown = preload("res://scripts/gfx/adobe_town.gd")
@@ -3231,6 +3232,11 @@ func _build_street_props() -> void:
 		var t: Vector2i = e[0]
 		var face: Vector2i = e[1]
 		var mesh := _street_mesh(e[2])
+		# Cocoon Cove's own painted cargo and plank benches
+		if style == "pirate_cove" and e[2] == "cove_crate":
+			mesh = CoveDetails.crate_mesh()
+		elif style == "pirate_cove" and e[2] == "bench":
+			mesh = CoveDetails.bench_mesh()
 		if mesh == null:
 			continue
 		var mi := MeshInstance3D.new()
@@ -3253,11 +3259,16 @@ func _build_street_props() -> void:
 			mi.position.x += (span - 1) / 2.0
 			if bb.size.z > bb.size.x:
 				mi.rotation.y += PI / 2.0
+		if style == "pirate_cove" and e[2] == "cove_crate":
+			mi.material_override = CoveDetails.crate_material(t.x + t.y)
 		add_child(mi)
 		# a second crate on top now and then
 		if e[2] in ["crate", "crate_open", "cove_crate"] and (int(e[3]) > 1 if e.size() > 3 else rng.randf() < 0.4):
 			var top := MeshInstance3D.new()
 			top.mesh = _street_mesh("cove_crate" if e[2] == "cove_crate" else "crate")
+			if style == "pirate_cove" and e[2] == "cove_crate":
+				top.mesh = mesh
+				top.material_override = CoveDetails.crate_material(t.x + t.y + 1)
 			top.scale = mi.scale * 0.85
 			top.rotation.y = mi.rotation.y + rng.randf_range(-0.6, 0.6)
 			if e[2] == "cove_crate":

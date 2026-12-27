@@ -1535,14 +1535,31 @@ func _model_geometry(ref) -> Array:
 	var out := []
 	if typeof(ref) == TYPE_OBJECT and nodes.has(ref) and is_instance_valid(nodes[ref]):
 		var flash = nodes[ref].get_meta("flash", null)
-		for gi in (nodes[ref] as Node3D).find_children("*", "GeometryInstance3D", true, false):
+		for gi in _geometry_under(nodes[ref], "GeometryInstance3D"):
 			if not gi is CPUParticles3D and gi.material_overlay == flash:
 				out.append(gi)
 	elif typeof(ref) == TYPE_STRING:
 		var rig: Node3D = rival_rig if ref == "foe_trainer" else player_rig
 		if is_instance_valid(rig):
-			out = rig.find_children("*", "MeshInstance3D", true, false)
+			out = _geometry_under(rig, "MeshInstance3D")
 	return out
+
+
+## The HUD asks for a model's parts several times a frame: the tree is only walked again every GEOMETRY_FRAMES
+## frames (or when a part has been freed).
+const GEOMETRY_FRAMES := 15
+var _geometry_cache := {}
+
+
+func _geometry_under(root: Node3D, type: String) -> Array:
+	var now := Engine.get_process_frames()
+	var key := root.get_instance_id()
+	var held = _geometry_cache.get(key)
+	if held != null and now - int(held[0]) < GEOMETRY_FRAMES and held[1].all(func(n): return is_instance_valid(n)):
+		return held[1]
+	var found := root.find_children("*", type, true, false)
+	_geometry_cache[key] = [now, found]
+	return found
 
 
 ## Someone's on-screen box (logical UI units) from their models' bounds; empty when they have none.

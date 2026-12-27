@@ -36,6 +36,19 @@ const PLINTH := 0.28
 static var _cache := {}
 
 
+static var _stone: ShaderMaterial
+
+
+static func aged_stone() -> ShaderMaterial:
+	if _stone == null:
+		_stone = ShaderMaterial.new()
+		_stone.resource_name = "Temple aged stone"
+		_stone.shader = preload("res://scripts/gfx/temple_stone.gdshader")
+		_stone.set_shader_parameter("albedo_tex", load("res://assets/exteriors/cove_detail/grain.png"))
+		_stone.set_shader_parameter("normal_tex", load("res://assets/exteriors/cove_detail/grain_n.png"))
+	return _stone
+
+
 ## The temple for a building dictionary (w, d, door, x, seed, low, step_drop). Sets b["height"] to its wall's top.
 ## `step_drop` is how far the ground in front of the door lies below the temple's base (its door tile is a doorstep,
 ## raised like the turf, while the path before it isn't): the step and planters reach down to it, so the hero's feet
@@ -56,6 +69,8 @@ static func build(b: Dictionary, scaraba := false) -> Node3D:
 	if meshes.is_empty():
 		var k := VBld.Kit.new()
 		var leaf := VBld.Kit.new()
+		# the same shape and colours in every town, the stone weathered with age (temple_stone.gdshader)
+		k.material_overrides["color"] = aged_stone()
 		_shell(k, leaf, w, d, low, drop, scaraba)
 		meshes = [k.mesh(), leaf.mesh()]
 		_cache[key] = meshes

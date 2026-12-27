@@ -574,6 +574,24 @@ static func _shop_front(node: Node3D, plan: Dictionary, shop: String, st: Dictio
 	if not pc.is_empty():
 		sign_y = ay + 0.27
 		sign_z = front + depth - 0.06
+	# a town with painted boards (Cocoon Cove, cove_buildings.gd) hangs one instead of the pixel icon
+	var painted := "res://assets/exteriors/cove_detail/sign_%s.png" % shop
+	if plan.get("painted_sign", false) and ResourceLoader.exists(painted):
+		var awning := MeshInstance3D.new()
+		awning.mesh = k.mesh()
+		node.add_child(awning)
+		var board := QuadMesh.new()
+		board.size = Vector2(1.5, 1.5 * 192.0 / 512.0)
+		var mat := StandardMaterial3D.new()
+		mat.albedo_texture = load(painted)
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+		mat.roughness = 0.85
+		board.material = mat
+		var face := MeshInstance3D.new()
+		face.mesh = board
+		face.position = Vector3(door.x, sign_y + 0.04, sign_z + 0.06)
+		node.add_child(face)
+		return
 	k.box("planks", Vector3(door.x, sign_y, sign_z), Vector3(1.5, 0.46, 0.08), trim)
 	k.box("color", Vector3(door.x, sign_y, sign_z + 0.045), Vector3(1.3, 0.34, 0.02), brand.darkened(0.25))
 	var mi := MeshInstance3D.new()
