@@ -1,7 +1,7 @@
 extends RefCounted
 ## The natural wander of the ground. terrain.gdshader and water.gdshader push every vertex sideways by offset() of the
 ## spot it stands on, so paths, turf edges, banks and cliffs wind instead of running along the tile grid. The meshes,
-## walking and collision keep their tile shapes: the wander is small (under a fifth of a tile) and only drawn. Where
+## walking and collision keep their tile shapes: the wander is small (a quarter of a tile at the most) and only drawn. Where
 ## something is built to the grid (houses, bridges, stone walls, doorways) a mask holds the ground still.
 ## offset() and ground_warp.gdshaderinc are the same sum: change them together.
 
@@ -16,7 +16,8 @@ const HELD_TILES := [MapGen.BUILDING, MapGen.DOOR, MapGen.WALL, MapGen.GATE, Map
 
 static func offset(p: Vector2) -> Vector2:
 	return Vector2(sin(p.y * 1.45 + sin(p.x * 0.63) * 1.7), sin(p.x * 1.31 + 2.1 + sin(p.y * 0.57) * 1.7)) * 0.14 \
-		+ Vector2(sin((p.x + p.y) * 2.6 + 0.7), sin((p.x - p.y) * 2.3 + 4.2)) * 0.035
+		+ Vector2(sin((p.x + p.y) * 2.6 + 0.7), sin((p.x - p.y) * 2.3 + 4.2)) * 0.035 \
+		+ Vector2(sin(p.y * 0.43 + 1.3 + sin(p.x * 0.19) * 2.0), sin(p.x * 0.47 + 4.0 + sin(p.y * 0.23) * 2.0)) * 0.07
 
 
 ## How freely the ground wanders, a value per half tile (L8: 255 = wholly, 0 = held still), from the map's own tiles.

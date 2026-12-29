@@ -206,25 +206,25 @@ static func arena_look(town: String, flags: Dictionary, worn := {}) -> Dictionar
 ## "scale" its repeats per unit along and down the cliff, "flutes" how deeply it stands in upright rounded columns (1 =
 ## the usual), "band" strata laid along it ([colour, strength]), "rugged" how weathered and uneven it is (terrain_mesh.gd _rugged:
 ## lumps, shelves, a spreading foot, a lip of the ground on top; world.gd _cliff_dressing strews fallen rocks, dry grass
-## and scrub about such cliffs). Cliff faces have no moss overlay. The
+## and scrub about the dry country's, at 0.9 and over). Cliff faces have no moss overlay. The
 ## ground above rolls over the top as a lip of whatever it is (grass, sand...). A town's "cliffs": "walls" are stone
 ## retaining walls instead.
 const CLIFF_LOOKS := {
-	"coast": {"tex": "rock", "tint": "#d8975c", "scale": [0.3, 0.3], "flutes": 1.0},
-	"quarter": {"tex": "rock", "tint": "#cfa27a", "scale": [0.3, 0.3], "flutes": 0.9},
-	"island": {"tex": "rock", "tint": "#dc9054", "scale": [0.3, 0.3], "flutes": 1.0},
-	"reef": {"tex": "rock", "tint": "#cc8a56", "scale": [0.3, 0.3], "flutes": 1.0},
-	"river": {"tex": "rock", "tint": "#c69264", "scale": [0.3, 0.3], "flutes": 1.0},
-	"jungle": {"tex": "rock", "tint": "#a27650", "scale": [0.3, 0.3], "flutes": 1.1},
+	"coast": {"tex": "rock", "tint": "#d8975c", "scale": [0.3, 0.3], "flutes": 1.0, "rugged": 0.45},
+	"quarter": {"tex": "rock", "tint": "#cfa27a", "scale": [0.3, 0.3], "flutes": 0.9, "rugged": 0.3},
+	"island": {"tex": "rock", "tint": "#dc9054", "scale": [0.3, 0.3], "flutes": 1.0, "rugged": 0.45},
+	"reef": {"tex": "rock", "tint": "#cc8a56", "scale": [0.3, 0.3], "flutes": 1.0, "rugged": 0.45},
+	"river": {"tex": "rock", "tint": "#c69264", "scale": [0.3, 0.3], "flutes": 1.0, "rugged": 0.45},
+	"jungle": {"tex": "rock", "tint": "#a27650", "scale": [0.3, 0.3], "flutes": 1.1, "rugged": 0.55},
 	"desert": {"tex": "sandstone", "tint": "#e2ad6c", "scale": [0.3, 0.3], "flutes": 0.8, "band": ["#f0cc94", 0.35], "rugged": 1.0},
 	"western": {"tex": "sandstone", "tint": "#d48c54", "scale": [0.3, 0.3], "flutes": 0.8, "band": ["#e8b07a", 0.4], "rugged": 1.0},
 	"mesa": {"tex": "sandstone", "tint": "#c66c44", "scale": [0.3, 0.3], "flutes": 0.9, "band": ["#e6a272", 0.6], "rugged": 1.0},
-	"mountain": {"tex": "slate", "tint": "#a29a8e", "scale": [0.3, 0.36], "flutes": 1.1},
-	"steampunk": {"tex": "slate", "tint": "#8e8a84", "scale": [0.3, 0.36], "flutes": 1.0},
-	"volcano": {"tex": "slate", "tint": "#56483f", "scale": [0.22, 0.26], "flutes": 1.5},
-	"hotspring": {"tex": "slate", "tint": "#a08c7a", "scale": [0.3, 0.36], "flutes": 1.1},
-	"moor": {"tex": "slate", "tint": "#686070", "scale": [0.3, 0.36], "flutes": 1.1},
-	"prairie": {"tex": "sandstone", "tint": "#c9a06a", "scale": [0.3, 0.3], "flutes": 0.85, "band": ["#e0c08a", 0.3]},
+	"mountain": {"tex": "slate", "tint": "#a29a8e", "scale": [0.3, 0.36], "flutes": 1.1, "rugged": 0.7},
+	"steampunk": {"tex": "slate", "tint": "#8e8a84", "scale": [0.3, 0.36], "flutes": 1.0, "rugged": 0.3},
+	"volcano": {"tex": "slate", "tint": "#56483f", "scale": [0.22, 0.26], "flutes": 1.5, "rugged": 0.6},
+	"hotspring": {"tex": "slate", "tint": "#a08c7a", "scale": [0.3, 0.36], "flutes": 1.1, "rugged": 0.55},
+	"moor": {"tex": "slate", "tint": "#686070", "scale": [0.3, 0.36], "flutes": 1.1, "rugged": 0.55},
+	"prairie": {"tex": "sandstone", "tint": "#c9a06a", "scale": [0.3, 0.3], "flutes": 0.85, "band": ["#e0c08a", 0.3], "rugged": 0.6},
 }
 
 const BIOMES := {

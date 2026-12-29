@@ -129,11 +129,19 @@ float _level_at(vec2 p) {
 	if (lv.r == lv.g) {
 		return lv.r;
 	}
-	int code = int(texelFetch(kind_map, t, 0).b * 255.0 + 0.5);
-	if (code < 5 || code >= 16) {
+	vec4 k = texelFetch(kind_map, t, 0);
+	int code = int(k.b * 255.0 + 0.5);
+	if (code < 5) {
 		return lv.r;
 	}
 	vec2 f = p - floor(p);
+	if (code >= 16) {
+		// (a cliff's corner cut or filled: G is its level, over the same part of the tile as in _layer_at)
+		int bit = f.x < 0.5 ? (f.y < 0.5 ? 1 : 8) : (f.y < 0.5 ? 2 : 4);
+		vec2 g = abs(f - 0.5);
+		bool corner = ((code - 16) & bit) != 0 && ((int(k.a * 255.0 + 0.5) & bit) != 0 ? g.x + g.y > 0.5 : length(g) > 0.5);
+		return corner ? lv.g : lv.r;
+	}
 	bool high = code == 5 ? f.x + f.y <= 1.0 : (code == 6 ? f.x + f.y >= 1.0 : (code == 7 ? f.x >= f.y : f.x <= f.y));
 	return high ? lv.r : lv.g;
 }
@@ -323,12 +331,14 @@ void fragment() {
 	vec2 q = gpos;
 	int own = _layer_at(q);
 	// The grass top's outermost pixels can look a hair over its edge into the path's tile and come out as dirt, a thin
-	// light line round the turf. Bare ground this close to grass is under the turf's overhang anyway, so it's grass.
+	// light line round the turf. Bare ground this close to grass is under the turf's overhang anyway, so it's grass
+	// (not grass down a cliff's edge from here, which would draw a green line along the top of the cliff).
 	if (!cliff && !_grassy(own)) {
 		for (int k = 0; k < 4; k++) {
 			vec2 o = vec2(k == 0 ? 0.03 : (k == 1 ? -0.03 : 0.0), k == 2 ? 0.03 : (k == 3 ? -0.03 : 0.0));
 			int l = _layer_at(q + o);
-			if (_grassy(l)) {
+			// (measured from the pixel's own height: half way up a ramp counts as on both its ends' levels)
+			if (_grassy(l) && (!has_levels || abs(_level_at(q + o) - wpos.y) < 0.25)) {
 				own = l;
 				break;
 			}

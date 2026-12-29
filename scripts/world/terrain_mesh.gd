@@ -74,6 +74,10 @@ const CORNER_DIRS := {NW: Vector2i(-1, -1), NE: Vector2i(1, -1), SE: Vector2i(1,
 ## A cut or filled corner follows a quarter circle round the tile's middle, half a tile across, from the middle of one
 ## side to the other's (so the grass's outline is rounded, never pointed): drawn in this many straight pieces (even).
 const CORNER_ARC := 6
+## the least difference in level between two grounds for the corner between them to be rounded as a cliff's
+const CLIFF_ROUND_DROP := 0.45
+## how far down a bank's wedge over water shows its edge: a turf's rim, not a cliff's face
+const WEDGE_DEPTH := LIFT + 0.02
 const SIDES := [Vector2i(0, -1), Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0)]
 ## the sides a diagonal tile's halves run along: [its high half's, its low half's]
 const HALF_SIDES := {
@@ -104,6 +108,8 @@ var firm := PackedByteArray()
 ## per tile: its cut (grass) or filled (path) corners, NW | NE | SE | SW, and the layer those corners show
 var corners := PackedByteArray()
 var corner_layer := PackedByteArray()
+## the height of each cut or filled corner's triangle, four to a tile (_corner_slot)
+var corner_heights := PackedFloat32Array()
 ## per tile: which of its cut or filled corners run on in a straight line into a neighbour's (a diagonal edge of grass:
 ## those stay straight; a corner on its own is rounded)
 var straight := PackedByteArray()
@@ -169,6 +175,7 @@ func setup(width: int, depth: int, map_seed: int, m: Dictionary = {}) -> void:
 	firm.resize(w * h)
 	corners.resize(w * h)
 	corner_layer.resize(w * h)
+	corner_heights.resize(w * h * 4)
 	straight.resize(w * h)
 
 
@@ -398,18 +405,44 @@ func _flat_level(q: Vector2i, i: int) -> bool:
 ## The tiles' cut and filled corners. A grass tile's corner between two lower tiles (a path bending round it) is
 ## rounded off to the middles of its two sides (a quarter circle, CORNER_ARC), at the lower ground's level; a path's
 ## corner between three grass tiles (bending inside them) is filled with grass the same way. Paths then bend in curves rather than
-## steps, and a diagonal stair of path tiles runs as a gently waving diagonal. (The halves of a diagonal cliff's tile
-## aren't touched, nor laid surfaces: a plaza's corners stay square.)
+## steps, and a diagonal stair of path tiles runs as a gently waving diagonal. A cliff's corner is rounded the same
+## way, down to the low ground where a terrace juts out and filled up to it where one turns in, so cliffs curve and a
+## stair of them runs as one slanting wall. (Only drawn: the tiles stay whole and are walked as before. The halves of
+## a diagonal cliff's tile aren't touched.) A plaza's or a paved road's outer corners are filled with grass like a
+## path's, and a water tile's corner in the crook of a bank gets a wedge of the bank (_bank_corner), over the water.
 func _prepare_corners() -> void:
 	corners.fill(0)
-	var path_layers := [VT.GROUND_LAYERS.find("path"), VT.GROUND_LAYERS.find("sand")]
+	corner_heights.fill(0.0)
+	var path_layers := ["path", "sand", "plaza", "paving"].map(func(n: String) -> int: return VT.GROUND_LAYERS.find(n))
 	for z in h:
 		for x: int in _cols(z, 0, w):
 			var i := x + z * w
 			corner_layer[i] = layer[i]
+			if liquid[i] == 1 and _may_fill_water(x, z):
+				var wet_mask := 0
+				for bit: int in CORNER_DIRS:
+					var from := _bank_corner(x, z, CORNER_DIRS[bit])
+					if from < 0 or wet_mask != 0 and layer[from] != corner_layer[i]:
+						continue
+					wet_mask |= bit
+					corner_layer[i] = layer[from]
+					corner_heights[i * 4 + _corner_slot(bit)] = base_lo[from] + (LIFT if lifted[from] == 1 else 0.0)
+				corners[i] = wet_mask
+				continue
 			if ramp[i] != 0 or liquid[i] != 0 or height[i] != 0.0:
 				continue
 			var mask := 0
+			# the layer taken by this tile's corners (there is one per tile; a cliff's corner claims it first)
+			var taken := -1
+			if _may_round(x, z):
+				for bit: int in CORNER_DIRS:
+					var from := _cliff_corner(x, z, CORNER_DIRS[bit])
+					if from < 0 or taken >= 0 and layer[from] != taken:
+						continue
+					taken = layer[from]
+					mask |= bit
+					corner_layer[i] = layer[from]
+					corner_heights[i * 4 + _corner_slot(bit)] = base_lo[from] + (LIFT if lifted[from] == 1 else 0.0)
 			for bit: int in CORNER_DIRS:
 				var d: Vector2i = CORNER_DIRS[bit]
 				var a := Vector2i(x + d.x, z)
@@ -420,14 +453,20 @@ func _prepare_corners() -> void:
 				var ia := _i(a.x, a.y)
 				var ib := _i(b.x, b.y)
 				if lifted[i] == 1:
-					if _grassy(i) and lifted[ia] == 0 and lifted[ib] == 0:
+					if _grassy(i) and lifted[ia] == 0 and lifted[ib] == 0 and (taken < 0 or layer[ia] == taken):
 						mask |= bit
+						taken = layer[ia]
 						corner_layer[i] = layer[ia]
+						# (down to the path's level: the grass's own stands a lift higher)
+						corner_heights[i * 4 + _corner_slot(bit)] = base_lo[i]
 				elif layer[i] in path_layers and _flat_level(c, i):
 					var ic := _i(c.x, c.y)
-					if lifted[ia] == 1 and lifted[ib] == 1 and lifted[ic] == 1 and _grassy(ia) and _grassy(ib) and _grassy(ic):
+					if lifted[ia] == 1 and lifted[ib] == 1 and lifted[ic] == 1 and _grassy(ia) and _grassy(ib) and _grassy(ic) \
+							and (taken < 0 or layer[ia] == taken):
 						mask |= bit
+						taken = layer[ia]
 						corner_layer[i] = layer[ia]
+						corner_heights[i * 4 + _corner_slot(bit)] = base_lo[i] + LIFT
 			corners[i] = mask
 	# a corner's line runs on into the opposite corner of the tile beside it on either of its sides: a diagonal
 	straight.fill(0)
@@ -442,6 +481,60 @@ func _prepare_corners() -> void:
 				for q in [Vector2i(x + d.x, z), Vector2i(x, z + d.y)]:
 					if q.x >= 0 and q.y >= 0 and q.x < w and q.y < h and corners[q.x + q.y * w] & opposite != 0:
 						straight[i] |= bit
+
+
+## Whether tile (x, z)'s cliff corners may be rounded: not under anything built to the grid (the ground's held still
+## there, ground_warp.gd), not beside a fence or a barrier, and not on the map's edge, which the backdrop copies.
+func _may_round(x: int, z: int) -> bool:
+	if walls or x <= 0 or z <= 0 or x >= w - 1 or z >= h - 1:
+		return false
+	if warp_mask.get_pixel((x + MARGIN) * GroundWarp.CELLS + 1, (z + MARGIN) * GroundWarp.CELLS + 1).r < 0.25:
+		return false
+	return not elev_map.has("grid") or MapGen.get_t(elev_map, x, z) not in [MapGen.FENCE, MapGen.BARRICADE, MapGen.OBSTACLE]
+
+
+## Whether tile (x, z)'s corner toward d is a cliff's corner to round off: the two tiles beside it and the one across
+## are flat, dry and on one level, a step or more below the tile's (cut down to them) or above it (filled up to them).
+## Returns the tile whose ground the corner takes, or -1.
+func _cliff_corner(x: int, z: int, d: Vector2i) -> int:
+	var i := x + z * w
+	var beside := [_i(x + d.x, z), _i(x, z + d.y), _i(x + d.x, z + d.y)]
+	var level := base_lo[beside[0]]
+	if absf(level - base_lo[i]) < CLIFF_ROUND_DROP:
+		return -1
+	for j: int in beside:
+		if ramp[j] != 0 or liquid[j] != 0 or height[j] != 0.0 or absf(base_lo[j] - level) > 0.01:
+			return -1
+	return beside[1] if _grassy(beside[1]) and not _grassy(beside[0]) else beside[0]
+
+
+## Whether water tile (x, z) may take a bank's wedge in its corners: open water with its bed under it, well clear of
+## anything built to the grid and off the shelving beaches, whose water has its own edge.
+func _may_fill_water(x: int, z: int) -> bool:
+	if not elev_map.has("grid") or not _may_round(x, z) or height[x + z * w] > -0.05 or ramp[x + z * w] != 0:
+		return false
+	if warp_mask.get_pixel((x + MARGIN) * GroundWarp.CELLS + 1, (z + MARGIN) * GroundWarp.CELLS + 1).r < 0.75:
+		return false
+	return MapGen.get_t(elev_map, x, z) == MapGen.WATER and not Shoreline.contains(elev_map, x + 0.5, z + 0.5)
+
+
+## Whether water tile (x, z)'s corner toward d lies in the crook of a bank: the two tiles beside it and the one across
+## are flat natural ground on one level. Returns the tile whose ground the wedge takes, or -1.
+func _bank_corner(x: int, z: int, d: Vector2i) -> int:
+	var beside := [_i(x + d.x, z), _i(x, z + d.y), _i(x + d.x, z + d.y)]
+	var level := base_lo[beside[0]]
+	for j: int in beside:
+		if ramp[j] != 0 or liquid[j] != 0 or height[j] != 0.0 or absf(base_lo[j] - level) > 0.01 \
+				or VT.GROUND_LAYERS[layer[j]] not in ["grass", "grass_dark", "sand", "path", "rock"]:
+			return -1
+	if absf(level - base_lo[x + z * w]) > CLIFF_ROUND_DROP:
+		return -1
+	return beside[1] if _grassy(beside[1]) and not _grassy(beside[0]) else beside[0]
+
+
+## Which of a tile's four corner_heights corner `bit` is.
+static func _corner_slot(bit: int) -> int:
+	return 0 if bit == NW else (1 if bit == NE else (2 if bit == SE else 3))
 
 
 func _bit_of(d: Vector2i) -> int:
@@ -473,9 +566,33 @@ static func _corner_line(m1: Vector3, m2: Vector3) -> Array:
 	return pts
 
 
-## The height of tile i's corner triangle where it's cut or filled: the lower ground's level, or the grass's lift.
-func _corner_y(i: int) -> float:
-	return base_lo[i] + (0.0 if lifted[i] == 1 else LIFT)
+## The height of tile i's corner triangle `bit` where it's cut or filled: the ground it joins.
+func _corner_y(i: int, bit: int) -> float:
+	return corner_heights[i * 4 + _corner_slot(bit)]
+
+
+## Where a thing standing at `at` should stand once a cliff corner under it has been cut away or filled in: drawn in
+## toward its tile's middle, so it neither hangs in the air nor is buried.
+func _off_corner(at: Vector3) -> Vector3:
+	var tx := floori(at.x)
+	var tz := floori(at.z)
+	if corners.is_empty() or tx < 0 or tz < 0 or tx >= w or tz >= h:
+		return at
+	var i := tx + tz * w
+	var dx := at.x - tx - 0.5
+	var dz := at.z - tz - 0.5
+	var bit := (NW if dz < 0.0 else SW) if dx < 0.0 else (NE if dz < 0.0 else SE)
+	if corners[i] & bit == 0:
+		return at
+	var own_y := base_lo[i] + (LIFT if lifted[i] == 1 else 0.0)
+	var cy := _corner_y(i, bit)
+	# (a path's or a lawn's rounded corner is only a lift's height: nothing need move)
+	if absf(cy - own_y) < CLIFF_ROUND_DROP or (at.y > (cy + own_y) * 0.5) != (own_y > cy):
+		return at
+	var reach := (absf(dx) + absf(dz)) / 0.4 if straight[i] & bit != 0 else Vector2(dx, dz).length() / 0.42
+	if reach <= 1.0:
+		return at
+	return Vector3(tx + 0.5 + dx / reach, at.y, tz + 0.5 + dz / reach)
 
 
 ## A smooth wave along the ground, 0..1, continuous everywhere (so faces meeting at a corner agree): value noise at
@@ -515,6 +632,7 @@ func build(parent: Node3D, tints: Array, water_col: Color, look: Dictionary, sto
 	_lower_dock_beds()
 	_prepare_water_bed()
 	_prepare_halves()
+	warp_mask = GroundWarp.mask(elev_map, w, h, MARGIN, walls)
 	_prepare_corners()
 	_prepare_fall_offsets()
 	var mat := ShaderMaterial.new()
@@ -547,8 +665,14 @@ func build(parent: Node3D, tints: Array, water_col: Color, look: Dictionary, sto
 			var lv := (base_lo[i] + base_hi[i]) * 0.5
 			if halves.has(i) and _diag(x - MARGIN, y - MARGIN) != 0:
 				levels.set_pixel(x, y, Color(float(halves[i][0]["level"]), float(halves[i][1]["level"]), 0))
-			else:
-				levels.set_pixel(x, y, Color(lv, lv, 0))
+				continue
+			# (G: the level of a cliff corner cut or filled on this tile)
+			var other := lv
+			if x >= MARGIN and y >= MARGIN and x < w + MARGIN and y < h + MARGIN and corners[i] != 0:
+				for bit: int in CORNER_DIRS:
+					if corners[i] & bit != 0 and absf(_corner_y(i, bit) - lv) >= CLIFF_ROUND_DROP:
+						other = _corner_y(i, bit)
+			levels.set_pixel(x, y, Color(lv, other, 0))
 	mat.set_shader_parameter("level_map", ImageTexture.create_from_image(levels))
 	mat.set_shader_parameter("has_levels", true)
 	mat.set_shader_parameter("map_origin", Vector2(-MARGIN, -MARGIN))
@@ -561,7 +685,6 @@ func build(parent: Node3D, tints: Array, water_col: Color, look: Dictionary, sto
 			if layer[_i(x - MARGIN, y - MARGIN)] == dark_layer:
 				dark[x + y * kinds.get_width()] = 255
 	mat.set_shader_parameter("dark_map", ImageTexture.create_from_image(GroundWarp.soften(dark, kinds.get_width(), kinds.get_height())))
-	warp_mask = GroundWarp.mask(elev_map, w, h, MARGIN, walls)
 	_warp_texture = ImageTexture.create_from_image(warp_mask)
 	_wander(mat)
 	# plain vectors, already linear: a colour array would be converted from sRGB a second time
@@ -604,13 +727,14 @@ func _wander(mat: ShaderMaterial) -> void:
 
 ## Where a thing set at `at` on the authored grid is drawn once the ground has wandered.
 func wandered(at: Vector3) -> Vector3:
-	return GroundWarp.moved(warp_mask, MARGIN, at)
+	return GroundWarp.moved(warp_mask, MARGIN, _off_corner(at))
 
 
 ## Everything the ground's shape depends on (once build has prepared the beds, halves and corners).
 func shape_key() -> String:
 	var parts := [w, h, seed, walls, flutes, rugged, hash(layer), hash(height), hash(rough), hash(liquid), hash(lifted), hash(firm),
-		hash(base_lo), hash(base_hi), hash(ramp), hash(elev_map.get("shoreline", []))]
+		hash(base_lo), hash(base_hi), hash(ramp), hash(elev_map.get("shoreline", [])), hash(corners), hash(straight),
+		hash(corner_layer), hash(corner_heights)]
 	if elev_map.has("cliff_openings"):
 		parts.append(elev_map["cliff_openings"])
 	if elev_map.has("water_drop"):
@@ -852,11 +976,19 @@ func _faces(parent: Node3D, slice_us: int, slice: Array) -> Dictionary:
 			# the arcs of cut and filled corners: the turf's edge curves from the middle of one side to the other's
 			if code == 0 and tx >= 0 and tz >= 0 and tx < w and tz < h and corners[tx + tz * w] != 0:
 				var i := tx + tz * w
-				var hi_y := base_lo[i] + LIFT
+				var own_y := base_lo[i] + (LIFT if lifted[i] == 1 else 0.0)
 				for bit: int in CORNER_DIRS:
 					if corners[i] & bit == 0:
 						continue
 					var d: Vector2i = CORNER_DIRS[bit]
+					var cy := _corner_y(i, bit)
+					var wedge := liquid[i] != 0
+					var hi_y := cy if wedge else maxf(own_y, cy)
+					# (a bank's wedge stands over the water, with a rim of turf like the bank's)
+					var low_y := cy - WEDGE_DEPTH if wedge else minf(own_y, cy)
+					# the face looks out from the tile's middle where the corner lies lower, and in at it where higher
+					var outward := 1.0 if own_y > cy and not wedge else -1.0
+					var top_turf := grassy_layer(layer[i] if outward > 0.0 else corner_layer[i])
 					var ctr := Vector3(tx + 0.5, hi_y, tz + 0.5)
 					var m1 := Vector3(tx + 0.5 + 0.5 * d.x, hi_y, tz + 0.5)
 					var m2 := Vector3(tx + 0.5, hi_y, tz + 0.5 + 0.5 * d.y)
@@ -867,11 +999,10 @@ func _faces(parent: Node3D, slice_us: int, slice: Array) -> Dictionary:
 						var top := [arc[k], arc[k + 1], arc[k + 2]]
 						var foot := []
 						for p: Vector3 in top:
-							foot.append(Vector3(p.x, base_lo[i], p.z))
-						var away: Vector3 = arc[k + 1] - ctr
+							foot.append(Vector3(p.x, low_y, p.z))
+						var away: Vector3 = (arc[k + 1] if straight[i] & bit == 0 else (m1 + m2) * 0.5) - ctr
 						away.y = 0.0
-						var face_out := away.normalized() * (1.0 if lifted[i] == 1 else -1.0)
-						found.append(_segment(top, foot, face_out, false, true, true))
+						found.append(_segment(top, foot, away.normalized() * outward, false, top_turf, top_turf))
 			if found.is_empty():
 				continue
 			var ck := Vector2i(-MARGIN + floori(float(tx + MARGIN) / CHUNK) * CHUNK, -MARGIN + floori(float(tz + MARGIN) / CHUNK) * CHUNK)
@@ -973,7 +1104,7 @@ func _side_info(tx: int, tz: int, d: Vector2i, bits: Array) -> Array:
 	var out := []
 	for b: int in bits:
 		var cut := on_map and corners[i] & b != 0
-		out.append({"cut": cut, "y": _corner_y(i) if cut else 0.0, "turf": (lifted[i] == 0) if cut else grassy})
+		out.append({"cut": cut, "y": _corner_y(i, b) if cut else 0.0, "turf": grassy_layer(corner_layer[i]) if cut else grassy})
 	return out
 
 
@@ -1037,14 +1168,22 @@ func _chunk(tx0: int, tz0: int, tx1: int, tz1: int, faces: Array) -> Array:
 	var verts := PackedVector3Array()
 	var normals := PackedVector3Array()
 	# (each tile is eight triangles; a rounded corner's quarter 2 * CORNER_ARC instead of two)
-	var cut_quarters := 0
+	var extra := 0
 	for tz in range(maxi(tz0, 0), mini(tz1, h)):
 		for tx in range(maxi(tx0, 0), mini(tx1, w)):
-			var m := int(corners[tx + tz * w]) & ~int(straight[tx + tz * w])
-			while m != 0:
-				cut_quarters += m & 1
-				m >>= 1
-	verts.resize(((tx1 - tx0) * (tz1 - tz0) * 8 + cut_quarters * (2 * CORNER_ARC - 2)) * 3)
+			var i := tx + tz * w
+			if corners[i] == 0:
+				continue
+			for bit: int in CORNER_DIRS:
+				if corners[i] & bit == 0:
+					continue
+				var round_one := straight[i] & bit == 0
+				# (a bank's wedge lies over the water's bed, which is drawn whole beneath it)
+				if liquid[i] != 0:
+					extra += CORNER_ARC if round_one else 1
+				elif round_one:
+					extra += 2 * CORNER_ARC - 2
+	verts.resize(((tx1 - tx0) * (tz1 - tz0) * 8 + extra) * 3)
 	normals.resize(verts.size())
 	var at := 0
 	var shore_normals := {}
@@ -1062,28 +1201,38 @@ func _chunk(tx0: int, tz0: int, tx1: int, tz1: int, faces: Array) -> Array:
 					if mask & [NW, NE, SW, SE][q] != 0:
 						# a cut or filled corner: its triangle out to the middles of the sides at the other ground's
 						# height, the rest of this quarter at the tile's own
-						var cy := _corner_y(own)
+						var cy := _corner_y(own, [NW, NE, SW, SE][q])
 						var c0: Vector3 = g[[o, o + 1, o + 3, o + 4][q]]
 						var ma: Vector3 = g[[o + 1, o, o, o + 1][q]]
 						var mb: Vector3 = g[[o + 3, o + 4, o + 4, o + 3][q]]
 						var ctr: Vector3 = g[[o + 4, o + 3, o + 1, o][q]]
 						# (the arc from ma round to mb: a fan from the corner below it, and one from the middle above)
 						var corner := Vector3(c0.x, cy, c0.z)
-						if straight[own] & [NW, NE, SW, SE][q] != 0:
+						if liquid[own] != 0:
+							if straight[own] & [NW, NE, SW, SE][q] != 0:
+								_tri(verts, normals, at, corner, Vector3(ma.x, cy, ma.z), Vector3(mb.x, cy, mb.z))
+								at += 3
+							else:
+								var wedge_arc := _corner_arc(ctr, ma, mb, cy)
+								for k in CORNER_ARC:
+									_tri(verts, normals, at, corner, wedge_arc[k], wedge_arc[k + 1])
+									at += 3
+						elif straight[own] & [NW, NE, SW, SE][q] != 0:
 							# along a diagonal edge: straight across
 							_tri(verts, normals, at, corner, Vector3(ma.x, cy, ma.z), Vector3(mb.x, cy, mb.z))
 							at += 3
 							_tri(verts, normals, at, ma, ctr, mb)
 							at += 3
 							continue
-						var low_arc := _corner_arc(ctr, ma, mb, cy)
-						var top_arc := _corner_arc(ctr, ma, mb, ctr.y)
-						for k in CORNER_ARC:
-							_tri(verts, normals, at, corner, low_arc[k], low_arc[k + 1])
-							at += 3
-							_tri(verts, normals, at, top_arc[k], ctr, top_arc[k + 1])
-							at += 3
-						continue
+						else:
+							var low_arc := _corner_arc(ctr, ma, mb, cy)
+							var top_arc := _corner_arc(ctr, ma, mb, ctr.y)
+							for k in CORNER_ARC:
+								_tri(verts, normals, at, corner, low_arc[k], low_arc[k + 1])
+								at += 3
+								_tri(verts, normals, at, top_arc[k], ctr, top_arc[k + 1])
+								at += 3
+							continue
 					# alternate the diagonal so slopes don't all crease the same way (and a diagonal cliff's line is
 					# always a crease: it runs through the corners and the middle)
 					var tris := [[o, o + 1, o + 4], [o, o + 4, o + 3]] if (tx * 2 + i + tz * 2 + j) % 2 == 0 else [[o, o + 1, o + 3], [o + 1, o + 4, o + 3]]
@@ -1158,13 +1307,6 @@ func _face(fv: PackedVector3Array, fn: PackedVector3Array, fc: PackedColorArray,
 	# meeting the rock in a ruled edge
 	if rough_face and not turf and most > turf_drop:
 		turf = true
-	# the grooves between the flutes: at both ends, and one or two in between
-	var seed_k := int(round(top[0].x * 4.0)) * 31 + int(round(top[0].z * 4.0)) * 17
-	var grooves := [0.0]
-	var inner := 2 if length < 1.2 else 3
-	for g in inner:
-		grooves.append((g + 1.0 + (_hash(seed_k, 11 + g) - 0.5) * 0.45) / (inner + 1.0))
-	grooves.append(1.0)
 	var cols := []
 	for k in n:
 		var u := float(k) / (n - 1)
@@ -1178,16 +1320,11 @@ func _face(fv: PackedVector3Array, fn: PackedVector3Array, fc: PackedColorArray,
 			var arch := lerpf(2.1, 1.5, pow(minf(width / 0.62, 1.0), 2.0))
 			ft = minf(p.y, ft + arch * (1.0 - smoothstep(0.63, 0.99, width)))
 		var dir: Vector3 = f["ends"][0] if k == 0 else (f["ends"][1] if k == n - 1 else out)
-		var bump := 0.0
-		for g in grooves.size() - 1:
-			if u >= grooves[g] and u <= grooves[g + 1]:
-				var t: float = (u - grooves[g]) / maxf(0.001, grooves[g + 1] - grooves[g])
-				bump = pow(sin(PI * t), 0.7) * (0.65 + 0.7 * _hash(seed_k + g, 5))
 		var at_cliff: bool = (k == 0 and f.get("cliff_ends", [false, false])[0]) or (k == n - 1 and f.get("cliff_ends", [false, false])[1])
 		# behind the falling water (not where the channel's banks leave the rock bare beside it) the rock is smoothed
 		var bare: Array = f.get("bare_ends", [0.0, 0.0])
 		var sheet: bool = f.get("waterfall", false) and u * length >= float(bare[0]) - 0.001 and (1.0 - u) * length >= float(bare[1]) - 0.001
-		cols.append({"p": p, "foot": ft, "dir": dir, "bump": bump, "end": k == 0 or k == n - 1, "turf": turf, "cliff": at_cliff,
+		cols.append({"p": p, "foot": ft, "dir": dir, "end": k == 0 or k == n - 1, "turf": turf, "cliff": at_cliff,
 			"sheet": sheet, "rough": rough_face, "from_end": minf(u, 1.0 - u) * length})
 	# the turf's edge over a path at its level: its muffin top (TURF), then the soil under it tucking in to the foot
 	if turf and most <= turf_drop:
@@ -1315,7 +1452,7 @@ func _rock_point(c: Dictionary, r: int, rows: int, lk: float) -> Vector3:
 	var t := float(r) / rows
 	var y := lerpf(top_y, c["foot"] - 0.04, t)
 	var k := clampf(drop / 0.6, 0.0, 1.0) * flutes
-	var d: float = FLUTE * k * (0.18 + c["bump"]) * (0.6 + 0.4 * sin(PI * minf(1.0, t * 1.4)))
+	var d: float = FLUTE * k * (0.18 + _flute(p, y)) * (0.6 + 0.4 * sin(PI * minf(1.0, t * 1.4)))
 	if not c["end"] and r > 0 and r < rows:
 		d += (_hash(int(round(p.x * 24.0)) + r * 7, int(round(p.z * 24.0)) + r * 13) - 0.5) * 0.03 * k
 	if c.get("rough", false):
@@ -1328,6 +1465,17 @@ func _rock_point(c: Dictionary, r: int, rows: int, lk: float) -> Vector3:
 	var at: Vector3 = p + (c["dir"] as Vector3) * d
 	at.y = y
 	return at
+
+
+## The rock's upright flutes at point p of a cliff's top edge, at height y: 0 in a groove, up to about 1.3 on a
+## bulge. Broad and narrow ones by turns, slanting and wavering as they fall, never at an even spacing; only where it is
+## decides it, so faces meeting at a corner agree.
+func _flute(p: Vector3, y: float) -> float:
+	var x := p.x + y * 0.24
+	var z := p.z - y * 0.19
+	var broad := absf(_vnoise(x * 1.55 + 11.3, z * 1.55 + 5.9) * 2.0 - 1.0)
+	var fine := _vnoise(x * 3.9 + 2.2, z * 3.9 + 8.4) - 0.5
+	return maxf(0.0, pow(minf(broad * 1.9, 1.0), 0.6) * (0.6 + 0.75 * _vnoise(p.x * 0.55, p.z * 0.55)) + fine * 0.3)
 
 
 ## How far a rugged look's cliff stands out at point p of its top edge, at height y, `below` under its top: it swells
@@ -1600,8 +1748,16 @@ func _liquid(parent: Node3D, mesh: ArrayMesh, kind: int, col: Color) -> void:
 func ground_y(x: float, z: float) -> float:
 	var tx := floori(x)
 	var tz := floori(z)
-	if tx < 0 or tz < 0 or tx >= w or tz >= h or _diag(tx, tz) != 0 or corners[_i(tx, tz)] != 0:
+	if tx < 0 or tz < 0 or tx >= w or tz >= h or _diag(tx, tz) != 0:
 		return INF
+	# (in a rounded corner the ground is the one it joins)
+	var i0 := tx + tz * w
+	if corners[i0] != 0:
+		var dx := x - tx - 0.5
+		var dz := z - tz - 0.5
+		var bit := (NW if dz < 0.0 else SW) if dx < 0.0 else (NE if dz < 0.0 else SE)
+		if corners[i0] & bit != 0 and (absf(dx) + absf(dz) if straight[i0] & bit != 0 else Vector2(dx, dz).length()) > 0.5:
+			return _corner_y(i0, bit)
 	var fx := (x - tx) * 2.0
 	var fz := (z - tz) * 2.0
 	var i := mini(int(fx), 1)

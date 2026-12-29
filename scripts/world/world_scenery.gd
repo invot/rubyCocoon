@@ -313,7 +313,8 @@ func _cliff_rock_mat() -> StandardMaterial3D:
 
 func _cliff_dressing(by_asset: Dictionary) -> void:
 	# (the streamed Scaraba Desert keeps its own rocks and scrub, and its mesas' puzzles clear)
-	var wanted: bool = float(cliff_look.get("rugged", 0.0)) > 0.0 and not map.has("streamed_desert")
+	# (the gently weathered green and grey cliffs go without: their fallen rock and dry grass are the dry country's)
+	var wanted: bool = float(cliff_look.get("rugged", 0.0)) >= 0.9 and not map.has("streamed_desert")
 	if not map.get("cliff_dressing", wanted) or not Elev.has(map):
 		return
 	var rng := RandomNumberGenerator.new()
@@ -322,7 +323,8 @@ func _cliff_dressing(by_asset: Dictionary) -> void:
 	var dry := [[], []]
 	var grass_h := [VA.dry_grass(0).get_aabb().size.y, VA.dry_grass(1).get_aabb().size.y]
 	var ground := func(at: Vector2, p: Vector2i) -> float:
-		return _ground_mesh.ground_y(at.x, at.y) if _ground_mesh else _lift(p)
+		var y := _ground_mesh.ground_y(at.x, at.y) if _ground_mesh else INF
+		return y if is_finite(y) else _lift(p)
 	var tuft := func(at: Vector2, p: Vector2i, lo: float, hi: float) -> void:
 		var v := rng.randi_range(0, 1)
 		dry[v].append(_xf(Vector3(at.x, ground.call(at, p), at.y), rng.randf() * TAU, rng.randf_range(lo, hi) / float(grass_h[v])))
@@ -401,6 +403,12 @@ func _build_details() -> void:
 	var placed := GroundDetails.place(map, map_id, _ground_mesh, Prefs.graphics_quality == "min")
 	for mesh: Mesh in placed:
 		_multimesh(mesh, _wander_all(placed[mesh]), null, false)
+	if Prefs.graphics_quality == "min":
+		return
+	var edged := GroundDetails.edges(map, map_id, _ground_mesh, Color(String(cliff_look.get("tint", "#c09060"))),
+		Color(String(biome.get("tuft", "#5aa040"))))
+	for mesh: Mesh in edged:
+		_multimesh(mesh, _wander_all(edged[mesh]), null, false)
 
 
 ## The same placements moved sideways with the ground they stand on (terrain_mesh.gd wandered), so what was set

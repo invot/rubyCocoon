@@ -196,6 +196,92 @@ static func place(map: Dictionary, map_id: String, ground, thin := false) -> Dic
 	return out
 
 
+## What breaks the ruled lines where ground meets ground at another height: rubble of the cliff's own stone lying at
+## its foot, turf spilling over the lip on green land, stones along a low bank. mesh -> transforms, as place().
+## rock: the cliff's tint; turf: the biome's tuft colour.
+static func edges(map: Dictionary, map_id: String, ground, rock: Color, turf: Color) -> Dictionary:
+	var out := {}
+	if ground == null or not map.has("grid") or not Elev.has(map) or map.has("streamed_desert"):
+		return out
+	var w: int = map["w"]
+	var h: int = map["h"]
+	var taken := _taken(map)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = map_id.hash() + 9127
+	var stone := "rubble:#" + rock.darkened(0.06).to_html(false)
+	var spill := "overhang:#" + turf.to_html(false) if turf.g > turf.r else ""
+	var shingle := "pebbles:#" + rock.lerp(Color("#d8d0c0"), 0.55).to_html(false)
+	# (a town's retaining walls are kept swept)
+	var swept: bool = map.get("cliffs", "") == "walls"
+	var rects: Array = map.get("detail_rects", [Rect2i(0, 0, w, h)])
+	for r: Rect2i in rects:
+		for y in range(maxi(1, r.position.y), mini(h - 1, r.end.y)):
+			for x in range(maxi(1, r.position.x), mini(w - 1, r.end.x)):
+				var p := Vector2i(x, y)
+				if taken.has(p) or Elev.ramp_dir(map, p) != Vector2i.ZERO:
+					continue
+				var t := MapGen.get_t(map, x, y)
+				if not t in [MapGen.GRASS, MapGen.SAND, MapGen.PATH, MapGen.TREE, MapGen.ROCK, MapGen.BUSH]:
+					continue
+				var green: bool = t in [MapGen.GRASS, MapGen.TREE, MapGen.BUSH]
+				var mid := Vector2(x + 0.5, y + 0.5)
+				var code := Elev.diagonal(map, p)
+				if code != 0:
+					# along a diagonal cliff: down is the way the low half lies
+					var down := Vector2.ZERO
+					for s: Vector2i in [Vector2i.UP, Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT]:
+						down += Vector2(s) * (-1.0 if Elev.on_high_half(code, 0.5 + s.x * 0.4, 0.5 + s.y * 0.4) else 1.0)
+					down = down.normalized()
+					var low := Elev.plane(map, p, 0.5 + down.x * 0.25, 0.5 + down.y * 0.25)
+					var high := Elev.plane(map, p, 0.5 - down.x * 0.25, 0.5 - down.y * 0.25)
+					if high - low < 0.4:
+						continue
+					var lift := 0.1 if green else 0.0
+					var yaw := atan2(down.x, down.y)
+					# (a face looking north is out of the camera's sight, and so is what lies at its foot)
+					if not swept and down.y > -0.3 and rng.randf() < 0.6:
+						_lay(out, rng, stone, mid + down * rng.randf_range(0.22, 0.3), low + lift, yaw)
+					if green and spill != "" and rng.randf() < 0.7:
+						_lay(out, rng, spill, mid - down * 0.06, high + lift, yaw)
+					continue
+				for d: Vector2i in [Vector2i.UP, Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT]:
+					var q := p + d
+					var mine := Elev.edge(map, p, d)
+					var rise := Elev.edge(map, q, -d) - mine
+					var along := Vector2(-d.y, d.x) * rng.randf_range(-0.2, 0.2)
+					var kind := ""
+					var reach := 0.0
+					if rise > 0.4:
+						# (a cliff to the south hides its own foot)
+						if not swept and d != Vector2i.DOWN and rng.randf() < 0.55:
+							kind = stone
+							reach = 0.34
+					elif rise < -0.4:
+						if green and spill != "" and rng.randf() < 0.75:
+							kind = spill
+							reach = 0.43
+					elif t in [MapGen.GRASS, MapGen.SAND] and MapGen.get_t(map, q.x, q.y) == MapGen.WATER and rng.randf() < 0.3:
+						kind = shingle
+						reach = 0.34
+					if kind == "":
+						continue
+					var at := mid + Vector2(d) * reach + along
+					# (not out over a rounded-off corner)
+					var height: float = ground.ground_y(at.x, at.y)
+					if not is_finite(height) or absf(height - mine) > 0.25:
+						continue
+					_lay(out, rng, kind, at, height, atan2(d.x, d.y))
+	return out
+
+
+static func _lay(out: Dictionary, rng: RandomNumberGenerator, kind: String, at: Vector2, y: float, yaw: float) -> void:
+	var mesh := cluster(kind, rng.randi_range(0, 1))
+	if not out.has(mesh):
+		out[mesh] = []
+	var basis := Basis(Vector3.UP, yaw + rng.randf_range(-0.2, 0.2)).scaled(Vector3.ONE * rng.randf_range(0.9, 1.3))
+	out[mesh].append(Transform3D(basis, Vector3(at.x, y, at.y)))
+
+
 ## [zone, the side its things lean against (ZERO: none)] of tile p; ["", ZERO] where nothing lies.
 static func _zone(map: Dictionary, p: Vector2i) -> Array:
 	var t := MapGen.get_t(map, p.x, p.y)
@@ -309,6 +395,8 @@ static func cluster(kind: String, variant: int) -> ArrayMesh:
 		"ripples": _ripples(b, rng, col)
 		"coral": _coral(b, rng, col)
 		"reeds": _reeds(b, rng, col)
+		"rubble": _rubble(b, rng, col)
+		"overhang": _overhang(b, rng, col)
 	var mesh: ArrayMesh = b.mesh(_material)
 	_meshes[key] = mesh
 	return mesh
@@ -342,6 +430,29 @@ static func _flat(b, a: Vector3, c: Vector3, d: Vector3, col: Color) -> void:
 	if n.y < 0.0:
 		n = -n
 	b.tri("color", a, c, d, [n], col, n)
+
+
+## Fallen stone along a wall: a few boulders and the chips off them, strung out along x.
+static func _rubble(b, rng: RandomNumberGenerator, col: Color) -> void:
+	for i in rng.randi_range(2, 3):
+		var r := rng.randf_range(0.07, 0.11) * (1.35 if i == 0 else 0.85)
+		var at := Vector3(rng.randf_range(-0.3, 0.3), r * 0.3, rng.randf_range(-0.07, 0.04))
+		b.ellipsoid(at, Vector3(r, r * rng.randf_range(0.6, 0.85), r * rng.randf_range(0.7, 1.0)), _shade(rng, col, 0.12), 6, 4)
+	for i in 4:
+		var r := rng.randf_range(0.022, 0.042)
+		var at := Vector3(rng.randf_range(-0.38, 0.38), r * 0.25, rng.randf_range(0.0, 0.13))
+		b.ellipsoid(at, Vector3(r, r * 0.55, r * rng.randf_range(0.8, 1.2)), _shade(rng, col, 0.14), 5, 3)
+
+
+## Grass spilling over a lip: blades along x that rise and droop away toward +z.
+static func _overhang(b, rng: RandomNumberGenerator, col: Color) -> void:
+	for i in 14:
+		var foot := Vector3(-0.42 + 0.064 * i + rng.randf_range(-0.03, 0.03), -0.01, rng.randf_range(-0.06, 0.01))
+		var crest := foot + Vector3(rng.randf_range(-0.04, 0.04), rng.randf_range(0.06, 0.13), 0.07)
+		var tip := crest + Vector3(rng.randf_range(-0.06, 0.06), -rng.randf_range(0.14, 0.3), rng.randf_range(0.07, 0.14))
+		var tone := _shade(rng, col.lightened(0.12), 0.16)
+		b.tube(foot, crest, 0.026, 0.016, tone, 3, 0.75, false, false)
+		b.cone(crest, tip, 0.022, tone.lightened(0.14), 3)
 
 
 static func _pebbles(b, rng: RandomNumberGenerator, col: Color) -> void:
