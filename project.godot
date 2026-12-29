@@ -13,6 +13,7 @@ config_version=5
 config/name="Ruby Cocoon"
 config/description="Train, merge and battle elemental beasts across twelve towns."
 run/main_scene="res://main.tscn"
+run/print_header.windows.release=false
 config/features=PackedStringArray("4.8", "Forward Plus")
 config/icon="res://icon.png"
 boot_splash/show_image=false

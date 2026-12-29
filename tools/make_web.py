@@ -1,4 +1,4 @@
-"""Builds the web version into build/web/, ready to upload to Cloudflare Pages as it is.
+"""Builds the web version into dist/web/, ready to upload to Cloudflare Pages as it is.
 
   1. Exports the "Web" preset (tools/make_export_presets.py) into build/web_export/.
   2. Gzips the engine (index.wasm) and the game data (index.pck) and stores them as parts under data/, named by
@@ -11,8 +11,8 @@
      parts and the music).
 
 Needs Godot's web export templates and ffmpeg on PATH. Run from the project root:  python tools/make_web.py
-Then upload build/web/ (Cloudflare dashboard > Workers & Pages > Create > Pages > Upload assets), or run
-  npx wrangler pages deploy build/web --project-name rubycoccon
+Then upload dist/web/ (Cloudflare dashboard > Workers & Pages > Create > Pages > Upload assets), or run
+  npx wrangler pages deploy dist/web --project-name rubycoccon
 """
 import gzip
 import argparse
@@ -24,12 +24,12 @@ import subprocess
 
 from PIL import Image
 
-from godot_toolchain import default_godot
+from godot_toolchain import default_godot, dist_dir
 
 GODOT = default_godot()
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 EXPORT = os.path.join(ROOT, 'build', 'web_export')
-OUT = os.path.join(ROOT, 'build', 'web')
+OUT = None
 MUSIC_SRC = os.path.join(ROOT, 'assets', 'audio', 'music')
 MUSIC_CACHE = os.path.join(ROOT, 'build', 'web_music')
 PART = 24 * 1024 * 1024
@@ -147,11 +147,11 @@ def icons(demo=False):
 def main():
     global EXPORT, OUT
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--demo', action='store_true', help='Build the Dustwell demo into build/web_demo/')
+    parser.add_argument('--demo', action='store_true', help='Build the Dustwell demo into dist/web_demo/')
     args = parser.parse_args()
     if args.demo:
         EXPORT = os.path.join(ROOT, 'build', 'web_demo_export')
-        OUT = os.path.join(ROOT, 'build', 'web_demo')
+    OUT = dist_dir() / ('web_demo' if args.demo else 'web')
     export(args.demo)
     shutil.rmtree(OUT, ignore_errors=True)
     os.makedirs(os.path.join(OUT, 'data'))

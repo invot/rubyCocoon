@@ -59,14 +59,26 @@ def engine_version(godot):
 def template_path(godot, filename):
     """Never fall back to another editor version's custom template."""
     version = engine_version(godot)
-    candidates = [ROOT / "build/tools/godot-windows-templates" / version.templates / filename]
+    candidates = [ROOT / "build/tools/godot-windows-templates" / version.templates / filename,
+                  Path(godot).parent / "editor_data/export_templates" / version.templates / filename]
     if os.environ.get("APPDATA"):
         candidates.append(Path(os.environ["APPDATA"]) / "Godot/export_templates" / version.templates / filename)
+    elif os.name != "nt":
+        data = Path(os.environ.get("XDG_DATA_HOME", Path.home() / ".local/share"))
+        candidates.append(data / "godot/export_templates" / version.templates / filename)
     for candidate in candidates:
         if candidate.is_file():
             return candidate
     raise FileNotFoundError(f"Missing {version.templates} template {filename}; checked: " +
                             ", ".join(map(str, candidates)))
+
+
+def dist_dir():
+    """Keep finished packages out of the editor's resource scan."""
+    directory = ROOT / "dist"
+    directory.mkdir(exist_ok=True)
+    (directory / ".gdignore").touch()
+    return directory
 
 
 if __name__ == "__main__":

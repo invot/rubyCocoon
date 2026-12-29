@@ -3,12 +3,20 @@ setlocal EnableExtensions
 cd /d "%~dp0"
 
 rem Builds the Windows x86-64 game with Godot 4.8 beta 3 and the "Windows Desktop" export preset.
-rem Output: build\windows\RubyCocoon.exe and build\windows\RubyCocoon-windows.zip
+rem Output: dist\windows\RubyCocoon.exe and dist\windows\RubyCocoon-windows.zip
 
 set "PRESET=Windows Desktop"
-set "OUTDIR=build\windows"
+set "OUTDIR=dist\windows"
 set "EXE=%OUTDIR%\RubyCocoon.exe"
-set "ZIP=build\windows\RubyCocoon-windows.zip"
+set "ZIP=%OUTDIR%\RubyCocoon-windows.zip"
+
+rem Allow repeat builds, but never mix the release with unrelated files or folders.
+for /f "eol=| delims=" %%F in ('dir /b /a "%OUTDIR%" 2^>nul') do (
+    if /i not "%OUTDIR%\%%F"=="%EXE%" if /i not "%OUTDIR%\%%F"=="%ZIP%" (
+        echo ERROR: Move "%OUTDIR%\%%F" out of the Windows build folder and try again.
+        exit /b 1
+    )
+)
 
 if not defined GODOT (
     for /f "usebackq delims=" %%G in (`python tools\godot_toolchain.py 2^>nul`) do set "GODOT=%%G"
@@ -42,6 +50,9 @@ if not defined TEMPLATE_OK (
     exit /b 1
 )
 
+if not exist "dist" mkdir "dist" || exit /b 1
+if not exist "dist\.gdignore" type nul > "dist\.gdignore" || exit /b 1
+
 echo Using Godot: %GODOT%
 echo Importing assets...
 "%RUNNER%" --headless --path . --import
@@ -62,13 +73,20 @@ if not exist "%EXE%" (
     exit /b 1
 )
 
-rem Pack a single portable zip like the GitHub build.
-powershell -NoProfile -Command "Compress-Archive -Path '%EXE%' -DestinationPath '%ZIP%' -Force"
+rem Reject an unchanged engine template. A scanner may briefly lock a new EXE.
+powershell -NoProfile -Command ^
+    "$ErrorActionPreference = 'Stop';" ^
+    "$info = (Get-Item -LiteralPath $env:EXE).VersionInfo;" ^
+    "if ($info.ProductName -ne 'Ruby Cocoon' -or $info.FileDescription -ne 'Ruby Cocoon') { throw 'Missing Ruby Cocoon Windows resources.' }" ^
+    "for ($attempt = 1; $attempt -le 3; $attempt++) {" ^
+    "    try { Compress-Archive -LiteralPath $env:EXE -DestinationPath $env:ZIP -Force; break }" ^
+    "    catch { if ($attempt -eq 3) { throw }; Start-Sleep -Seconds 1 }" ^
+    "}"
 if errorlevel 1 (
-    echo WARNING: The game built, but the zip could not be made.
-) else (
-    echo Zip: %ZIP%
+    echo ERROR: Windows packaging failed.
+    exit /b 1
 )
+echo Zip: %ZIP%
 
 echo Windows build ready: %EXE%
 exit /b 0

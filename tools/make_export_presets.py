@@ -51,7 +51,7 @@ def unused_models():
 
 
 COMMON = ['music/*', 'output/*', 'ui/Complete_UI_Book_Styles_Pack_Free_v1.0/*', 'ui/DEMO_Fantasy_RPG_UI_doboui/*',
-          'ui/set1/*', 'ui/set2/*', 'ui/seamless patterns/*', 'tools/*', 'build/*', 'manual/*']
+          'ui/set1/*', 'ui/set2/*', 'ui/seamless patterns/*', 'tools/*', 'build/*', 'dist/*', 'manual/*']
 
 # iPhone home-screen support: full-screen launch and the page colour (Godot adds the apple-touch-icon link itself;
 # tools/make_web.py swaps in a square icon and writes the manifest)
@@ -100,7 +100,7 @@ architectures/x86=false
 architectures/x86_64=false
 version/code=1
 version/name="0.1.0"
-package/unique_name="com.rubycocoon.game"
+package/unique_name="com.rubycocoon.x"
 package/name="Ruby Cocoon"
 package/signed=true
 package/app_category=2
@@ -158,9 +158,9 @@ def main():
     used, sfx = unused_sfx()
     n_models, models = unused_models()
     common = COMMON + sfx + models
-    out = HEADER % {'i': 0, 'name': 'Android', 'features': '', 'exclude': ', '.join(common), 'path': 'build/android/RubyCocoon-debug.apk'} + ANDROID
+    out = HEADER % {'i': 0, 'name': 'Android', 'features': '', 'exclude': ', '.join(common), 'path': 'dist/android/RubyCocoon-android.apk'} + ANDROID
     out += '\n' + HEADER % {'i': 1, 'name': 'Web', 'exclude': ', '.join(common + ['assets/audio/music/*']),
-                           'features': '', 'path': 'build/web/index.html'} + WEB % {'head': WEB_HEAD.replace('"', '\\"')}
+                           'features': '', 'path': 'dist/web/index.html'} + WEB % {'head': WEB_HEAD.replace('"', '\\"')}
     # Preserve the hand-configured Windows preset when regenerating the shared exports.
     preset_path = os.path.join(ROOT, 'export_presets.cfg')
     existing = open(preset_path, encoding='utf-8').read() if os.path.exists(preset_path) else ''
@@ -170,7 +170,7 @@ def main():
         out += '\n' + windows.group().replace('[preset.' + windows[1], '[preset.2').rstrip() + '\n'
         demo_index = 3
     out += '\n' + (HEADER % {'i': demo_index, 'name': 'Web', 'features': 'demo', 'exclude': ', '.join(common + ['assets/audio/music/*']),
-                            'path': 'build/web_demo/index.html'}).replace('name="Web"', 'name="Web Demo"') + WEB % {'head': WEB_HEAD.replace('"', '\\"')}
+                            'path': 'dist/web_demo/index.html'}).replace('name="Web"', 'name="Web Demo"') + WEB % {'head': WEB_HEAD.replace('"', '\\"')}
     with open(os.path.join(ROOT, 'export_presets.cfg'), 'w', encoding='utf-8') as f:
         f.write(out)
     print('export_presets.cfg written: %d sfx used (%d left out), %d of %d model files left out'

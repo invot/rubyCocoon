@@ -1,6 +1,7 @@
 .godot/
 *.import
 export/
+/dist/
 build/*
 !build/.gdignore
 /psx/
@@ -49,6 +50,7 @@ __pycache__/
 !/tools/debug/kelpwick_tower.gd
 !/tools/debug/kelpwick_tower.gd.uid
 !/tools/godot_toolchain.py
+!/tools/make_apk.py
 !/tools/make_export_presets.py
 !/tools/make_web.py
 !/tools/run_guarded.py

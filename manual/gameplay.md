@@ -90,7 +90,7 @@ Status and Healing go back to attacking when there's nothing for them to do. The
 
 Draco grows into Dracone, then Dracomni. Existing race ids remain stable; loading an older save translates its appearance and default species name (`RaceDB.canonical_name`: the first roster's names and the interim "Young <species>"/"Guardian <species>" ones) while keeping player nicknames, stats, equipment, moves and progress.
 
-**Size.** Every form is fitted to the shared beast box on import (height 1, or 1.6129 long: `tools/import/import_generated_creatures.gd`), then drawn at its stage's size (`RaceDB.STAGE_SIZE`, 72%, 86% and 100%). Flyers float well clear of the ground and swimmers bob above it (`beast_rig.gd` `hover()`).
+**Size.** Every form is fitted to the shared beast box on import (height 1, or 1.6129 long: `tools/import/import_generated_creatures.gd`; then run `tools/import/lighten_beasts.py`, which brings each model to about 12,000 triangles and keeps the full one in `unused_assets/`), then drawn at its stage's size (`RaceDB.STAGE_SIZE`, 72%, 86% and 100%). Flyers float well clear of the ground and swimmers bob above it (`beast_rig.gd` `hover()`).
 
 ### Growing up
 

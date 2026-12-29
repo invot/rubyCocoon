@@ -39,19 +39,19 @@ godot --path . -- --touch
 
 ### Building it
 
-`python tools/make_web.py` builds a version that runs in the browser into `build/web/`, ready to host on Cloudflare Pages. It needs Godot's web export templates (`web_nothreads_*.zip` in `%APPDATA%\Godot\export_templates\4.8.beta3\`) and ffmpeg.
+`python tools/make_web.py` builds a version that runs in the browser into `dist/web/`, ready to host on Cloudflare Pages. It needs Godot's web export templates (`web_nothreads_*.zip` in `%APPDATA%\Godot\export_templates\4.8.beta3\`) and ffmpeg.
 
 - **Download size:** the compressed first-load payload measured about 122 MB in the 010c build (117 MB of raw pack); the older ~18 MB figure does not describe the current assets. The engine and game data are gzipped and stored as parts under `data/` (Cloudflare Pages takes files of up to 25 MiB); a small script in `index.html` joins and unzips them in the browser. Both exports leave out unused sound effects, unused models and the full-size copies of models that have a `_lo` version (`tools/make_export_presets.py`).
 - **Music on demand:** the web build doesn't contain the music. Each track is a small Ogg file under `music/` (about 1.3 MB) that the game downloads the first time it plays it, then keeps.
 - **Renderer:** Godot's Compatibility renderer (WebGL 2), single-threaded, so it needs no special server headers. It needs Safari / iOS 16.4 or newer (or any current browser).
-- **Local check:** `python -m http.server 8060 --directory build/web`, then open http://localhost:8060.
+- **Local check:** `python -m http.server 8060 --directory dist/web`, then open http://localhost:8060.
 
 ### Deploying
 
-From the Cloudflare dashboard: go to Workers & Pages > Create > Pages > Upload assets, name the project and drop in the `build/web` folder. Or from a terminal (Node.js, after `npx wrangler login`):
+From the Cloudflare dashboard: go to Workers & Pages > Create > Pages > Upload assets, name the project and drop in the `dist/web` folder. Or from a terminal (Node.js, after `npx wrangler login`):
 
 ```sh
-npx wrangler pages deploy build/web --project-name rubycoccon
+npx wrangler pages deploy dist/web --project-name rubycoccon
 ```
 
 The site is then at [rubycoccon.pages.dev](https://rubycoccon.pages.dev). `_headers` caches the data parts forever (their names change whenever the game does) and the music for a week.
@@ -70,7 +70,7 @@ For the isolated overhaul runtime benchmark, run `python tools/perf/vo_web.py ex
 
 The [build workflow](../.github/workflows/windows-build.yml) runs on every push to `main` (the current default branch) or `master`, and can also run manually.
 
-- **Demo steps:** after the full game is published, the same job checks progression and builds `build/web_demo/` with the **Web Demo** preset's baked-in `demo` feature. It deploys to the existing `rubycoccon` Pages project with `--branch=demo`, updating [demo.rubycoccon.pages.dev](https://demo.rubycoccon.pages.dev). It reuses the same Cloudflare secrets as the full build.
+- **Demo steps:** after the full game is published, the same job checks progression and builds `dist/web_demo/` with the **Web Demo** preset's baked-in `demo` feature. It deploys to the existing `rubycoccon` Pages project with `--branch=demo`, updating [demo.rubycoccon.pages.dev](https://demo.rubycoccon.pages.dev). It reuses the same Cloudflare secrets as the full build.
 - **Artifacts:** the demo and full Web packages are separate Actions artifacts (`RubyCocoon-web-demo` and `RubyCocoon-web`). A failed demo check or export prevents that demo deployment.
 - **Full game:** successful runs update the native `latest` release, and runs on `main` also deploy the full Web game to [rubycoccon.pages.dev](https://rubycoccon.pages.dev).
 - **Branch behaviour:** the demo steps update their own Pages alias on `main` or `master`. Manual runs from other branches keep the existing native-release behaviour but do not deploy either Web site. Repository visibility and release access settings are unchanged; the repository and its non-draft releases are currently public.
@@ -84,11 +84,11 @@ The [build workflow](../.github/workflows/windows-build.yml) runs on every push 
 
 ### The demo
 
-- Build locally with `python tools/make_web.py --demo`; the normal command still builds the full Web game into `build/web/`.
+- Build locally with `python tools/make_web.py --demo`; the normal command still builds the full Web game into `dist/web/`.
 - To upload the demo manually using the existing Cloudflare login:
 
   ```sh
-  npx wrangler pages deploy build/web_demo --project-name=rubycoccon --branch=demo
+  npx wrangler pages deploy dist/web_demo --project-name=rubycoccon --branch=demo
   ```
 
 - The demo includes Cocoon Cove, Bellerive, Shellhaven, Kelpwick, Dustwell Oasis, and their interiors and roads. After restoring the river, board with Captain Reed to see the credits or stay to explore and battle freely. The full game continues over the lake to the Mesa Trail and the Scaraba Desert.

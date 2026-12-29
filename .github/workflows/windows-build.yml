@@ -86,16 +86,17 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: RubyCocoon-web
-          path: build/web/
+          path: dist/web/
           if-no-files-found: error
 
       - name: Export for Windows
         run: |
-          mkdir -p build/windows
-          ~/godot/godot --headless --path . --export-release "Windows Desktop" build/windows/RubyCocoon.exe
-          test -s build/windows/RubyCocoon.exe
-          cd build/windows && zip -q -9 ../RubyCocoon-windows.zip RubyCocoon.exe
-          ls -la ../RubyCocoon-windows.zip
+          mkdir -p dist/windows
+          ~/godot/godot --headless --path . --export-release "Windows Desktop" dist/windows/RubyCocoon.exe
+          test -s dist/windows/RubyCocoon.exe
+          cd dist/windows
+          zip -q -9 RubyCocoon-windows.zip RubyCocoon.exe
+          ls -la RubyCocoon-windows.zip
 
       # the phone app "Ruby Cocoon" (com.rubycocoon.x, so it installs beside the original voxel app), signed with
       # the keystore in the ANDROID_KEYSTORE_BASE64 secret (Godot's debug keystore from the computer that builds the
@@ -110,26 +111,17 @@ jobs:
           fi
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.1.0"
           echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/android.keystore"
-          mkdir -p ~/.config/godot build/android
-          printf '[gd_resource type="EditorSettings" format=3]\n\n[resource]\n%s\n%s\n' \
-            "export/android/android_sdk_path = \"$ANDROID_HOME\"" "export/android/java_sdk_path = \"$JAVA_HOME\"" \
-            > ~/.config/godot/editor_settings-${GODOT_VERSION}.tres
-          sed -i -e '/^\[preset.0.options\]/,/^\[preset.1\]/{s/^package\/unique_name=.*/package\/unique_name="com.rubycocoon.x"/;s/^package\/name=.*/package\/name="Ruby Cocoon"/}' \
-            export_presets.cfg
-          # (a debug keystore's alias and password are always these)
-          GODOT_ANDROID_KEYSTORE_RELEASE_PATH="$RUNNER_TEMP/android.keystore" \
-            GODOT_ANDROID_KEYSTORE_RELEASE_USER=androiddebugkey GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD=android \
-            ~/godot/godot --headless --path . --export-release "Android" build/android/RubyCocoon-android.apk
-          test -s build/android/RubyCocoon-android.apk
-          ls -la build/android/RubyCocoon-android.apk
+          GODOT=~/godot/godot \
+            GODOT_ANDROID_KEYSTORE_RELEASE_PATH="$RUNNER_TEMP/android.keystore" \
+            python tools/make_apk.py --skip-import
 
       # the "latest" release always holds the newest build (the one before is replaced)
       - name: Publish as the latest build
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          files=(build/RubyCocoon-windows.zip)
-          [ -s build/android/RubyCocoon-android.apk ] && files+=(build/android/RubyCocoon-android.apk)
+          files=(dist/windows/RubyCocoon-windows.zip)
+          [ -s dist/android/RubyCocoon-android.apk ] && files+=(dist/android/RubyCocoon-android.apk)
           notes="Built from ${GITHUB_SHA::7}: $(git log -1 --format=%s)"
           gh release delete latest --yes --cleanup-tag || true
           # (a full release, marked latest: GitHub's sidebar doesn't show pre-releases)
@@ -155,7 +147,7 @@ jobs:
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          command: pages deploy build/web --project-name=rubycoccon --branch=main
+          command: pages deploy dist/web --project-name=rubycoccon --branch=main
 
       # the public demo, built after the full game so it reuses the import, the quick checks and the tools above
       - name: Check demo progression
@@ -170,7 +162,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: RubyCocoon-web-demo
-          path: build/web_demo/
+          path: dist/web_demo/
           if-no-files-found: error
 
       - name: Deploy demo to Cloudflare Pages
@@ -179,4 +171,4 @@ jobs:
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          command: pages deploy build/web_demo --project-name=rubycoccon --branch=demo
+          command: pages deploy dist/web_demo --project-name=rubycoccon --branch=demo
