@@ -9,14 +9,15 @@ extends "res://scripts/ui/modal.gd"
 ##   ▲ / ▼   move between the beasts; ▲ on the top beast (or on your trainer, once your action is chosen) turns the
 ##           ring anticlockwise, ▼ on the bottom one clockwise (to the next side with a beast standing on it; the
 ##           beasts' choices are then made afresh)
-## You choose your own action first, then each beast's move and target, from the top. When every standing beast has
+## You choose your own actions first (one row each: GameState.trainer_actions, more with crests, never the same one
+## twice, and Watch ends them), then each beast's move and target, from the top. When every standing beast has
 ## its move, the round begins. The floating controls and 3D beasts can be tapped too. In a lesson
 ## (info.lesson) each actor has one thing to pick: ◄ ► stay on it, and the hint says why.
 ##
 ## rows (built by battle.gd) keep their state, so the panel can close for a sub-menu (items, the flute) or a turn of
 ## the ring and open again where it left off. done emits {"kind": "go"} when everything is chosen, {"kind": "rotate",
 ## "dir": -1 / 1}, or {"kind": "sub", "row": i} (the chosen option needs battle.gd's own menu).
-## rows: [{kind: "trainer" | "beast", beast, options: [{label, target, disabled, desc, sub, move}], sel, done,
+## rows, yours first: [{kind: "trainer" | "beast", beast, options: [{label, target, disabled, desc, sub, move, cost}], sel, done,
 ##         target_sel, targets: [{label, ref}], target_all (the move hits every target), pick_kind,
 ##         attack_parent (options and selection while inside Attack), status: "" | "down" | "empty", locked}]
 ## info: {up, down, prompt, lesson}; hooks: {render: Callable(rows, focus, picking), hint: Callable(text), point: Callable(ref),
@@ -39,15 +40,21 @@ func setup(_rows: Array, _info: Dictionary, _focus: int, _targets_for: Callable,
 	rows = _rows
 	info = _info
 	focus = clampi(_focus, 0, rows.size() - 1)
+	mark_used(rows, GameState.trainer_mp)
+	var n := trainer_count(rows)
 	# never open on a beast that can't act (fainted, empty pad, sitting out a practice): the next one that can, else you
-	if focus > 0 and rows[focus].get("status", "") != "":
-		var to := 0
-		for i in range(1, rows.size()):
-			var k := posmod(focus - 1 + i, rows.size() - 1) + 1
+	if focus >= n and rows[focus].get("status", "") != "":
+		var to := _open_trainer_row()
+		for i in range(1, rows.size() - n + 1):
+			var k := n + posmod(focus - n + i, rows.size() - n)
 			if rows[k].get("status", "") == "" and not rows[k].get("done", false):
 				to = k
 				break
 		focus = to
+	# (and never on one, or on a later action of yours, while an earlier action of yours is still to choose)
+	if not _row_enabled(focus):
+		focus = _open_trainer_row()
+	_settle()
 	targets_for = _targets_for
 	hooks = _hooks
 	return self
@@ -102,10 +109,19 @@ func _input(ev: InputEvent) -> void:
 		var refs := rows.map(func(r): return "trainer_self" if r["kind"] == "trainer" else r.get("beast", null))
 		var ref = stage.pick_ref(at, refs)
 		if ref != null:
-			_focus_row(refs.find(ref))
+			var to := refs.find(ref)
+			if rows[to]["kind"] == "trainer":
+				# your model stands for all your rows: from a beast back to your latest one
+				if rows[focus]["kind"] == "trainer":
+					return
+				for k in trainer_count(rows):
+					if _row_enabled(k):
+						to = k
+			_focus_row(to)
 
 
 func _redraw() -> void:
+	mark_used(rows, GameState.trainer_mp)
 	if hooks.has("render"):
 		(hooks["render"] as Callable).call(rows, focus, picking)
 	if hooks.has("option"):
@@ -113,7 +129,7 @@ func _redraw() -> void:
 		var opts: Array = row.get("options", [])
 		(hooks["option"] as Callable).call(row, opts[clampi(int(row.get("sel", 0)), 0, opts.size() - 1)] if not picking and not opts.is_empty() else {})
 	var text := ""
-	if not picking and focus == 0 and not rows[0].get("done", false):
+	if not picking and focus < trainer_count(rows) and not rows[focus].get("done", false):
 		text = String(info.get("prompt", ""))
 	var current: Dictionary = rows[focus]
 	var options: Array = current.get("options", [])
@@ -134,9 +150,100 @@ func _hint(text: String) -> void:
 		(hooks["hint"] as Callable).call(text)
 
 
-## The beasts' choices open once your own action is chosen.
+## Each of your actions opens once the ones before it are chosen (none after Watch); the beasts' choices once
+## yours are all made.
 func _row_enabled(i: int) -> bool:
-	return i == 0 or rows[0].get("done", false)
+	if i >= trainer_count(rows):
+		return trainer_done(rows)
+	for j in i:
+		if not rows[j].get("done", false) or (watches(rows[j]) and not rows[i].get("locked", false)):
+			return false
+	return true
+
+
+# ---------------------------------------------------------------- your actions
+## Your own rows come first, one for each action you get this turn, then the beasts'.
+static func trainer_count(of_rows: Array) -> int:
+	var n := 0
+	while n < of_rows.size() and of_rows[n].get("kind", "") == "trainer":
+		n += 1
+	return n
+
+
+static func _chosen(row: Dictionary) -> Dictionary:
+	var options: Array = row.get("options", [])
+	return options[clampi(int(row.get("sel", 0)), 0, options.size() - 1)] if not options.is_empty() else {}
+
+
+## Watching ends your actions for the turn.
+static func watches(row: Dictionary) -> bool:
+	return row.get("done", false) and String(_chosen(row).get("id", "")) == "watch"
+
+
+## Whether all your actions for the turn are chosen.
+static func trainer_done(of_rows: Array) -> bool:
+	for i in trainer_count(of_rows):
+		if not of_rows[i].get("done", false):
+			return false
+		if watches(of_rows[i]):
+			break
+	return true
+
+
+## What counts as the same action: the weapon's plain shot and each of its elemental attacks are their own.
+static func action_key(o: Dictionary) -> String:
+	var id := String(o.get("id", ""))
+	return id + ":" + String(o["spell"]) if o.has("spell") else id
+
+
+## Greys out, on each of your rows, what another of them already does this turn: the same action again, and attacks
+## the MP left after the others' cannot pay for. ("open": how the option was before this.)
+static func mark_used(of_rows: Array, mp: int) -> void:
+	var n := trainer_count(of_rows)
+	if n < 2:
+		return
+	for i in n:
+		var used := {}
+		var spent := 0
+		for j in n:
+			if j != i and of_rows[j].get("done", false):
+				var c := _chosen(of_rows[j])
+				used[action_key(c)] = true
+				spent += int(c.get("cost", 0))
+			if watches(of_rows[j]):
+				break
+		for o: Dictionary in of_rows[i]["options"]:
+			if not o.has("open"):
+				o["open"] = {"disabled": o.get("disabled", false), "desc": o.get("desc", "")}
+			var why := ""
+			if not o["open"]["disabled"] and String(o.get("id", "")) != "watch":
+				if used.has(action_key(o)):
+					why = "Already used this turn."
+				elif int(o.get("cost", 0)) > maxi(0, mp - spent):
+					why = "Not enough MP: it costs %d, and your other actions leave %d." % [int(o["cost"]), maxi(0, mp - spent)]
+			o["used"] = why != ""
+			o["disabled"] = why != "" or o["open"]["disabled"]
+			o["desc"] = why if why != "" else o["open"]["desc"]
+
+
+## Your first row still to choose (your first row when none is).
+func _open_trainer_row() -> int:
+	for i in trainer_count(rows):
+		if not rows[i].get("done", false):
+			return i if _row_enabled(i) else 0
+	return 0
+
+
+## Arriving on one of your rows still to choose: not on an action another row has taken. It starts on the first
+## that needs no menu (another attack, else Watch).
+func _settle() -> void:
+	mark_used(rows, GameState.trainer_mp)
+	var row: Dictionary = rows[focus]
+	if row.get("kind", "") != "trainer" or row.get("done", false) or not _chosen(row).get("used", false):
+		return
+	var i: int = row["options"].find_custom(func(o): return not o.get("disabled", false) and not o.get("sub", false))
+	if i >= 0:
+		row["sel"] = i
 
 
 # ---------------------------------------------------------------- input
@@ -184,6 +291,7 @@ func _focus_row(i: int) -> void:
 		return
 	picking = false
 	focus = i
+	_settle()
 	Sfx.play("select")
 	_point_row()
 	_redraw()
@@ -239,8 +347,8 @@ func _cycle(dir: int) -> void:
 	_redraw()
 
 
-## ▲ / ▼: to the next beast that can act (skipping empty slots and fainted beasts); past the top or bottom one, turn
-## the ring.
+## ▲ / ▼: between your own actions, then to the next beast that can act (skipping empty slots and fainted beasts);
+## past the top or bottom one, turn the ring.
 func _move(dir: int) -> void:
 	if _choosing_attack() and not picking:
 		return
@@ -248,14 +356,24 @@ func _move(dir: int) -> void:
 		if String(rows[focus].get("pick_kind", "")) == "slot":
 			_cycle(dir)
 		return
-	if focus == 0:
-		if not rows[0].get("done", false):
+	var n := trainer_count(rows)
+	if focus < n:
+		if dir < 0:
+			if focus > 0:
+				_focus_row(focus - 1)
+			elif rows[0].get("done", false):
+				_rotate(dir)
 			return
-		var first := _next_beast(0, 1)
-		if dir > 0 and first > 0:
+		if focus + 1 < n and _row_enabled(focus + 1):
+			_focus_row(focus + 1)
+			return
+		if not trainer_done(rows):
+			return
+		var first := _next_beast(n - 1, 1)
+		if first > 0:
 			_focus_row(first)
 		else:
-			# no beast to go down to, or ▲: the ring turns (even with nobody standing on the side facing the foe)
+			# no beast to go down to: the ring turns (even with nobody standing on the side facing the foe)
 			_rotate(dir)
 		return
 	var nxt := _next_beast(focus, dir)
@@ -265,21 +383,26 @@ func _move(dir: int) -> void:
 	_focus_row(nxt)
 
 
-## Whether ▲ (-1) / ▼ (1) leads anywhere now: to another beast, or a turn of the ring (the pinned bar's hints).
+## Whether ▲ (-1) / ▼ (1) leads anywhere now: to another of your actions or a beast, or a turn of the ring (the pinned
+## bar's hints).
 func can_move(dir: int) -> bool:
-	if picking or _choosing_attack() or closed or not rows[0].get("done", false):
+	if picking or _choosing_attack() or closed:
 		return false
-	if focus == 0 and dir > 0 and _next_beast(0, 1) > 0:
-		return true
-	if focus > 0 and _next_beast(focus, dir) >= 0:
-		return true
-	return String(info.get("up" if dir < 0 else "down", "")) != ""
+	var n := trainer_count(rows)
+	var turn := String(info.get("up" if dir < 0 else "down", "")) != ""
+	if focus < n:
+		if dir < 0:
+			return focus > 0 or (rows[0].get("done", false) and turn)
+		if focus + 1 < n and _row_enabled(focus + 1):
+			return true
+		return trainer_done(rows) and (_next_beast(n - 1, 1) > 0 or turn)
+	return _next_beast(focus, dir) >= 0 or turn
 
 
 ## The next beast's row from `from` in direction `dir` that can act, or -1.
 func _next_beast(from: int, dir: int) -> int:
 	var i := from + dir
-	while i >= 1 and i < rows.size():
+	while i >= trainer_count(rows) and i < rows.size():
 		if rows[i].get("status", "") == "":
 			return i
 		i += dir
@@ -290,14 +413,14 @@ func _rotate(dir: int) -> void:
 	if not rows[0].get("done", false) or String(info.get("up" if dir < 0 else "down", "")) == "":
 		Sfx.play("error")
 		return
-	close({"kind": "rotate", "dir": dir, "focus": 1 if dir < 0 else rows.size() - 1})
+	close({"kind": "rotate", "dir": dir, "focus": trainer_count(rows) if dir < 0 else rows.size() - 1})
 
 
 func _confirm() -> void:
 	if _teaching:
 		return
 	var row: Dictionary = rows[focus]
-	if info.get("rotation_lesson", false) and focus > 0:
+	if info.get("rotation_lesson", false) and focus >= trainer_count(rows):
 		_hint("Try turning the ring first: press up past the top beast, or down past the bottom. The on-screen d-pad works too.")
 		return
 	if not _row_enabled(focus):
@@ -356,6 +479,12 @@ func _confirm() -> void:
 		row["targets"] = []
 	row.erase("act")
 	row["done"] = true
+	if watches(row) and focus < trainer_count(rows):
+		# (watching: any later action picked before is dropped)
+		for k in range(focus + 1, trainer_count(rows)):
+			if not rows[k].get("locked", false):
+				rows[k]["done"] = false
+				rows[k].erase("act")
 	Sfx.play("confirm")
 	_advance()
 
@@ -383,23 +512,28 @@ func _close_attack(row: Dictionary) -> void:
 	_redraw()
 
 
-## After a confirmation: on to the next beast that still needs a move, or begin the round when all are set.
+## After a confirmation: on to your next action, then the next beast that still needs a move, or begin the round
+## when all are set.
 func _advance() -> void:
-	for i in range(1, rows.size()):
-		var k := posmod(focus - 1 + i, rows.size() - 1) + 1 if focus > 0 else i
+	var n := trainer_count(rows)
+	if not trainer_done(rows):
+		focus = _open_trainer_row()
+		_settle()
+		_point_row()
+		_redraw()
+		return
+	var beasts := rows.size() - n
+	for i in beasts:
+		var k := n + (posmod(focus - n + 1 + i, beasts) if focus >= n else i)
 		var r: Dictionary = rows[k]
 		if r.get("status", "") == "" and not r.get("done", false) and not r.get("locked", false):
 			focus = k
 			_point_row()
 			_redraw()
 			return
-	if rows[0].get("done", false):
-		if hooks.has("point"):
-			(hooks["point"] as Callable).call(null)
-		close({"kind": "go", "focus": focus})
-		return
-	focus = 0
-	_redraw()
+	if hooks.has("point"):
+		(hooks["point"] as Callable).call(null)
+	close({"kind": "go", "focus": focus})
 
 
 func _back() -> void:
@@ -421,17 +555,21 @@ func _back() -> void:
 	if row.has("attack_parent"):
 		_close_attack(row)
 		return
-	if focus > 0:
-		# back up to the beast chosen last, or to your own action
-		for k in range(focus - 1, 0, -1):
+	var n := trainer_count(rows)
+	# back up to the beast chosen last
+	if focus >= n:
+		for k in range(focus - 1, n - 1, -1):
 			if rows[k].get("done", false):
 				rows[k]["done"] = false
 				_focus_row(k)
 				return
-		if not rows[0].get("locked", false):
-			rows[0]["done"] = false
+	# or to your own latest action (not one already carried out: a song, an escape that failed)
+	for k in range(mini(focus, n) - 1, -1, -1):
+		if rows[k].get("done", false) and not rows[k].get("locked", false):
+			rows[k]["done"] = false
 			Sfx.play("back")
-			_focus_row(0)
+			_focus_row(k)
 			_redraw()
-		return
-	Sfx.play("error")
+			return
+	if focus < n:
+		Sfx.play("error")

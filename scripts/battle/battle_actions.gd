@@ -310,9 +310,13 @@ func _eff_stat(b, s: String) -> float:
 
 func _resolve(acts: Array) -> void:
 	_select_hud_actor(null)
+	# your own actions share one roll, so several of them keep the order you chose ("seq")
+	var yours := 1000.0 * randf_range(0.9, 1.1)
 	for a in acts:
 		var actor = a.get("actor", null)
 		a["spd"] = (_eff_stat(actor, "spd") if actor != null else 1000.0) * randf_range(0.9, 1.1)
+		if a.has("seq"):
+			a["spd"] = yours - 0.001 * int(a["seq"])
 		if actor != null and float(actor.gear_fx("quick", 0.0)) > randf():
 			a["prio"] = int(a.get("prio", 0)) + 1
 	acts.sort_custom(func(x, y):

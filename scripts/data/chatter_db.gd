@@ -2,6 +2,8 @@ extends RefCounted
 ## Things townsfolk, house residents, trainers and mascots say. Each entry is one short conversation.
 ## "{player}" is replaced with the player's name.
 
+const WorldDB = preload("res://scripts/data/world_db.gd")
+
 ## Anyone, anywhere.
 const QUIRKY := [
 	["I've been practising my 'wild beast appears' sound. BWAAAMP!", "...Did that scare you? It scared ME."],
@@ -106,7 +108,8 @@ const TOWNS := {
 
 ## Gravenmoor's weather and occupation, noticed by the people living in it.
 ## What Scaraba's residents say about the town's trouble, by ScarabaTown.state() (scaraba_town.gd): the first visit,
-## after Valkoog, after the church and after Sable's battle.
+## after Valkoog, after the church and after Sable's battle. Read through scaraba_lines(), which fits the lines to
+## the castle chapter's flags.
 const SCARABA := {
 	"first": ["Lock up your purses. The wind twins are about. The Jackals' handbills are on every post.",
 		"Three caravans gone in one week. Captain Dalton hasn't slept since Tuesday.",
@@ -123,6 +126,44 @@ const SCARABA := {
 		"The north gate's open. The soldiers wave every caravan through now. They seem relieved.",
 		"The twins have started a club. It's for blowing hats off. Membership is two."],
 }
+
+# The Scaraba castle chapter (docs/scaraba-castle-plan.md): what its flags change in Scaraba's talk, the townsfolk's
+# hints and Mom's tips. Each variant shows only once its flag is set (scaraba_lines, hints, mom_tips).
+
+## While Sable is missing (sable_missing): these stand in for every line above that puts her at her arena.
+const SCARABA_SABLE_MISSING := [
+	"Windcaller Sable's missing and her arena's shut. Nobody's seen her at the ringside in days.",
+	"The Jackals say wind wizards are holding Sable out in the desert. That's the Jackals talking, mind.",
+]
+## Once twins_found, until Sable's rescue: in place of the twins going home with their uncle.
+const SCARABA_TWINS_FOUND := "That Dustwell sheriff carries two suppers into the castle storeroom every night. I haven't seen a thing."
+## The castle museum and the Allweavers, once the chapter is under way (leader_missing)...
+const SCARABA_CASTLE := [
+	"Have you been round the castle museum? Buy a ticket at the desk. Five rooms, one for each Allweaver.",
+	"Tielle the Allweaver ruled all Rubia from that castle, a thousand years ago. Now it's got a ticket desk.",
+	"An Allweaver every thousand years, the guide says. My favourite's Juna, with the egg machine. My beast prefers Musa.",
+]
+## ...and once the player has been round it (museum_seen).
+const SCARABA_MUSEUM_SEEN := [
+	"Did you see the fifth placard? Blank as a plate. I stared at it for an hour, in case.",
+	"Tielle got a whole crowd of quarrelling wizards to agree. I can't manage it with two cousins.",
+]
+const SABLE_MISSING_HINTS := [
+	"Scaraba's north gate only opens to trainers who've beaten Windcaller Sable, and Sable's missing. Somebody ought to find her.",
+	"The Jackals say wind wizards have Sable out in the desert. No Sable, no crest, and no way through the north gate.",
+]
+const SABLE_MISSING_TIPS := [
+	["I was watching TV, and the news said Windcaller Sable is missing and her arena's shut. The north gate stays closed until she's home."],
+	["Grandma wants you to know that a gym leader doesn't just wander off. Be careful who you believe about it, sweetie."],
+]
+const TWINS_FOUND_HINTS := [
+	"Looking for the twins? Try the storeroom in the castle. Go gently. They're only eight.",
+	"Inspector Grubb's been slipping into the castle storeroom with two bowls of soup. You didn't hear it from me.",
+]
+const TWINS_FOUND_TIPS := [
+	["Inspector Grubb called me. He says the twins are in the castle storeroom, and please don't tell anyone with a jackal on their jacket."],
+	["Grandma wants you to know that children in a storeroom get cold and hungry. Look in on those twins, and take them something warm."],
+]
 
 const GRAVENMOOR_FOG := [
 	["When did this fog roll into town? I've had the lamps lit since breakfast.", "If you're looking for Old Mort, he's over in the graveyard. He never seems to mind it."],
@@ -238,6 +279,43 @@ const HOME_FOLK := {
 				"We'll have weddings and dances in the church again. Amos says he'll dance. Amos does not dance."]},
 	},
 }
+
+
+## The Jackals have Sable and the player hasn't her crest yet (GameState.crests): her arena is shut.
+static func sable_missing(flags: Dictionary, crests: Array) -> bool:
+	return flags.get("leader_missing", false) and not flags.get("sable_rescued", false) and not crests.has(WorldDB.ARENAS["sundown"]["crest"])
+
+
+## Scaraba's talk now: SCARABA[state] (ScarabaTown.state()), as the castle chapter has changed it.
+static func scaraba_lines(state: String, flags: Dictionary, crests: Array) -> Array:
+	var out: Array = (SCARABA[state] as Array).duplicate()
+	if sable_missing(flags, crests):
+		out = out.filter(func(line: String) -> bool: return not line.contains("Sable")) + SCARABA_SABLE_MISSING
+	if flags.get("twins_found", false) and not flags.get("sable_rescued", false):
+		out = out.filter(func(line: String) -> bool: return not line.begins_with("The twins are home")) + [SCARABA_TWINS_FOUND]
+	if flags.get("leader_missing", false) or flags.get("museum_seen", false):
+		out += SCARABA_CASTLE
+	if flags.get("museum_seen", false):
+		out += SCARABA_MUSEUM_SEEN
+	return out
+
+
+## The townsfolk's hints for a step of the story (HINTS, by Story.next_goal()), as the castle chapter has changed them.
+static func hints(goal: String, flags: Dictionary, crests: Array) -> Array:
+	if goal == "north_gate" and sable_missing(flags, crests):
+		return SABLE_MISSING_HINTS
+	if goal == "twins" and flags.get("twins_found", false):
+		return TWINS_FOUND_HINTS
+	return HINTS.get(goal, [])
+
+
+## Mom's tips for a step of the story (MOM_TIPS), changed the same way.
+static func mom_tips(goal: String, flags: Dictionary, crests: Array) -> Array:
+	if goal == "north_gate" and sable_missing(flags, crests):
+		return SABLE_MISSING_TIPS
+	if goal == "twins" and flags.get("twins_found", false):
+		return TWINS_FOUND_TIPS
+	return MOM_TIPS.get(goal, [])
 
 
 ## What one of HOME_FOLK says now, from the story's flags (a flag id -> bool lookup, as map_loader.gd has them).

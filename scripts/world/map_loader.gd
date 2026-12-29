@@ -1184,6 +1184,9 @@ static func _interior(id: String, flags: Dictionary) -> Dictionary:
 				if npc.has("folk"):
 					# (a named townsperson says what fits the story so far)
 					npc["lines"] = ChatterDB.folk_lines(npc["folk"], flags)
+				if npc.get("kind", "") == "leader":
+					# (an arena master the story has rescued looks themself again)
+					npc["look"] = WorldDB.arena_look(b["town"], flags, npc["look"])
 				# (the first resident on a house's ground floor is the one it's named after)
 				if npc.get("kind", "") == "resident" and b.has("owner") and fl == 1 and not m.has("owner_placed"):
 					npc["name"] = b["owner"]

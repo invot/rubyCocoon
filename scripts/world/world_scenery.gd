@@ -784,7 +784,7 @@ func _plan_houses() -> void:
 			max_h = maxf(4.6, CAM_LOOK_Y + (CAM_OFFSET.y - CAM_LOOK_Y) * (float(gap) + 0.5) / CAM_OFFSET.z)
 		if style in ["roundwood", "resort"]:
 			continue
-		if style == "creole" or style == "frontier" and Frontier.handles(b["shop"]) or style == "adobe" and AdobeTown.handles(b["shop"]):
+		if style == "creole" or style == "frontier" and Frontier.handles(b["shop"]) or style == "adobe" and AdobeTown.handles(b["shop"]) or b.has("shut_text"):
 			# Bellerive's and Dustwell's buildings are their own (creole_builder.gd, frontier_builder.gd): only whether
 			# it's kept low matters here
 			continue
@@ -1269,6 +1269,9 @@ func _building_node(b: Dictionary, style: String) -> Node3D:
 		elif b["shop"] == "kennel":
 			# the roads' kennel barns look the same everywhere, but for a region's paint (barn_builder.gd)
 			node = BarnBuilder.build(b, String(biome.get("id", "coast")))
+		elif b.get("castle", false) or b.get("jackal_base", false):
+			# Scaraba's castle museum and the Jackals' yard (castle_exterior.gd)
+			node = CastleExterior.build(b)
 		elif style == "creole" and not b["shop"] in ["center", "fishery"]:
 			node = Creole.build(b)
 		elif style == "frontier" and Frontier.handles(b["shop"]):

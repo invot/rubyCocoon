@@ -134,7 +134,7 @@ static func call_mom(world) -> void:
 
 ## Mom's next tip for what you're doing now (ChatterDB.MOM_TIPS, by Story.next_goal()): they take turns, call by call.
 static func mom_tip() -> Array:
-	var tips: Array = ChatterDB.MOM_TIPS.get(Story.next_goal(), [])
+	var tips: Array = ChatterDB.mom_tips(Story.next_goal(), GameState.flags, GameState.crests)
 	if tips.is_empty():
 		return []
 	if _tip_turn < 0:

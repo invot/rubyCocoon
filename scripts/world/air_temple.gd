@@ -16,6 +16,8 @@ const Wind = preload("res://scripts/world/wind_puzzle.gd")
 const Pieces = preload("res://scripts/gfx/wind_pieces.gd")
 const VPer = preload("res://scripts/gfx/voxel_person.gd")
 const Elev = preload("res://scripts/world/elevation.gd")
+## the wind temple's plate rooms share these hooks
+const TemplePlates = preload("res://scripts/world/temple_plates.gd")
 
 const AIR_GLOW := Color("#7fe8d0")
 ## The keepers' halls in the order they climb (WorldDB.TEMPLES "air" ["rooms"]), then the chamber, the climb to the
@@ -87,6 +89,8 @@ static func gale(map: Dictionary) -> bool:
 ## A temple room's story objects (Story.extra_npcs): its wind pieces and sand curtain, the keepers round their star,
 ## and the twins.
 static func objects(map: Dictionary) -> Array:
+	if Wind.plate_room(map):
+		return TemplePlates.objects(map)
 	var key := String(map.get("room_key", ""))
 	if not ROOMS.has(key):
 		return []
@@ -170,6 +174,9 @@ static func _piece_node(pc: Dictionary) -> Node3D:
 ## Walking into one of Valkoog's rooms (Story.on_map_enter): the wind drawn and the pieces turning, a chasm's sides, the
 ## keepers' star in the floor; the summit remembered (its door back to the keepers opens from there).
 static func on_enter(world) -> void:
+	if Wind.plate_room(world.map):
+		TemplePlates.on_enter(world)
+		return
 	var key := String(world.map.get("room_key", ""))
 	if not ROOMS.has(key):
 		return
@@ -232,6 +239,9 @@ const INTROS := {
 # ---------------------------------------------------------------- talking
 ## What a room's object does when spoken to (Story.talk).
 static func talk(world, n: Dictionary) -> void:
+	if Wind.plate_room(world.map):
+		await TemplePlates.talk(world, n)
+		return
 	match String(n["id"]):
 		"wind_piece":
 			await _piece_talk(world, n)
@@ -425,6 +435,8 @@ static func _reset(world) -> void:
 ## A step in one of Valkoog's gale rooms (Story.field_guide_on_step): onto a powered updraft, up to its ledge; into a
 ## gale, carried to where it ends. True when the step was taken over.
 static func on_step(world) -> bool:
+	if Wind.plate_room(world.map):
+		return await TemplePlates.on_step(world)
 	if room != String(world.map.get("room_key", "")) or not gale(world.map):
 		return false
 	var p: Vector2i = world.player_pos

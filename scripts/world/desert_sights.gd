@@ -4,7 +4,7 @@ extends RefCounted
 ##   hot_spring    a steaming pool: a soak heals the party (oasis_hot_spring)
 ##   reeds         the reed pool's marker: a quiet line, the oasis found (oasis_reed_pool)
 ##   cactus        the Singing Cactus: it sings only to someone standing beside it facing away (singing_cactus.gd)
-##   shrine        the half-buried shrine's carving: the arch-wizard and the desert's test
+##   shrine        the half-buried shrine's carving: Tielle the Allweaver and the desert's test
 ##   statue        one of the Three Sleeping Statues ("beast": its likeness); they don't wake yet
 ##   star_mark     a star cut on one of Valkoog's landings ("size" 1-6)
 ##   conduit       the gear-iron pipe the wind bared once the air guardian was calmed at Valkoog
@@ -109,7 +109,7 @@ static func talk(world, n: Dictionary) -> void:
 		"shrine":
 			GameState.set_flag("shrine_read")
 			await Story.say(["A shrine, sunk to its shoulders in the sand. A star is cut over its door, and words under it:",
-				"\"The arch-wizard set the winds to keep the way. Let the desert test whoever crosses it: they shall find the way by the star, or not at all.\""])
+				"\"Tielle the Allweaver set the winds to keep the way. Let the desert test whoever crosses it: they shall find the way by the star, or not at all.\""])
 		"statue":
 			await Story.say(["A stone statue of %s, curled up fast asleep. Its eyes are shut tight." % STATUES.get(String(n.get("beast", "")), "a beast"),
 				"There are two more like it nearby. Something tells you they'd wake for the right touch, but not yet."])

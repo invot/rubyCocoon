@@ -18,6 +18,9 @@ extends Node
 ##   relic_quest, relic_sun, relic_moon, relic_earth, ritual_done   - the jungle ritual (raises the earth temple)
 ##   guardian_water/air/fire/earth                 - temple guardians beaten (legendary eggs)
 ##   ghost_merge, got_requiem, nyx_defeated, game_cleared   - Gravenmoor and the Umbral Legion
+##   The Scaraba castle chapter (docs/scaraba-castle-plan.md §2; nothing sets these until the chapter is wired):
+##   leader_missing (Sable is held and her arena shut), museum_seen, jackal_job, castle_dungeon, twins_found,
+##   wind_stone_1, wind_stone_2, dragon_stone, fifth_sage_known, gust_learned, jail_ambush, sable_rescued
 
 const Beasts = preload("res://scripts/core/beasts.gd")
 const BuildEdition = preload("res://scripts/core/build_edition.gd")
@@ -402,7 +405,7 @@ func extra_npcs(map: Dictionary) -> Array:
 				var sd: Dictionary = NORTH_GUARDS[i % NORTH_GUARDS.size()]
 				out.append({"kind": "story", "id": "north_guard", "name": sd["name"], "pos": north_gate[i], "look": sd["look"],
 					"facing": Vector2i(0, 1), "still": true, "blocking": true})
-			out.append({"kind": "story", "id": "sunwall_searcher", "name": "Tracker Inez", "pos": Vector2i(12, 8),
+			out.append({"kind": "story", "id": "sunwall_searcher", "name": "Tracker Inez", "pos": Vector2i(12, 22),
 				"look": RANGER_LOOK, "facing": Vector2i.DOWN, "still": true})
 		"cogsworth":
 			out.append({"kind": "story", "id": "protester", "name": "Tinker Wren", "pos": _at(map, "protester", plaza), "look": PROTESTER_LOOK, "facing": Vector2i(0, 1), "story": true})
@@ -1156,7 +1159,7 @@ func _talk_villager(world, n: Dictionary) -> void:
 		quest = "Seen the posters? Three new trainers, gone off the roads. Folks here won't let their kids past the trough."
 	elif world.map_id == "sundown":
 		# Scaraba's residents talk about what's changed (four states, scaraba_town.gd state())
-		var said: Array = ChatterDB.SCARABA[ScarabaTown.state()]
+		var said: Array = ChatterDB.scaraba_lines(ScarabaTown.state(), GameState.flags, GameState.crests)
 		quest = said[rng.randi_range(0, said.size() - 1)]
 	elif world.map_id == "cogsworth" and not GameState.flag("ceo_defeated"):
 		quest = "Those freight wagons aren't carrying machinery. Wren heard people calling from inside. Gearheart's sentries guard every lift."
@@ -1179,7 +1182,7 @@ func _talk_villager(world, n: Dictionary) -> void:
 	else:
 		lines = ChatterDB.pick(ChatterDB.QUIRKY, rng)
 	# and a casual hint about what to do next (it changes once you've done it)
-	var hints: Array = ChatterDB.HINTS.get(next_goal(), [])
+	var hints: Array = ChatterDB.hints(next_goal(), GameState.flags, GameState.crests)
 	if not hints.is_empty():
 		lines = lines + [hints[rng.randi_range(0, hints.size() - 1)]]
 	await say(ChatterDB.fill(lines, GameState.player_name), n.get("name", ""))
@@ -1936,6 +1939,12 @@ const NORTH_GUARDS := [
 func _north_guard(n: Dictionary) -> void:
 	if GameState.crests.has(WorldDB.ARENAS["sundown"]["crest"]):
 		await north_road_opened(n["name"])
+		return
+	# the castle chapter: Sable is held somewhere, so there is nobody to beat until she is brought home
+	if GameState.flag("leader_missing") and not GameState.flag("sable_rescued"):
+		await say(["Halt. The road north runs through Riposo Valley, and the beasts out there would eat a caravan for breakfast.",
+			"Captain's orders: only trainers strong enough to beat Windcaller Sable go through this gate.",
+			"Only Sable's missing and her arena's shut. Until she's home and you've won her crest, this gate stays closed."], n["name"])
 		return
 	await say(["Halt. The road north runs through Riposo Valley, and the beasts out there would eat a caravan for breakfast.",
 		"Captain's orders: only trainers strong enough to beat Windcaller Sable go through this gate.",
@@ -3459,7 +3468,7 @@ func _air_keeper(n: Dictionary) -> void:
 	GameState.set_flag("met_air_keepers")
 	await say(["You came up through all four of our halls, and the wind let you. That does not happen.",
 		"I am Khepri. These are Amunet, Sethi, Nebet and Ptahmes. We are what is left of the air."], nm_k)
-	await say(["And these two are air mages. Children, and both of them. We have not seen a new one in years. The wind has been quiet since the last arch-wizard died."], nm_k)
+	await say(["And these two are air mages. Children, and both of them. We have not seen a new one in years. The wind has been quiet since the last Allweaver died."], nm_k)
 	await say(["You carry a water stone, and it answers you. Then the air will answer you too, if you ask it. Hold out your hand."], nm_k)
 	if not GameState.has_stone("air"):
 		GameState.receive_item("air_stone")
@@ -3477,7 +3486,8 @@ func _air_keeper(n: Dictionary) -> void:
 	await say(["You hold out the stone. The air in the chamber turns, slow at first, then all at once: a gust runs round the five of them and is gone.",
 		"Sethi's hood blows back. None of them moves to fix it."])
 	await say(["Two elements. In one hand.",
-		"Only an arch-wizard ever did that. The last one died a hundred years ago, and the order broke apart with him and scattered.",
+		"Only one mage ever did that: Tielle the Allweaver, a thousand years ago.",
+		"When that age ended the wizards scattered, and now we are hunted.",
 		"That is why the temples are shut, the songs go unanswered, and trainers are turned away at the doors."], nm_k)
 	await say(["Then go up. Zephyrax sits at the summit, and something has been tapping the wind from below for years. It will fight you before it listens.",
 		"Our singing stones stand by the wall. Learn the Song of Winds, and play it to it once it tires.",
@@ -3491,15 +3501,15 @@ const KEEPER_LINES := [
 	"I have carried a stone forty years and never turned the wind in a closed room. You did it without a word.",
 	"Two elements in one hand. I thought that was a story we told children.",
 	"Don't look at me. I'm not the one who has to explain it to the other temples.",
-	"The last arch-wizard's name was on every door here, and we scratched most of them out. We may have to scratch them back in.",
+	"Tielle's name was on every door here, and we scratched most of them out. We may have to scratch them back in.",
 ]
 
 
 ## Khepri's answers: each one a question the chapter has already put in the player's mouth.
 func _air_questions() -> void:
 	var items := [
-		{"text": "What is an arch-wizard?", "desc": "The title the keepers keep saying."},
-		{"text": "Why a hundred years?", "desc": "The last one, and the scattering."},
+		{"text": "What is an Allweaver?", "desc": "The title the keepers keep saying."},
+		{"text": "Why a thousand years?", "desc": "The prophecy, and the scattering."},
 		{"text": "Why do the temples hide?", "desc": "The order's breaking."},
 		{"text": "What would bring them back?", "desc": "The reunion."},
 		{"text": "What is tapping the wind?", "desc": "The dragon, and the pipe."},
@@ -3509,11 +3519,11 @@ func _air_questions() -> void:
 		var c: int = await UI.choose("Khepri", items, {"width": 560})
 		match c:
 			0:
-				await say(["The one who holds every stone. Not a rank we could give you; the wind decides, and four temples agreeing is a hard thing to argue with.",
-					"If fire and earth answer you as water and air have, the title is already yours. It only wants saying."], "Khepri")
+				await say(["Not a rank we could give you. The old prophecy sends a sage once in a thousand years, to bring whatever Rubia needs just then. Every one of them is an Allweaver.",
+					"There have been four. Tielle, the fourth, mastered every element, brought the quarrelling wizards together and ruled Rubia from Scaraba."], "Khepri")
 			1:
-				await say(["The last arch-wizard died a hundred years ago. Since then no one has held two elements, let alone four.",
-					"The schools each guarded their own root and stopped speaking. That is what 'scattered' means: not gone. Hiding."], "Khepri")
+				await say(["Because that is the prophecy's count. Tielle lived a thousand years ago, so another Allweaver is due.",
+					"After Tielle's age the schools each guarded their own root and stopped speaking. That is what 'scattered' means: not gone. Hiding."], "Khepri")
 			2:
 				await say(["Because the roots are all that is left. A temple is a door on one element, and a door that opens for any mage is a door that opens for the wrong ones.",
 					"The Jackals are the proof. They have been hunting air mages for a year, and they would have found the door if the twins had not gone to ground."], "Khepri")

@@ -48,6 +48,7 @@ const CoveDetails = preload("res://scripts/gfx/cove_details.gd")
 const Creole = preload("res://scripts/gfx/creole_builder.gd")
 const Frontier = preload("res://scripts/gfx/frontier_builder.gd")
 const AdobeTown = preload("res://scripts/gfx/adobe_town.gd")
+const CastleExterior = preload("res://scripts/gfx/castle_exterior.gd")
 ## the trees of a desert town's palm groves (map "palm_groves")
 const PALMS := [["palm", 3], ["palm_bent", 2]]
 const BeastTemple = preload("res://scripts/gfx/beast_temple.gd")

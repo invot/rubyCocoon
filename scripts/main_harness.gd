@@ -66,7 +66,7 @@ func _run_test() -> void:
 		if _test.get("quit", "1") == "1":
 			get_tree().quit()
 		return
-	if scene == "bag-limit" or scene == "bag-actions" or scene == "loading-art" or scene == "item-chests" or scene == "dungeon-export":
+	if scene == "bag-limit" or scene == "bag-actions" or scene == "loading-art" or scene == "item-chests" or scene == "dungeon-export" or scene == "temple-plates":
 		await load("res://tools/debug/%s.gd" % scene.replace("-", "_")).new().run(self, _test)
 		if _test.get("quit", "1") == "1":
 			get_tree().quit()
@@ -1174,6 +1174,10 @@ func _run_test() -> void:
 		# Tam and Saffi as guest combatants, the Air Shield's gauge and warning, the 1 HP guard and a retry room's
 		# refill (--shots= takes the debug battle's screenshots)
 		await load("res://tools/debug/guest_battle.gd").new().run(self, _test)
+	elif scene == "trainer-actions":
+		# your own actions a turn by crests: one command row each, none twice, auto-battle and a round of three
+		# attacks (--shots= takes the three rows' screenshots)
+		await load("res://tools/check_trainer_actions.gd").new().run(self, _test)
 	elif scene == "valkoog":
 		# the air temple end to end: the wind puzzles to the keepers and to the dragon, the summit and its guardian, the
 		# released wind, the conduit's rubbing (--valkoog_shots= takes the floors' screenshots)

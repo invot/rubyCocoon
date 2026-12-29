@@ -521,3 +521,358 @@ static func _box_st(st: SurfaceTool, c: Vector3, s: Vector3) -> void:
 	_quad(st, Vector3(x0, y0, z0), Vector3(x1, y0, z0), Vector3(x1, y1, z0), Vector3(x0, y1, z0), Vector3.FORWARD, Color(0.85, 0.85, 0.85))
 	_quad(st, Vector3(x1, y0, z0), Vector3(x1, y0, z1), Vector3(x1, y1, z1), Vector3(x1, y1, z0), Vector3.RIGHT, Color(0.9, 0.9, 0.9))
 	_quad(st, Vector3(x0, y0, z0), Vector3(x0, y0, z1), Vector3(x0, y1, z1), Vector3(x0, y1, z0), Vector3.LEFT, Color(0.9, 0.9, 0.9))
+
+
+# ---------------------------------------------------------------- the plate rooms (the wind temple)
+## Each plate's colour and symbol, worn by everything it works: its cap, the mouths it shuts, the updrafts it wakes.
+const SYMBOLS := {
+	"sun": {"name": "Sun", "colour": Color("#ffb02a")},
+	"moon": {"name": "Moon", "colour": Color("#8a6cff")},
+	"star": {"name": "Star", "colour": Color("#ff5a66")},
+	"eye": {"name": "Eye", "colour": Color("#e455c8")},
+	"leaf": {"name": "Leaf", "colour": Color("#4cc44a")},
+	"wave": {"name": "Wave", "colour": Color("#2f9cff")},
+}
+const INK := Color("#fff6de")
+## a pillar's band, by its note (1-6)
+const NOTE_COLOURS := [Color("#ff5a66"), Color("#ffb02a"), Color("#4cc44a"), Color("#3fc8d8"), Color("#2f9cff"), Color("#8a6cff")]
+
+static var _column_shader: Shader = null
+
+
+static func symbol_colour(symbol: String) -> Color:
+	return SYMBOLS[symbol]["colour"] if SYMBOLS.has(symbol) else TEAL
+
+
+static func symbol_name(symbol: String) -> String:
+	return String(SYMBOLS[symbol]["name"]) if SYMBOLS.has(symbol) else "Wind"
+
+
+## A symbol's shape as triangles in a 1 x 1 square (x right, y down).
+static func symbol_shape(symbol: String) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	var fan := func(pts: Array, hub: Vector2) -> void:
+		for i in pts.size():
+			out.append_array(PackedVector2Array([hub, pts[i], pts[(i + 1) % pts.size()]]))
+	var ring := func(c: Vector2, r: float, n: int) -> Array:
+		var pts := []
+		for i in n:
+			pts.append(c + Vector2(cos(TAU * i / n), sin(TAU * i / n)) * r)
+		return pts
+	var strip := func(line: Array, w: float) -> void:
+		for i in line.size() - 1:
+			var a: Vector2 = line[i]
+			var b: Vector2 = line[i + 1]
+			var side := (b - a).orthogonal().normalized() * w / 2.0
+			out.append_array(PackedVector2Array([a - side, b - side, b + side, a - side, b + side, a + side]))
+	match symbol:
+		"sun":
+			fan.call(ring.call(Vector2.ZERO, 0.22, 16), Vector2.ZERO)
+			for i in 8:
+				var a := TAU * i / 8.0
+				var d := Vector2(cos(a), sin(a))
+				out.append_array(PackedVector2Array([d * 0.5, d * 0.29 + d.orthogonal() * 0.09, d * 0.29 - d.orthogonal() * 0.09]))
+		"moon":
+			# a crescent: between an outer arc and a shallower inner one that share their tips
+			var outer := []
+			var inner := []
+			for i in 13:
+				var a := lerpf(PI * 0.3, PI * 1.7, i / 12.0)
+				outer.append(Vector2(cos(a), sin(a)) * 0.45)
+				var t: float = i / 12.0
+				var tip0: Vector2 = Vector2(cos(PI * 0.3), sin(PI * 0.3)) * 0.45
+				var tip1: Vector2 = Vector2(cos(PI * 1.7), sin(PI * 1.7)) * 0.45
+				inner.append(tip0.lerp(tip1, t) + Vector2(-0.34 * sin(PI * t), 0))
+			for i in 12:
+				out.append_array(PackedVector2Array([outer[i], outer[i + 1], inner[i + 1], outer[i], inner[i + 1], inner[i]]))
+		"star":
+			var pts := []
+			for i in 10:
+				var a := -PI / 2.0 + TAU * i / 10.0
+				pts.append(Vector2(cos(a), sin(a)) * (0.5 if i % 2 == 0 else 0.21))
+			fan.call(pts, Vector2.ZERO)
+		"eye":
+			var lid := []
+			var under := []
+			for i in 13:
+				var t: float = i / 12.0
+				lid.append(Vector2(lerpf(-0.48, 0.48, t), -0.3 * sin(PI * t)))
+				under.append(Vector2(lerpf(-0.48, 0.48, t), 0.3 * sin(PI * t)))
+			strip.call(lid, 0.1)
+			strip.call(under, 0.1)
+			fan.call(ring.call(Vector2.ZERO, 0.15, 12), Vector2.ZERO)
+		"leaf":
+			# two halves of a blade with the midrib left open between them, and a stalk
+			for side in [-1.0, 1.0]:
+				var pts := [Vector2(side * 0.04, 0.3)]
+				for i in 9:
+					var t: float = i / 8.0
+					pts.append(Vector2(side * (0.04 + 0.3 * sin(PI * t)), lerpf(0.3, -0.46, t)))
+				fan.call(pts, Vector2(side * 0.1, -0.08))
+			strip.call([Vector2(0, 0.28), Vector2(0, 0.5)], 0.09)
+		"wave":
+			for row in [-0.17, 0.17]:
+				var line := []
+				for i in 17:
+					var t: float = i / 16.0
+					line.append(Vector2(lerpf(-0.48, 0.48, t), row - 0.11 * sin(TAU * 1.5 * t)))
+				strip.call(line, 0.13)
+		_:
+			# (the great pinwheel's: a swirl)
+			var line := []
+			for i in 25:
+				var t: float = i / 24.0
+				line.append(Vector2(cos(TAU * 1.7 * t), sin(TAU * 1.7 * t)) * lerpf(0.06, 0.45, t))
+			strip.call(line, 0.11)
+	return out
+
+
+## A symbol lying flat (top towards the back of the room), `size` across, lit so it reads in any light.
+static func symbol(parent: Node3D, name_: String, size: float, at: Vector3, colour: Color, glow := 0.6) -> MeshInstance3D:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for v in symbol_shape(name_):
+		st.set_normal(Vector3.UP)
+		st.add_vertex(Vector3(v.x * size, 0, v.y * size))
+	var mi := MeshInstance3D.new()
+	mi.mesh = st.commit()
+	var m := mat(colour, glow).duplicate() as StandardMaterial3D
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mi.material_override = m
+	mi.position = at
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(mi)
+	return mi
+
+
+## A floor plate: a stone surround and a wide cap in its colour with its symbol; "Cap" sinks when it's held down
+## (press_plate).
+static func plate(sym: String) -> Node3D:
+	var root := Node3D.new()
+	var colour := symbol_colour(sym)
+	_cyl(root, 0.47, 0.5, 0.05, Vector3(0, 0.025, 0), mat(SAND_DARK), 8).rotation.y = PI / 8.0
+	var cap := Node3D.new()
+	cap.name = "Cap"
+	root.add_child(cap)
+	_cyl(cap, 0.38, 0.4, 0.1, Vector3(0, 0.07, 0), mat(colour.darkened(0.1)), 8).rotation.y = PI / 8.0
+	symbol(cap, sym, 0.52, Vector3(0, 0.123, 0), INK, 0.7)
+	return root
+
+
+static func press_plate(node: Node3D, down: bool) -> void:
+	var cap := node.get_node_or_null("Cap") as Node3D
+	if cap != null:
+		cap.position.y = -0.07 if down else 0.0
+
+
+## A mouth in the wall: a sandstone block with a wide dark throat, a bronze "Shutter" that drops over it, and on its
+## lintel a tile for each plate that works it.
+static func hole(d: String, syms: Array) -> Node3D:
+	var root := Node3D.new()
+	var body := Node3D.new()
+	body.rotation.y = yaw(d)
+	root.add_child(body)
+	_box(body, Vector3(1.0, 1.02, 0.56), Vector3(0, 0.51, -0.18), mat(SAND))
+	# (a round mouth: a square one with a glow in it reads as a screen)
+	_cyl(body, 0.38, 0.38, 0.05, Vector3(0, 0.45, 0.11), mat(SAND_DARK), 16).rotation.x = PI / 2.0
+	_cyl(body, 0.31, 0.31, 0.05, Vector3(0, 0.45, 0.125), mat(Color("#20302f")), 16).rotation.x = PI / 2.0
+	var glow := _cyl(body, 0.14, 0.14, 0.02, Vector3(0, 0.45, 0.155), mat(TEAL, 1.4), 12)
+	glow.rotation.x = PI / 2.0
+	glow.name = "Breath"
+	var shutter := Node3D.new()
+	shutter.name = "Shutter"
+	body.add_child(shutter)
+	_cyl(shutter, 0.37, 0.37, 0.05, Vector3(0, 0.45, 0.18), mat(BRONZE), 16).rotation.x = PI / 2.0
+	for i in 3:
+		_box(shutter, Vector3(0.52 if i != 1 else 0.68, 0.05, 0.03), Vector3(0, 0.27 + i * 0.18, 0.215), mat(BRONZE_DARK))
+	# (the lintel leans its tiles back towards the room's camera)
+	var lintel := Node3D.new()
+	lintel.position = Vector3(0, 1.1, -0.02)
+	lintel.rotation.x = 0.35
+	body.add_child(lintel)
+	_box(lintel, Vector3(1.0, 0.12, 0.62), Vector3(0, -0.04, -0.06), mat(SAND_DARK))
+	var n := maxi(1, syms.size())
+	var w := minf(0.46, 0.94 / n)
+	for i in syms.size():
+		var x := (i - (n - 1) / 2.0) * (w + 0.02)
+		_box(lintel, Vector3(w, 0.04, 0.46), Vector3(x, 0.035, -0.02), mat(symbol_colour(syms[i]), 0.25))
+		symbol(lintel, syms[i], w * 0.82, Vector3(x, 0.062, -0.02), INK, 0.7)
+	return root
+
+
+static func shut_hole(node: Node3D, shut: bool) -> void:
+	var shutter := node.find_child("Shutter", true, false) as Node3D
+	var breath := node.find_child("Breath", true, false) as Node3D
+	if shutter != null:
+		shutter.visible = shut
+	if breath != null:
+		breath.visible = not shut
+
+
+## A singing pillar: fluted sandstone with a band in its note's colour and a little mouth that catches the wind. Its
+## "Glow" lights while it sings.
+static func pillar(note: int) -> Node3D:
+	var root := Node3D.new()
+	var colour: Color = NOTE_COLOURS[posmod(note - 1, NOTE_COLOURS.size())]
+	_cyl(root, 0.4, 0.44, 0.16, Vector3(0, 0.08, 0), mat(SAND_DARK), 10)
+	_cyl(root, 0.27, 0.31, 1.35, Vector3(0, 0.83, 0), mat(SAND), 10)
+	_cyl(root, 0.32, 0.32, 0.2, Vector3(0, 1.16, 0), mat(colour, 0.15), 10)
+	_cyl(root, 0.4, 0.32, 0.16, Vector3(0, 1.58, 0), mat(SAND_DARK), 10)
+	_box(root, Vector3(0.14, 0.3, 0.06), Vector3(0, 0.68, 0.29), mat(Color("#20302f")))
+	# as many studs as its note, so it reads without colour
+	for i in note:
+		_ball(root, 0.035, Vector3((i - (note - 1) / 2.0) * 0.08, 1.16, 0.33), mat(INK, 0.5))
+	var glow := Node3D.new()
+	glow.name = "Glow"
+	glow.visible = false
+	root.add_child(glow)
+	_cyl(glow, 0.335, 0.335, 0.22, Vector3(0, 1.16, 0), mat(colour, 2.0), 10)
+	_ball(glow, 0.16, Vector3(0, 1.82, 0), mat(colour, 2.0))
+	return root
+
+
+static func column_material(colour: Color) -> ShaderMaterial:
+	if _column_shader == null:
+		_column_shader = Shader.new()
+		_column_shader.code = """
+shader_type spatial;
+render_mode unshaded, cull_disabled, depth_draw_never, shadows_disabled;
+uniform vec4 sand : source_color = vec4(0.96, 0.84, 0.55, 0.85);
+uniform vec4 tint : source_color = vec4(0.5, 1.0, 0.9, 1.0);
+varying float up;
+float h(float x) { return fract(sin(x * 91.7) * 43758.5); }
+void vertex() { up = clamp(VERTEX.y / 2.6 + 0.5, 0.0, 1.0); }
+void fragment() {
+	float col = floor(UV.x * 24.0);
+	float rise = fract(up * 2.2 - TIME * (1.0 + h(col) * 0.9) + h(col + 3.0));
+	float grain = smoothstep(0.0, 0.12, rise) * smoothstep(0.65, 0.2, rise);
+	float foot = smoothstep(0.35, 0.0, up);
+	ALBEDO = mix(sand.rgb, tint.rgb, clamp(foot + h(col + 7.0) * 0.45, 0.0, 1.0));
+	ALPHA = sand.a * (0.12 + 0.88 * grain + 0.3 * foot) * smoothstep(1.0, 0.45, up);
+}
+"""
+	var m := ShaderMaterial.new()
+	m.shader = _column_shader
+	m.set_shader_parameter("tint", colour)
+	return m
+
+
+## A ribbon wound twice round the column, to turn with spin().
+static func _helix(colour: Color, phase: float) -> MeshInstance3D:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var n := 48
+	for i in n:
+		var q := []
+		for k in [i, i + 1]:
+			var t: float = float(k) / n
+			var a := TAU * 1.6 * t + phase
+			var r := 0.3 + 0.2 * t
+			var wide := 0.13 * sin(PI * t)
+			var at := Vector3(cos(a) * r, 0.15 + 2.2 * t, sin(a) * r)
+			q.append([at, at + Vector3(0, wide, 0)])
+		for v in [q[0][0], q[1][0], q[1][1], q[0][0], q[1][1], q[0][1]]:
+			st.set_normal(Vector3.UP)
+			st.add_vertex(v)
+	var mi := MeshInstance3D.new()
+	mi.mesh = st.commit()
+	var m := StandardMaterial3D.new()
+	m.albedo_color = Color(colour.lightened(0.5), 0.8)
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mi.material_override = m
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.add_to_group("untextured_fx")
+	return mi
+
+
+static func _flat_ring(parent: Node3D, r_in: float, r_out: float, y: float, m: Material) -> MeshInstance3D:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in 32:
+		var a := Vector3(cos(TAU * i / 32.0), 0, sin(TAU * i / 32.0))
+		var b := Vector3(cos(TAU * (i + 1) / 32.0), 0, sin(TAU * (i + 1) / 32.0))
+		_quad(st, a * r_in, b * r_in, b * r_out, a * r_out, Vector3.UP, Color.WHITE)
+	var mi := MeshInstance3D.new()
+	mi.mesh = st.commit()
+	mi.material_override = m
+	mi.position.y = y
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(mi)
+	return mi
+
+
+## A plate room's updraft. Asleep, only its floor ring (in its plate's colour, the symbol in the middle). Awake ("Awake"
+## shown): a column of rising sand with ribbons turning in it, and for each way it can carry you an arrow at the ring,
+## a dotted arc and a ghost mark on the landing tile. `ways`: [[way (Vector2i), landing offset in world units]...].
+func lift_vent(sym: String, ways: Array) -> Node3D:
+	var root := Node3D.new()
+	var colour := symbol_colour(sym)
+	var lit := mat(colour, 0.9)
+	_cyl(root, 0.36, 0.36, 0.03, Vector3(0, 0.015, 0), mat(Color("#2a3a3a")), 24)
+	_flat_ring(root, 0.37, 0.49, 0.045, lit)
+	symbol(root, sym, 0.46, Vector3(0, 0.05, 0), colour, 0.9)
+	var up := Node3D.new()
+	up.name = "Awake"
+	up.visible = false
+	root.add_child(up)
+	var column := MeshInstance3D.new()
+	var cm := CylinderMesh.new()
+	cm.top_radius = 0.52
+	cm.bottom_radius = 0.4
+	cm.height = 2.6
+	cm.radial_segments = 20
+	cm.rings = 6
+	cm.cap_top = false
+	cm.cap_bottom = false
+	column.mesh = cm
+	column.material_override = column_material(colour)
+	column.position.y = 1.3
+	column.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	column.add_to_group("untextured_fx")
+	up.add_child(column)
+	for i in 3:
+		var ribbon := _helix(colour, TAU * i / 3.0)
+		up.add_child(ribbon)
+		spin(ribbon, 1, -0.7)
+	var ghost := StandardMaterial3D.new()
+	ghost.albedo_color = Color(colour, 0.6)
+	ghost.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	ghost.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	ghost.cull_mode = BaseMaterial3D.CULL_DISABLED
+	for w in ways:
+		var d := Vector2(w[0])
+		var to: Vector3 = w[1]
+		var dir := Vector3(d.x, 0, d.y)
+		var side := Vector3(-d.y, 0, d.x)
+		# the arrow: a fat chevron just past the ring, pointing the way you'll go
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		for half in [-1.0, 1.0]:
+			_quad(st, dir * 0.84, dir * 0.55 + side * half * 0.3, dir * 0.4 + side * half * 0.3, dir * 0.66, Vector3.UP, Color.WHITE)
+		var arrow := MeshInstance3D.new()
+		arrow.mesh = st.commit()
+		arrow.material_override = lit
+		arrow.position.y = 0.07
+		arrow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		up.add_child(arrow)
+		# the arc of your flight, in dots
+		for i in range(1, 8):
+			var t := i / 8.0
+			var at := to * t + Vector3(0, 0.3 + sin(PI * t) * 1.2, 0)
+			_ball(up, 0.06 + 0.02 * sin(PI * t), at, ghost).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		# the ghost mark where you'll land
+		var mark := Node3D.new()
+		mark.position = to
+		up.add_child(mark)
+		_flat_ring(mark, 0.3, 0.42, 0.06, ghost)
+		_flat_ring(mark, 0.0, 0.3, 0.055, ghost).transparency = 0.6
+		symbol(mark, sym, 0.36, Vector3(0, 0.07, 0), INK, 0.6)
+	return root
+
+
+static func wake_vent(node: Node3D, awake: bool) -> void:
+	var up := node.get_node_or_null("Awake") as Node3D
+	if up != null:
+		up.visible = awake

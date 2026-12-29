@@ -17,6 +17,15 @@ extends RefCounted
 ##           spins and no wind feeds it.
 ##   gale    (the climb to the dragon): a gale carries anyone who steps into it to where it ends, over chasms (" ")
 ##           and round its vanes; one that ends over a chasm sets you back where you stepped in.
+## A third kind, the plate rooms (the wind temple, docs/wind-pieces-format.md; temple_plates.gd runs them), uses its
+## own pieces and the rules at the foot of this file:
+##   plate     a floor plate, down while the hero or a twin is on it ("symbol": sun moon star eye leaf wave)
+##   hole      a mouth in the wall blowing a stream ("dir", "reach"): shut while any plate in "stop" is down, or, with
+##             "open", shut unless one of those is down. The stream shoves the hero along to its end
+##   updraft   here asleep until a plate or pinwheel in "wake" is on; stepping onto it then carries the hero on in
+##             the way they were walking, to the first floor at 2..."reach" tiles
+##   pillar    a carved pillar that sings its "note" when a stream blows against it
+##   pinwheel  here turned by the hero's Gust, once and for good ("flag"): wakes the updrafts that name it
 const MapGen = preload("res://scripts/world/map_gen.gd")
 
 const DIRS := {"^": Vector2i(0, -1), "v": Vector2i(0, 1), "<": Vector2i(-1, 0), ">": Vector2i(1, 0)}
@@ -26,8 +35,8 @@ const VANE := {"/": {">": "^", "<": "v", "^": ">", "v": "<"}, "\\": {">": "v", "
 ## Pieces wind passes through (turned), and pieces it stops at.
 const PASS := ["fan", "vane"]
 const SINKS := ["pinwheel", "updraft"]
-## Pieces you can stand on (an updraft's grate); every other piece is solid.
-const FLOORED := ["updraft"]
+## Pieces you can stand on (an updraft's grate, a plate); every other piece is solid.
+const FLOORED := ["updraft", "plate"]
 
 
 static func way(d: String) -> Vector2i:
@@ -396,3 +405,298 @@ static func done_test(map: Dictionary, pcs: Dictionary) -> Callable:
 			return false
 	var target: Vector2i = map.get("anchors", {}).get("wind_" + String(r.get("reach", "")), Vector2i(-1, -1))
 	return func(_s: Dictionary, reach: Dictionary) -> bool: return reach.has(target)
+
+
+# ---------------------------------------------------------------- plate rooms
+## A plate room's state is {"hero": tile, "dir": the way the hero last stepped, "twins": [Tam's plate id, Saffi's]
+## ("" while they follow), "slow": [the plate the hero has just stepped off], "turned": {pinwheel id: true}}.
+## The air is a move behind the hero (as in DunGen, where it blows a beat late; no clock here): a plate they step off
+## stays down until their next step or order, and an updraft sets them down safe until then. The written solutions need
+## both: "step off Star into its mouth's path, then send a twin to Star".
+const PLATE_KIND := "plates"
+const HOLE_REACH := 6
+const LIFT_REACH := 4
+
+
+static func plate_room(map: Dictionary) -> bool:
+	return String(rules(map).get("kind", "")) == PLATE_KIND
+
+
+static func plate_state(hero: Vector2i, turned := {}) -> Dictionary:
+	return {"hero": hero, "dir": Vector2i.ZERO, "twins": ["", ""], "slow": [], "turned": turned}
+
+
+## The room's plates, left to right then top to bottom.
+static func plate_ids(pcs: Dictionary) -> Array:
+	var out := pcs.keys().filter(func(id): return String(pcs[id]["kind"]) == "plate")
+	out.sort_custom(func(a, b):
+		var p: Vector2i = pcs[a]["at"]
+		var q: Vector2i = pcs[b]["at"]
+		return p.x < q.x or (p.x == q.x and p.y < q.y))
+	return out
+
+
+## The plates that are down: under the hero or a twin, or still rising behind the hero.
+static func held(pcs: Dictionary, st: Dictionary) -> Dictionary:
+	var out := {}
+	for id in pcs:
+		if String(pcs[id]["kind"]) == "plate" and (pcs[id]["at"] == st["hero"] or String(id) in st["twins"]
+				or String(id) in st["slow"]):
+			out[String(id)] = true
+	return out
+
+
+static func _any_on(ids: Array, down: Dictionary, st: Dictionary) -> bool:
+	for id in ids:
+		if down.has(String(id)) or st["turned"].has(String(id)):
+			return true
+	return false
+
+
+## Whether a hole is blowing.
+static func blowing(pc: Dictionary, down: Dictionary, st: Dictionary) -> bool:
+	if _any_on(pc.get("stop", []), down, st):
+		return false
+	return not pc.has("open") or _any_on(pc["open"], down, st)
+
+
+## Whether an updraft is awake.
+static func awake(pc: Dictionary, down: Dictionary, st: Dictionary) -> bool:
+	return _any_on(pc.get("wake", []), down, st)
+
+
+## The tiles taken up by a plate room's solid pieces (holes, pillars, pinwheels): tile -> id.
+static func plate_solids(pcs: Dictionary) -> Dictionary:
+	var out := {}
+	for id in pcs:
+		if not String(pcs[id]["kind"]) in FLOORED:
+			out[pcs[id]["at"]] = String(id)
+	return out
+
+
+## The holes' streams: {"paths": [{"from": id, "tiles", "dirs"}], "next": {tile: the tile its stream shoves you on to,
+## or itself at the stream's end}, "sung": {pillar id: true}}. A stream runs its "reach" or to the first wall, chasm,
+## doorway out or solid piece.
+static func streams(map: Dictionary, pcs: Dictionary, st: Dictionary) -> Dictionary:
+	var down := held(pcs, st)
+	var solids := plate_solids(pcs)
+	var out := {"paths": [], "next": {}, "sung": {}}
+	for id in pcs:
+		var pc: Dictionary = pcs[id]
+		if String(pc["kind"]) != "hole" or not blowing(pc, down, st):
+			continue
+		var d := way(String(pc.get("dir", "v")))
+		var path := {"from": String(id), "tiles": [], "dirs": []}
+		for i in range(1, int(pc.get("reach", HOLE_REACH)) + 1):
+			var q: Vector2i = pc["at"] + d * i
+			if solids.has(q) and String(pcs[solids[q]]["kind"]) == "pillar":
+				out["sung"][solids[q]] = true
+			if solids.has(q) or solid_tile(map, q) or chasm(map, q):
+				break
+			path["tiles"].append(q)
+			path["dirs"].append(String(pc.get("dir", "v")))
+		var tiles: Array = path["tiles"]
+		for i in tiles.size():
+			if not out["next"].has(tiles[i]):
+				out["next"][tiles[i]] = tiles[mini(i + 1, tiles.size() - 1)]
+		out["paths"].append(path)
+	return out
+
+
+## A gust can drop the hero down a ledge but never push them up one.
+static func can_shove(map: Dictionary, p: Vector2i, q: Vector2i) -> bool:
+	var Elev = load("res://scripts/world/elevation.gd")
+	return Elev.surface(map, q) <= Elev.surface(map, p) + 0.01
+
+
+## Where an updraft at p would set down someone who walked onto it going `d`: the first floor 2..reach tiles on, or p
+## itself where there is none.
+static func landing(map: Dictionary, pcs: Dictionary, p: Vector2i, d: Vector2i, reach := LIFT_REACH) -> Vector2i:
+	var solids := plate_solids(pcs)
+	if d == Vector2i.ZERO:
+		return p
+	for i in range(2, maxi(2, reach) + 1):
+		var t := p + d * i
+		if not (solids.has(t) or solid_tile(map, t) or chasm(map, t) or map.get("exits", {}).has(t)):
+			return t
+	return p
+
+
+## The ways an updraft is worth taking, to draw its arrows and landing marks: [[way, landing tile]...]: from floor on
+## the near side, to somewhere the hero couldn't simply walk straight to.
+static func lift_ways(map: Dictionary, pcs: Dictionary, id: String) -> Array:
+	var out := []
+	var walk := plate_walk(map, pcs)
+	var p: Vector2i = pcs[id]["at"]
+	for d: Vector2i in DIRS.values():
+		if not walk.call(p - d, p):
+			continue
+		var t := landing(map, pcs, p, d, int(pcs[id].get("reach", LIFT_REACH)))
+		if t == p:
+			continue
+		var at := p
+		while at != t and walk.call(at, at + d):
+			at += d
+		if at != t:
+			out.append([d, t])
+	return out
+
+
+static func _updraft_at(pcs: Dictionary, p: Vector2i) -> String:
+	for id in pcs:
+		if String(pcs[id]["kind"]) == "updraft" and pcs[id]["at"] == p:
+			return String(id)
+	return ""
+
+
+## Lets the air act on the hero until all is still: shoved along streams and, when they got here on their own feet
+## (`stepped`), carried once by an awake updraft, which ends it. Returns the new state, with "events": [["blow" or "lift", tile]...].
+static func plate_settle(map: Dictionary, pcs: Dictionary, st: Dictionary, stepped := false) -> Dictionary:
+	var s := {"hero": st["hero"], "dir": st["dir"], "twins": (st["twins"] as Array).duplicate(),
+		"slow": (st["slow"] as Array).duplicate(), "turned": st["turned"], "events": []}
+	for n in 64:
+		var p: Vector2i = s["hero"]
+		var q: Vector2i = streams(map, pcs, s)["next"].get(p, p)
+		if q != p and can_shove(map, p, q):
+			s["hero"] = q
+			s["events"].append(["blow", q])
+			stepped = false
+			continue
+		if stepped:
+			stepped = false
+			var u := _updraft_at(pcs, p)
+			if u != "" and awake(pcs[u], held(pcs, s), s):
+				var t := landing(map, pcs, p, s["dir"], int(pcs[u].get("reach", LIFT_REACH)))
+				if t != p:
+					s["hero"] = t
+					s["events"].append(["lift", t])
+		break
+	return s
+
+
+## The walk test for a plate room (floor_walk with its solid pieces in the way). Twins never block.
+static func plate_walk(map: Dictionary, pcs: Dictionary) -> Callable:
+	return floor_walk(map, plate_solids(pcs))
+
+
+## One step of the hero's, then the air: the new state, or {} where they can't walk.
+static func plate_step(map: Dictionary, pcs: Dictionary, st: Dictionary, d: Vector2i, walk: Callable) -> Dictionary:
+	var p: Vector2i = st["hero"]
+	if not walk.call(p, p + d):
+		return {}
+	var s := st.duplicate()
+	s["hero"] = p + d
+	s["dir"] = d
+	s["slow"] = plate_ids(pcs).filter(func(id): return pcs[id]["at"] == p)
+	return plate_settle(map, pcs, s, true)
+
+
+## Twin `i` (0 Tam, 1 Saffi) sent to plate `id`, or called back with "". A plate can hold only one of them.
+static func plate_send(map: Dictionary, pcs: Dictionary, st: Dictionary, i: int, id: String) -> Dictionary:
+	if id != "" and (not id in plate_ids(pcs) or st["twins"][1 - i] == id):
+		return {}
+	var s := st.duplicate()
+	s["twins"] = (st["twins"] as Array).duplicate()
+	s["twins"][i] = id
+	s["slow"] = []
+	return plate_settle(map, pcs, s, false)
+
+
+## The hero's Gust turns a pinwheel beside them.
+static func plate_turn(map: Dictionary, pcs: Dictionary, st: Dictionary, id: String) -> Dictionary:
+	var s := st.duplicate()
+	s["turned"] = (st["turned"] as Dictionary).duplicate()
+	s["turned"][id] = true
+	s["slow"] = []
+	return plate_settle(map, pcs, s, false)
+
+
+static func _key(st: Dictionary) -> String:
+	var turned: Array = (st["turned"] as Dictionary).keys()
+	turned.sort()
+	return "%s|%s|%s|%s|%s" % [st["hero"], st["twins"][0], st["twins"][1], ",".join(st["slow"]), ",".join(turned)]
+
+
+## Every move from a state: [["step", d] / ["send", twin, plate] / ["turn", pinwheel], new state].
+static func plate_moves(map: Dictionary, pcs: Dictionary, st: Dictionary, walk: Callable, sends := true) -> Array:
+	var out := []
+	for d: Vector2i in DIRS.values():
+		var s := plate_step(map, pcs, st, d, walk)
+		if not s.is_empty():
+			out.append([["step", d], s])
+	if sends:
+		for i in 2:
+			for id in plate_ids(pcs) + [""]:
+				if id != st["twins"][i]:
+					var s := plate_send(map, pcs, st, i, id)
+					if not s.is_empty():
+						out.append([["send", i, id], s])
+	for id in pcs:
+		if String(pcs[id]["kind"]) == "pinwheel" and not st["turned"].has(String(id)):
+			var off: Vector2i = (pcs[id]["at"] as Vector2i) - (st["hero"] as Vector2i)
+			if absi(off.x) + absi(off.y) == 1:
+				out.append([["turn", String(id)], plate_turn(map, pcs, st, String(id))])
+	return out
+
+
+## Tries every state from `start`: {"solved": whether the hero can reach a tile of `goal`, "states": how many there
+## are, "dead": how many of them can no longer reach it, "dead_example": one of those}.
+static func plate_solve(map: Dictionary, pcs: Dictionary, start: Dictionary, goal: Array, sends := true,
+		limit := 40000) -> Dictionary:
+	var walk := plate_walk(map, pcs)
+	var first := plate_settle(map, pcs, start, false)
+	var states := {_key(first): first}
+	var back := {}
+	var queue := [first]
+	var at := 0
+	while at < queue.size() and queue.size() <= limit:
+		var st: Dictionary = queue[at]
+		at += 1
+		var k := _key(st)
+		for move in plate_moves(map, pcs, st, walk, sends):
+			var s: Dictionary = move[1]
+			var k2 := _key(s)
+			if not back.has(k2):
+				back[k2] = []
+			back[k2].append(k)
+			if not states.has(k2):
+				states[k2] = s
+				queue.append(s)
+	var good := {}
+	var todo := []
+	for k in states:
+		if states[k]["hero"] in goal:
+			good[k] = true
+			todo.append(k)
+	while not todo.is_empty():
+		for k in back.get(todo.pop_back(), []):
+			if not good.has(k):
+				good[k] = true
+				todo.append(k)
+	var dead := states.keys().filter(func(k): return not good.has(k))
+	return {"solved": good.has(_key(first)), "states": states.size(), "dead": dead.size(),
+		"dead_example": {} if dead.is_empty() else states[dead[0]], "cut_off": queue.size() > limit}
+
+
+## The hero's shortest walk to `target` with the twins left where they are: {"state": the state on arriving,
+## "steps": [ways], "lifts", "blows"}, or {} when there is none.
+static func plate_path(map: Dictionary, pcs: Dictionary, st: Dictionary, target: Vector2i) -> Dictionary:
+	var walk := plate_walk(map, pcs)
+	var queue := [{"state": st, "steps": [], "lifts": 0, "blows": 0}]
+	var seen := {st["hero"]: true}
+	var at := 0
+	while at < queue.size():
+		var node: Dictionary = queue[at]
+		at += 1
+		if node["state"]["hero"] == target:
+			return node
+		for d: Vector2i in DIRS.values():
+			var s := plate_step(map, pcs, node["state"], d, walk)
+			if s.is_empty() or seen.has(s["hero"]):
+				continue
+			seen[s["hero"]] = true
+			var events: Array = s["events"]
+			queue.append({"state": s, "steps": node["steps"] + [d],
+				"lifts": int(node["lifts"]) + events.filter(func(e): return e[0] == "lift").size(),
+				"blows": int(node["blows"]) + events.filter(func(e): return e[0] == "blow").size()})
+	return {}

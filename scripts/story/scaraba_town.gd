@@ -28,12 +28,12 @@ const JUNIOR_LOOKS := [{"skin": "#c89070", "hair": "#2a1a10", "shirt": "#3a7ab0"
 	{"skin": "#a87050", "hair": "#1a1210", "shirt": "#c8a040", "pants": "#3a4a3a"}]
 const JUNIOR_PLACES := [Vector2i(1, 3), Vector2i(11, 3), Vector2i(11, 4)]
 ## where the Jackals stand just inside the south gate, and how far up the street they walk out of sight
-const GATE_JACKALS := [Vector2i(15, 25), Vector2i(13, 25), Vector2i(16, 25)]
+const GATE_JACKALS := [Vector2i(15, 39), Vector2i(13, 39), Vector2i(16, 39)]
 const GATE_WALK := 10
 ## the den they keep in the adobe house off the south street (sundown building 10, interior_maps.gd "jackal_den"):
 ## the crew's handbill press, their freight and their bedrolls, kept by Rook
 const DEN_AT := Vector2i(3, 2)
-const GRUBB_AT := Vector2i(6, 21)
+const GRUBB_AT := Vector2i(6, 35)
 ## (set by the screenshot test to keep the Jackals standing at the gate without stopping the hero)
 static var hold_gate := false
 
@@ -60,11 +60,11 @@ static func npcs(map: Dictionary) -> Array:
 		if not GameState.flag("grubb_report"):
 			out.append({"kind": "story", "id": "grubb", "name": "Inspector Grubb", "pos": GRUBB_AT, "look": GRUBB_LOOK, "facing": Vector2i(0, 1),
 				"still": true, "story": not GameState.flag("met_grubb")})
-		out.append({"kind": "story", "id": "scaraba_accuser", "name": "Madam Hadiza", "pos": Vector2i(19, 12), "look": ACCUSER_LOOK, "facing": Vector2i(0, 1), "still": true})
-		out.append({"kind": "story", "id": "scaraba_warden", "name": "Gatewarden Omari", "pos": Vector2i(17, 27), "look": WARDEN_LOOK, "facing": Vector2i(-1, 0), "still": true})
-		out.append({"kind": "story", "id": "scaraba_driver", "name": "Caravan Driver Nkem", "pos": Vector2i(25, 12), "look": DRIVER_LOOK, "facing": Vector2i(0, 1), "still": true})
+		out.append({"kind": "story", "id": "scaraba_accuser", "name": "Madam Hadiza", "pos": Vector2i(19, 26), "look": ACCUSER_LOOK, "facing": Vector2i(0, 1), "still": true})
+		out.append({"kind": "story", "id": "scaraba_warden", "name": "Gatewarden Omari", "pos": Vector2i(17, 41), "look": WARDEN_LOOK, "facing": Vector2i(-1, 0), "still": true})
+		out.append({"kind": "story", "id": "scaraba_driver", "name": "Caravan Driver Nkem", "pos": Vector2i(25, 26), "look": DRIVER_LOOK, "facing": Vector2i(0, 1), "still": true})
 		if not GameState.flag("trainers_freed"):
-			out.append({"kind": "story", "id": "scaraba_tamsin", "name": "Tamsin", "pos": Vector2i(27, 12), "look": TAMSIN_LOOK, "facing": Vector2i(0, 1), "still": true,
+			out.append({"kind": "story", "id": "scaraba_tamsin", "name": "Tamsin", "pos": Vector2i(27, 26), "look": TAMSIN_LOOK, "facing": Vector2i(0, 1), "still": true,
 				"story": not GameState.flag("tamsin_lead")})
 	elif parent == "sundown" and map.get("room_key", "") == "arena":
 		if GameState.flag("trainers_freed"):
@@ -236,7 +236,7 @@ static func dalton_briefing() -> void:
 		await Story.say(["If you came up the Mesa Trail and saw anything with that seal on it, I'd want to know. It'd be the first thing I could act on."], dalton)
 	await Story.say(["Why don't I ride out myself? My watch is on the gate and the caravans, every hour of the day, and the Jackals know it.",
 		"And even if I caught a wagon, the law stops at Cogsworth's contracts. Gearheart freight is Gearheart's business, on paper."], dalton)
-	await Story.say(["Valkoog? Nobody guards it. Nobody needs to. The traps have kept everyone out for a hundred years.",
+	await Story.say(["Valkoog? Nobody guards it. Nobody needs to. The traps have kept everyone out for a thousand years.",
 		"If the Jackals think there's treasure in there, let them break their necks finding out. The pyramid can wait until somebody brings me something from inside."], dalton)
 
 
@@ -289,7 +289,7 @@ static func _tamsin() -> void:
 
 
 static func _grubb(world, n: Dictionary) -> void:
-	# after Valkoog and the road fight: the anticlimax. He does not care about arch-wizards; he cares about trainers.
+	# after Valkoog and the road fight: the anticlimax. He does not care about Allweavers; he cares about trainers.
 	if GameState.flag("guardian_air") and GameState.flag("jackals_ambush") and not GameState.flag("grubb_report"):
 		GameState.set_flag("grubb_report")
 		await Story.say(["You're back. The whole town's talking about a wind out of the pyramid, and a fight on the road. I don't care about either.",
@@ -369,7 +369,7 @@ static func on_enter(world) -> void:
 	var in_town: bool = world.map_id in ["sundown", "route5", "valkoog_road"] or String(world.map_id).begins_with("sundown#")
 	if (in_town or (in_dustwell and GameState.flag("grubb_report"))) and GameState.flag("met_twins") and not GameState.flag("twins_home"):
 		_spawn_followers(world)
-	if world.map_id == "sundown" and not GameState.flag("met_jackals") and world.player_pos.y >= 24 and not hold_gate:
+	if world.map_id == "sundown" and not GameState.flag("met_jackals") and world.player_pos.y >= 38 and not hold_gate:
 		await gate_scene(world)
 
 

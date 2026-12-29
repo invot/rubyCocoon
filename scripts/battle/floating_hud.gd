@@ -493,6 +493,37 @@ func _draw_readouts() -> void:
 	_shield_plate("trainer_self", int(GameState.shield), int(GameState.max_shield))
 	if not battle.wild:
 		_shield_plate("foe_trainer", int(battle.foe_shield), int(battle.foe_max_shield))
+	_action_plate()
+
+
+## With more than one action a turn: which one you are choosing ("ACTION 2 OF 3"), under the chooser's bar, with a dot
+## for each (filled once chosen, ringed for this one).
+func _action_plate() -> void:
+	var of := int(row.get("of", 1))
+	if of < 2 or not menu_rect.has_area():
+		return
+	var slot := int(row.get("slot", 0))
+	var font := UIKit.font_bold()
+	var px := UIKit.body_px(LABEL_PX)
+	var label := "ACTION %d OF %d" % [slot + 1, of]
+	var label_w := font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
+	var dots_w := of * ORB_R * 2.0 + (of - 1) * ORB_GAP
+	var size := Vector2(PLATE_PAD * 2.0 + label_w + LABEL_GAP + dots_w, PLATE_PAD * 2.0 + maxf(ORB_R * 2.0, font.get_height(px)))
+	var safe := UIKit.safe_rect(self).grow(-8.0)
+	var at := Vector2(menu_rect.get_center().x - size.x * 0.5, menu_rect.end.y + NAV_GAP * 2.0 + NAV_SIZE)
+	if at.y + size.y > safe.end.y:
+		# no room under the bar: over its ▲
+		at.y = menu_rect.position.y - NAV_GAP * 2.0 - NAV_SIZE - size.y
+	at.x = clampf(at.x, safe.position.x, maxf(safe.position.x, safe.end.x - size.x))
+	var inner := _plate(Rect2(_snap(at), size))
+	var mid_y := inner.get_center().y
+	draw_string(font, _snap(Vector2(inner.position.x, mid_y - font.get_height(px) * 0.5 + font.get_ascent(px))), label, HORIZONTAL_ALIGNMENT_LEFT, -1, px, UIKit.BATTLE_INK)
+	for i in of:
+		var c := Vector2(inner.position.x + label_w + LABEL_GAP + ORB_R + i * (ORB_R * 2.0 + ORB_GAP), mid_y)
+		if i < slot or (i == slot and row.get("done", false)):
+			draw_circle(c, ORB_R - 1.5, UIKit.BATTLE_INK)
+		else:
+			draw_arc(c, ORB_R - 1.5, 0.0, TAU, 20, Color(UIKit.BATTLE_INK, 1.0 if i == slot else 0.4), 2.0 if i == slot else 1.5, true)
 
 
 ## A trainer's shield points: a bold label ("AIR SHIELD" with its count in Valkoog), then an orb for each point

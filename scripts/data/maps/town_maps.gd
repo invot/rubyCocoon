@@ -603,32 +603,55 @@ const MAPS := {
 		# jars, the well), palms in the gardens, and Captain Dalton of the gate watch (Story: sheriff) by the plaza.
 		"style": "adobe",
 		# ("low_at": the west wall just south of the gate out to Valkoog stands low, so it hides nobody in the gateway)
-		"town_wall": {"low_from": 27, "low_at": [[1, 14, 1, 3]]},
+		"town_wall": {"low_from": 41, "low_at": [[1, 28, 1, 3]]},
 		# open desert outside the walls: no houses out there
 		"outskirt_houses": [],
-		"palm_groves": [[2, 2, 40, 27]],
+		"palm_groves": [[2, 2, 40, 41]],
 		# keeps the saved interiors of the old town (arena, Center, houses, shops) in the same order
-		"building_order": [[24, 2], [17, 2], [3, 3], [8, 3], [33, 3], [37, 3], [3, 18], [8, 21], [17, 21], [23, 21], [32, 18], [6, 10]],
+		"building_order": [[24, 16], [17, 16], [3, 17], [8, 17], [33, 17], [37, 17], [3, 32], [8, 35], [17, 35], [23, 35], [32, 32], [6, 24],
+			[19, 2], [37, 34]],
 		# Inspector Grubb's house by the west wall, over the old cistern where Tam and Saffi hide (scaraba_town.gd), and
 		# the Jackals' den in the house off the south street, always open and kept by Rook (interior_maps.gd)
 		"building_looks": {"6": {"name": "Grubb's House", "rooms": ["twins_house", "twins_cistern"], "twins": true},
 			"10": {"name": "The Jackals' Den", "rooms": ["jackal_den"], "public": true},
 			# the dry town well west of the plaza, Dustwell's well model (voxel_buildings.gd _well): its rope ladder climbs
 			# down into a small cave with a chest (interior_maps.gd well_scaraba); "dry", so Dustwell's refill never fills it
-			"11": {"name": "Scaraba Well", "rooms": ["well_scaraba"], "well": true, "dry": true}},
+			"11": {"name": "Scaraba Well", "rooms": ["well_scaraba"], "well": true, "dry": true},
+			# the old castle against the north wall, now a museum of the wizards' age, and the Jackals' walled yard in the
+			# south-east corner (castle_exterior.gd). Both doors stay shut ("shut_text" is said after the knock) until their
+			# rooms are registered (docs/scaraba-castle-plan.md)
+			"12": {"name": "Scaraba Castle Museum", "castle": true, "knockable": true, "yard": true,
+				"shut_text": ["The great doors are barred from the inside.", "A card in the ticket slot says the museum is closed while the exhibits are dusted."]},
+			"13": {"name": "Jackals' Yard", "jackal_base": true, "knockable": true, "yard": true, "shut_voice": "Muffled Voice",
+				"shut_text": ["Password?", "No password? Then nobody's home."]}},
 		# (the last is the west road out to Valkoog, from the plaza's west side to the gate)
-		"prop_clearance": [[2, 6, 40, 2], [14, 2, 2, 28], [29, 13, 2, 11], [2, 24, 40, 2], [5, 21, 1, 3], [34, 21, 1, 3], [20, 12, 4, 2], [0, 11, 15, 3]],
+		"prop_clearance": [[2, 20, 40, 2], [14, 2, 2, 42], [29, 27, 2, 11], [2, 38, 40, 2], [5, 35, 1, 3], [34, 35, 1, 3], [20, 26, 4, 2], [0, 25, 15, 3],
+			[16, 9, 26, 3], [35, 33, 7, 6]],
 		# the trees south of that gate are only thickets (low_trees), so the way out west stays in view
-		"low_trees": [[0, 14, 1, 5]],
+		"low_trees": [[0, 28, 1, 5]],
 		# the market along the plaza's north side, jars by the plaza and the south gate (the well west of the plaza is
 		# building 11, the J plot, with a
 		# little bed of shrubs behind it, as in Dustwell, so nobody stands hidden behind it)
-		"street_props": [[18, 8, "adobe_stall", 1], [20, 8, "adobe_stall", 1], [25, 8, "adobe_stall", 1], [27, 8, "adobe_stall", 1],
-			[16, 10, "adobe_jars", 1], [29, 11, "adobe_jars", 1], [12, 26, "adobe_jars", 1], [36, 26, "adobe_jars", 1]],
+		"street_props": [[18, 22, "adobe_stall", 1], [20, 22, "adobe_stall", 1], [25, 22, "adobe_stall", 1], [27, 22, "adobe_stall", 1],
+			[16, 24, "adobe_jars", 1], [29, 25, "adobe_jars", 1], [12, 40, "adobe_jars", 1], [36, 40, "adobe_jars", 1]],
 		"rows": [
 			"TTTTTTTTTTTTTT,,TTTTTTTTTTTTTTTTTTTTTTTTTTTT",
 			"TWWWWWWWWWWWWW,,WWWWWWWWWWWWWWWWWWWWWWWWWWWT",
-			"TWTttttTtttttt&&.CCCCCC.RRRRRRRRTtttTttttTWT",
+			"TWTTTTTTTttttt&&...MMMMMMMMMMMMMMMMMMMMM..WT",
+			"TWTTTTtttt....,,...MMMMMMMMMMMMMMMMMMMMM..WT",
+			"TWTTtt....tt..,,...MMMMMMMMMMMMMMMMMMMMM..WT",
+			"TWTtt...ff...t,,...MMMMMMMMMMMMMMMMMMMMM..WT",
+			"TWtt...ffff...,,...MMMMMMMMMMMMMMMMMMMMM..WT",
+			"TWt....ffff...,,...MMMMMMMMMMMMMMMMMMMMM..WT",
+			"TWt...f.......,,...MMMMMMMMMMMMMMMMMMMMM..WT",
+			"TWt...........,,::.........+.:............WT",
+			"TWtt..tttt....,,::::::L:::::::::::::L:::..WT",
+			"TWtttt....tttt,,::::::::::::::::::::::::..WT",
+			"TWtttttttttttt,,..ff..........ff......ff..WT",
+			"TWtttttttttttt,,tt..tttt..tttt..tttt..ttttWT",
+			"TWtttttttttttt,,tttttt..tttttttttttt..ttttWT",
+			"TWtttttttttttt,,ttttttttttttttttttttttttttWT",
+			"TWTttttTtttttt,,.CCCCCC.RRRRRRRRTtttTttttTWT",
 			"TW.HHHH.AAAAAT,,.CCCCCC.RRRRRRRR.VVV.HHHH.WT",
 			"TW.HHHH.AAAAA.,,.CCCCCC.RRRRRRRR.VVV.HHHH.WT",
 			"TW.HHHH.AAAAA.,,.CCCCCC.RRRRRRRR.VVV.HHHH.WT",
@@ -646,10 +669,10 @@ const MAPS := {
 			"TWtTtttttTtttt,,ttttttttttttt,,ttTttttTtttWT",
 			"TWtHHHHttttttt,,ttttTtttttTtt,,tHHHHttttttWT",
 			"TWtHHHHtttttTt,,ttttttttttttt,,tHHHHttttttWT",
-			"TWtHHHHttttttt,,tttTttttttttt,,tHHHHttttTtWT",
-			"TW...,..KKKKK.,,.EEEEE.OOOOO.,,...,.......WT",
-			"TW...,..KKKKK.,,.EEEEE.OOOOO.,,...,.......WT",
-			"TW...,..KKKKK.,,.EEEEE.OOOOO.,,...,.......WT",
+			"TWtHHHHttttttt,,tttTttttttttt,,tHHHHtJJJJJWT",
+			"TW...,..KKKKK.,,.EEEEE.OOOOO.,,...,..JJJJJWT",
+			"TW...,..KKKKK.,,.EEEEE.OOOOO.,,...,..JJJJJWT",
+			"TW...,..KKKKK.,,.EEEEE.OOOOO.,,...,.+JJJJJWT",
 			"TW,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,WT",
 			"TW,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,WT",
 			"TW........................................WT",
@@ -663,6 +686,20 @@ const MAPS := {
 		# the walls higher still behind and beside the town
 		"heights": [
 			"22222222222222112222222222222222222222222222",
+			"21111111111111111111111111111111111111111112",
+			"21111111111111111111111111111111111111111112",
+			"21111111111111111111111111111111111111111112",
+			"21111111111111111111111111111111111111111112",
+			"21111111111111111111111111111111111111111112",
+			"21111111111111111111111111111111111111111112",
+			"21111111111111111111111111111111111111111112",
+			"21111111111111111111111111111111111111111112",
+			"21111111111111111111111111111111111111111112",
+			"21111111111111111111111111111111111111111112",
+			"21111111111111111111111111111111111111111112",
+			"21111111111111111111111111111111111111111112",
+			"21111111111111111111111111111111111111111112",
+			"21111111111111111111111111111111111111111112",
 			"21111111111111111111111111111111111111111112",
 			"21111111111111111111111111111111111111111112",
 			"21111111111111111111111111111111111111111112",
@@ -697,6 +734,8 @@ const MAPS := {
 		],
 		"anchors": {"1": "sheriff", "3": "mascot"},
 		"signs": [
+			"Scaraba Castle. No king sits here now: a museum of the days when wizards ruled Rubia. Closed until the halls are ready.",
+			"KEEP OUT. THIS MEANS YOU. Signed, the Jackals.",
 			"Scaraba. Travellers welcome inside the walls. Mind the gate after dark.",
 		],
 		# soldiers of the gate watch stand across the north gate (Story: north_guard) until you beat Windcaller Sable

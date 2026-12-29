@@ -168,6 +168,7 @@ TESTS=(
 	"teacher-gates|-- --scene=teacher-gates --save_dir=res://build/teacher_gates_saves/|TEACHER GATES DONE: 0 problem"
 	"wild-grace|-- --scene=wild-grace --wait=0.3|WILD GRACE DONE: 0 problem"
 	"beast-turn|-- --scene=beast-turn --wait=0.3|BEAST TURN DONE: 0 problem"
+	"trainer-actions|-- --scene=trainer-actions --save_dir=res://build/trainer_actions_saves/ --prefs_path=res://build/trainer_actions_prefs/settings.cfg|TRAINER ACTIONS DONE: 0 problem"
 	"building-fade|-- --scene=building-fade --wait=0.3|BUILDING FADE DONE: 0 problem"
 	"exteriors|-- --scene=exteriors --wait=0.3|EXTERIORS DONE: .* building(s), 0 problem"
 	"arena-entry|-- --scene=arena-entry --wait=0.3|ARENA ENTRY DONE: 0 problem"

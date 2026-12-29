@@ -178,13 +178,26 @@ const ARENAS := {
 	## step above Marina's, close to the Coral Reef's. "intro": what a master says before your first challenge.
 	"kelpwick": {"element": "water", "leader": "Nerissa", "title": "Reef Warden", "team": [[21, 10], [27, 10], [24, 11]], "song": "coral", "flute": "lullaby", "crest": "Coral Crest", "gold": 1300, "look": {"shirt": "#e07a8a", "hair": "#30a0b0"},
 		"intro": "So you want the reef too? Every tourist does. Show me you're a trainer, not a sightseer!"},
-	"sundown": {"element": "air", "leader": "Sable", "title": "Windcaller", "team": [[36, 21], [3, 21], [12, 22]], "song": "reel", "crest": "Spur Crest", "gold": 1800, "look": {"shirt": "#2f7a86", "hair": "#2a1a10", "hat": "#ece2cc"}},
+	"sundown": {"element": "air", "leader": "Sable", "title": "Windcaller", "team": [[36, 21], [3, 21], [12, 22]], "song": "reel", "crest": "Spur Crest", "gold": 1800, "look": {"shirt": "#2f7a86", "hair": "#2a1a10", "hat": "#ece2cc"},
+		# The hat and hair above are her disguise: once rescued (arena_look) she is herself, a bald, hatless wind wizard
+		# (a skirted kit body with no hat, the face she battles with today and the skin she has at her ringside).
+		"rescued_flag": "sable_rescued",
+		"rescued_look": {"model": "tf29", "face_person": 2, "hairdo": 8, "skin": "#6a4028", "eyes": "#4a2e1c", "shirt": "#2f7a86", "pants": "#202028", "shoes": "#3a2a20"}},
 	"copperpick": {"element": "earth", "leader": "Gorran", "title": "Mine Foreman", "team": [[15, 27], [9, 27], [6, 28]], "song": "dirge", "crest": "Ore Crest", "gold": 2400, "look": {"shirt": "#5a6070", "hair": "#806040", "hat": "#e8c040", "outfit": "coat"}},
 	"cogsworth": {"element": "earth", "leader": "Volta", "title": "Chief Engineer", "team": [[30, 33], [0, 33], [12, 34]], "song": "anvil", "flute": "static", "crest": "Cog Crest", "gold": 3000, "look": {"shirt": "#6a4a3a", "hair": "#f0f0f0", "hat": "#c8a040", "outfit": "apron"}},
 	"emberfall": {"element": "fire", "leader": "Brann", "title": "Forgemaster", "team": [[9, 39], [3, 39], [0, 40]], "song": "waltz", "crest": "Flame Crest", "gold": 3800, "look": {"shirt": "#8a2a1e", "hair": "#2a1a10", "outfit": "apron"}},
 	"vinehollow": {"element": "earth", "leader": "Aeris", "title": "Jungle Huntress", "team": [[18, 45], [24, 45], [15, 46]], "song": "fanfare", "flute": "minuet", "crest": "Vine Crest", "gold": 4600, "look": {"shirt": "#4a7a3a", "hair": "#e8e0c0", "outfit": "robe"}},
 	"riverbend": {"element": "water", "leader": "Skye", "title": "River Ranger", "team": [[36, 51], [27, 51], [30, 52]], "song": "anthem", "crest": "River Crest", "gold": 5500, "look": {"shirt": "#3a6ab0", "hair": "#f0d070", "hat": "#3a5a3a"}},
 }
+
+## An arena master's look at this point in the story: `worn` (their "look" above, if nothing is passed) until the
+## arena's "rescued_flag" is set, then their whole "rescued_look", with nothing of `worn` left on it.
+static func arena_look(town: String, flags: Dictionary, worn := {}) -> Dictionary:
+	var a: Dictionary = ARENAS.get(town, {})
+	if a.has("rescued_look") and flags.get(a["rescued_flag"], false):
+		return (a["rescued_look"] as Dictionary).duplicate()
+	return worn if not worn.is_empty() else a.get("look", {})
+
 
 ## Each biome's cliffs (terrain_mesh.gd, terrain.gdshader), after the warm, rounded island cliffs of life-sim games:
 ## "tex" the face's texture (assets/textures/surfaces/cliff_<tex>.png, baked by tools/import/import_cliffs.gd from the cliff

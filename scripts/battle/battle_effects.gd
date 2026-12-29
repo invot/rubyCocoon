@@ -438,8 +438,14 @@ func _trainer_xp() -> void:
 				else ("another beast slot" if GameState.slot_cap() > before_slots else "another shield point")), 1.4)
 
 
-## How many shield points a rival trainer has: none for the weakest, more for strong trainers and bosses.
+## How many shield points a rival trainer has: none for the weakest, more for strong trainers and bosses. A shielded
+## one holds a point more for each action of yours past the first, so an open trainer still lasts more than a turn.
 func _trainer_shield() -> int:
+	var sh := _rank_shield()
+	return sh + _trainer_action_count() - 1 if sh > 0 else 0
+
+
+func _rank_shield() -> int:
 	if trainer.has("shield"):
 		return int(trainer["shield"])
 	if tutorial:

@@ -917,7 +917,7 @@ func _tab_trainer() -> void:
 		_add_row({"text": SLOT_SHORT[slot], "right": ItemDB.item_name(id) if id != "" else "—", "right_width": 190,
 			"act": func(): await Menus.equip_trainer_slot(slot),
 			"detail": func(c): c.add_child(_t_label(ItemDB.get_item(id).get("desc", "Nothing equipped.") if id != "" else "Nothing equipped. %s to equip trainer gear." % _press()))})
-	var hints: Array = Story.ChatterDB.HINTS.get(Story.next_goal(), [])
+	var hints: Array = Story.ChatterDB.hints(Story.next_goal(), GameState.flags, GameState.crests)
 	if not hints.is_empty():
 		_add_row({"text": "Next objective", "detail": func(c): c.add_child(_t_label(hints[0]))})
 	# the spells you know (spell_db.gd), each as your equipped weapon delivers it

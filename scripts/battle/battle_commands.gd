@@ -30,7 +30,7 @@ func _command_phase() -> Array:
 		if result != "" or (_practice != "" and Codex.skipped()):
 			_select_hud_actor(null)
 			return []
-		if rows[0].get("done", false) and not _rows_waiting(rows):
+		if CommandPanel.trainer_done(rows) and not _rows_waiting(rows):
 			break
 		await _codex_gate()
 		await _camera_home()
@@ -68,17 +68,18 @@ func _command_phase() -> Array:
 						await Codex.say(["[happy] That's it! Turning costs no turn. Now choose moves for this side, and keep a standing beast in its middle."])
 						Codex.end_lesson()
 					# a new side: its beasts choose afresh
-					var keep: Dictionary = rows[0]
-					rows = _panel_rows()
-					rows[0] = keep
-				# on to the new side's first beast that can act
-				focus = 1
-				for i in range(1, rows.size()):
-					if rows[i].get("status", "") == "":
-						focus = i
-						break
+					rows = _rows_after_auto(rows)
+				# on to an action of yours still to choose, else the new side's first beast that can act
+				focus = _resume_row(rows)
+				if focus >= CommandPanel.trainer_count(rows):
+					for i in range(focus, rows.size()):
+						if rows[i].get("status", "") == "":
+							focus = i
+							break
 			"sub":
-				var opt: Dictionary = rows[0]["options"][int(rows[0]["sel"])]
+				var at := int(r.get("row", 0))
+				var mine: Dictionary = rows[at]
+				var opt: Dictionary = mine["options"][int(mine["sel"])]
 				match String(opt["id"]):
 					"codex":
 						if await _codex_menu():
@@ -87,39 +88,37 @@ func _command_phase() -> Array:
 						var act := await _choose_item()
 						if not act.is_empty():
 							act["prio"] = 9
-							rows[0]["act"] = act
-							rows[0]["done"] = true
-							focus = 1
+							mine["act"] = act
+							mine["done"] = true
+							focus = _resume_row(rows)
 					"flute":
 						var played: bool = await _flute_flow()
 						if result != "":
 							return []
 						if played:
-							rows[0]["act"] = {"type": "flute"}
-							rows[0]["done"] = true
-							rows[0]["locked"] = true
-							focus = 1
+							mine["act"] = {"type": "flute"}
+							mine["done"] = true
+							mine["locked"] = true
 							# a song may have changed the field: the beasts' targets are chosen afresh
-							var keep2: Dictionary = rows[0]
-							rows = _panel_rows()
-							rows[0] = keep2
+							rows = _rows_after_auto(rows)
+							focus = _resume_row(rows)
 					"summon":
 						var sact := await _summon_flow()
 						if result != "":
 							return []
 						if not sact.is_empty():
-							rows[0]["act"] = sact
-							rows[0]["done"] = true
-							rows[0]["locked"] = true
-							focus = 1
+							mine["act"] = sact
+							mine["done"] = true
+							mine["locked"] = true
+							focus = _resume_row(rows)
 					"run":
 						if await _try_run():
 							result = "run"
 							return []
-						rows[0]["act"] = {"type": "none"}
-						rows[0]["done"] = true
-						rows[0]["locked"] = true
-						focus = 1
+						mine["act"] = {"type": "none"}
+						mine["done"] = true
+						mine["locked"] = true
+						focus = _resume_row(rows)
 					"forfeit":
 						if await UI.ask("Forfeit the battle? It counts as a loss, but you keep your gold."):
 							result = "forfeit"
@@ -130,16 +129,31 @@ func _command_phase() -> Array:
 	return _acts_from_rows(rows)
 
 
+## Your actions this turn: one in a lesson or its practice, else by your crests (GameState.trainer_actions).
+func _trainer_action_count() -> int:
+	return 1 if tutorial or _practice != "" else GameState.trainer_actions()
+
+
+## Where choosing goes on after a menu or a turn of the ring: your first action still to choose, else the beasts.
+func _resume_row(rows: Array) -> int:
+	var n := CommandPanel.trainer_count(rows)
+	if not CommandPanel.trainer_done(rows):
+		for i in n:
+			if not rows[i].get("done", false):
+				return i
+	return n
+
+
 ## True while a standing beast on the active side still needs its move.
 func _rows_waiting(rows: Array) -> bool:
-	for i in range(1, rows.size()):
+	for i in range(CommandPanel.trainer_count(rows), rows.size()):
 		var r: Dictionary = rows[i]
 		if r.get("status", "") == "" and not r.get("done", false):
 			return true
 	return false
 
 
-## The command panel's rows: you, then the three slots of the side facing the foe.
+## The command panel's rows: you (a row for each action you get), then the three slots of the side facing the foe.
 ## (_rows_now: the rows being chosen, so a target list can see what the other beasts have chosen)
 func _panel_rows() -> Array:
 	var rows := []
@@ -190,8 +204,15 @@ func _panel_rows() -> Array:
 			start = i
 			break
 	var mp_line := "   MP %d/%d" % [GameState.trainer_mp, GameState.trainer_max_mp()] if GameState.trainer_mp_unlocked() and not tutorial else ""
-	rows.append({"kind": "trainer", "name": GameState.player_name, "sub": "%sTrainer Lv %d%s" % [shield, GameState.trainer_level, mp_line],
-		"icon": UIKit.tex("tab_trainer"), "options": t_opts, "sel": start, "done": false})
+	var actions := _trainer_action_count()
+	for n in actions:
+		var opts: Array = t_opts.duplicate(true) if n > 0 else t_opts
+		if n > 0:
+			for o in opts:
+				if o["id"] == "watch":
+					o["desc"] = "Use no more actions this turn, and choose your beasts' moves."
+		rows.append({"kind": "trainer", "name": GameState.player_name, "sub": "%sTrainer Lv %d%s" % [shield, GameState.trainer_level, mp_line],
+			"icon": UIKit.tex("tab_trainer"), "options": opts, "sel": start, "done": false, "slot": n, "of": actions})
 	for k in Ring.side_slots(ally_side):
 		var b = ally_ring.get(k, null)
 		if b == null:
@@ -293,7 +314,7 @@ func _weapon_options() -> Array:
 		elif GameState.trainer_mp < cost:
 			warning = "Not enough MP: it costs %d and you have %d." % [cost, GameState.trainer_mp]
 		out.append({"id": "weapon", "weapon": id, "spell": sid, "el": SpellDB.element(sid), "icon": SpellDB.element(sid),
-			"label": SpellDB.attack_name(sid, id), "right": "%d MP" % cost, "target": w.get("target", "enemy"), "disabled": warning != "",
+			"label": SpellDB.attack_name(sid, id), "right": "%d MP" % cost, "cost": cost, "target": w.get("target", "enemy"), "disabled": warning != "",
 			"desc": warning if warning != ""
 				else "%s %s Costs %d MP (you have %d)." % [desc, String(SpellDB.get_spell(sid).get("desc", "")), cost, GameState.trainer_mp]})
 	return out
@@ -638,9 +659,9 @@ func _codex_menu() -> bool:
 
 ## The command rows again after AUTO changed: your own choice stays, the beasts' are filled in or cleared.
 func _rows_after_auto(rows: Array) -> Array:
-	var keep: Dictionary = rows[0]
 	var out := _panel_rows()
-	out[0] = keep
+	for i in mini(CommandPanel.trainer_count(rows), CommandPanel.trainer_count(out)):
+		out[i] = rows[i]
 	return out
 
 
@@ -959,20 +980,24 @@ func _slot_of(r: Dictionary, b) -> int:
 	return -1
 
 
-## Your side's actions from the panel's rows: on your side's turn, your own action goes first.
+## Your side's actions from the panel's rows: on your side's turn, your own actions go first, in the order chosen
+## ("seq": battle_actions.gd _resolve).
 func _acts_from_rows(rows: Array) -> Array:
 	var acts := []
-	var r0: Dictionary = rows[0]
-	if r0.has("act"):
-		acts.append(r0["act"])
-	else:
-		var o: Dictionary = r0["options"][int(r0["sel"])]
-		match String(o["id"]):
-			"weapon":
-				acts.append({"type": "weapon", "weapon": String(o["weapon"]), "spell": String(o.get("spell", "")), "target": _row_ref(r0), "prio": 9})
-			_:
-				acts.append({"type": "none"})
-	for i in range(1, rows.size()):
+	var n := CommandPanel.trainer_count(rows)
+	var watched := false
+	for i in n:
+		var r0: Dictionary = rows[i]
+		# (a single action counts even unconfirmed; past that only what was chosen, and after Watch only what has
+		# already happened)
+		if n > 1 and (not r0.get("done", false) or (watched and not r0.get("locked", false))):
+			continue
+		watched = watched or CommandPanel.watches(r0)
+		var act := _trainer_act(r0)
+		if n > 1:
+			act["seq"] = i
+		acts.append(act)
+	for i in range(n, rows.size()):
 		var r: Dictionary = rows[i]
 		if not r.get("done", false) or r.get("status", "") != "" or r.get("beast", null) == null:
 			continue
@@ -992,6 +1017,15 @@ func _acts_from_rows(rows: Array) -> Array:
 			var ref = "trainer" if tutorial and _tut_round().get("target", "") == "trainer" else _row_ref(r)
 			acts.append({"type": "move", "actor": b, "move": mv, "target": ref, "prio": int(MoveDB.get_move(mv).get("prio", 0))})
 	return acts
+
+
+func _trainer_act(row: Dictionary) -> Dictionary:
+	if row.has("act"):
+		return row["act"]
+	var o: Dictionary = row["options"][int(row["sel"])]
+	if o["id"] == "weapon":
+		return {"type": "weapon", "weapon": String(o["weapon"]), "spell": String(o.get("spell", "")), "target": _row_ref(row), "prio": 9}
+	return {"type": "none"}
 
 
 func _row_ref(r: Dictionary):
@@ -1041,35 +1075,55 @@ func _auto_commands() -> Array:
 		return acts
 	for b in _alive(ally_slots):
 		acts.append(_ai_choose(b))
-	var ta := _auto_trainer_action()
-	if not ta.is_empty():
-		acts.append(ta)
+	acts.append_array(_auto_trainer_actions())
 	return acts
 
 
-func _auto_trainer_action() -> Dictionary:
+## Your actions when the game plays for you: as many as you get this turn, no two the same.
+func _auto_trainer_actions() -> Array:
+	var count := _trainer_action_count()
+	var out := []
 	var foes_alive := _alive(foe_slots)
 	if guardian_b != null and guardian_b.hp > 0 and guardian_b.hp_ratio() <= GUARDIAN_CAPTURE_HP and GameState.knows_song(_guardian_song()):
-		return {"type": "guardian_song", "acc": float(cfg.get("auto_song_acc", 0.85)), "prio": 9}
+		# (alone: another blow could fell the guardian before the song wins it over)
+		return [{"type": "guardian_song", "acc": float(cfg.get("auto_song_acc", 0.85)), "prio": 9}]
 	if cfg.get("auto_summon", "") != "" and not summoned and GameState.shield > 0 and not foes_alive.is_empty():
 		summoned = true
 		GameState.shield -= 1
 		_update_shield()
-		return {"type": "summon", "el": String(cfg["auto_summon"]), "acc": 0.9, "prio": 11}
-	if round_no == 1 and GameState.knows_song("weaken") and not foes_alive.is_empty():
-		return {"type": "player_song", "song": "weaken", "acc": 0.75, "prio": 9}
-	if _side_open("ally") and GameState.item_count("revival_seed") > 0:
+		out.append({"type": "summon", "el": String(cfg["auto_summon"]), "acc": 0.9, "prio": 11})
+	if out.size() < count and round_no == 1 and GameState.knows_song("weaken") and not foes_alive.is_empty():
+		out.append({"type": "player_song", "song": "weaken", "acc": 0.75, "prio": 9})
+	if out.size() < count and _side_open("ally") and GameState.item_count("revival_seed") > 0:
 		var kos := GameState.party.filter(func(x): return x.hp <= 0 and x.slot >= 0)
 		if not kos.is_empty():
-			return {"type": "item", "item": "revival_seed", "target": kos[0], "prio": 9}
+			out.append({"type": "item", "item": "revival_seed", "target": kos[0], "prio": 9})
+	# then attacks: the plain shot, and each elemental attack the MP still pays for
 	# (test runs pick a weapon with --weapon; else the hardest hitter you own)
 	var weapon: String = cfg.get("auto_weapon", GameState.weapons().back())
-	if _side_open("foe"):
-		return {"type": "weapon", "weapon": weapon, "target": "trainer", "prio": 9}
-	if foes_alive.is_empty():
-		return {}
-	foes_alive.sort_custom(func(x, y): return x.hp_ratio() < y.hp_ratio())
-	return {"type": "weapon", "weapon": weapon, "target": foes_alive[0], "prio": 9}
+	var target = "trainer" if _side_open("foe") else null
+	if target == null and not foes_alive.is_empty():
+		foes_alive.sort_custom(func(x, y): return x.hp_ratio() < y.hp_ratio())
+		target = foes_alive[0]
+	if target != null:
+		var spells := [""]
+		if GameState.trainer_mp_unlocked():
+			spells.append_array(GameState.known_spells)
+		var mp := int(GameState.trainer_mp)
+		for sid: String in spells:
+			if out.size() >= count:
+				break
+			var act := {"type": "weapon", "weapon": weapon, "target": target, "prio": 9}
+			if sid != "":
+				if not GameState.has_spell_stone(sid) or SpellDB.mp_cost(sid) > mp:
+					continue
+				mp -= SpellDB.mp_cost(sid)
+				act["spell"] = sid
+			out.append(act)
+	if count > 1:
+		for i in out.size():
+			out[i]["seq"] = i
+	return out
 
 
 ## `el`: the element of what is being aimed (an elemental bomb), for the targets' weak / resist marks.

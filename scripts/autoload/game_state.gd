@@ -134,6 +134,9 @@ func _setup_input() -> void:
 	_bind("run", [KEY_S], [JOY_BUTTON_B])
 	_bind("menu", [KEY_SPACE], [JOY_BUTTON_START])
 	_bind("pause", [KEY_SHIFT], [JOY_BUTTON_BACK])
+	# sending a twin to a plate in the wind temple (ui/twin_send_hud.gd)
+	_bind("send_tam", [KEY_T], [JOY_BUTTON_LEFT_SHOULDER])
+	_bind("send_saffi", [KEY_Y], [JOY_BUTTON_RIGHT_SHOULDER])
 	# flute notes: ←, →, A, B (S on the keyboard), ↑, ↓
 	_bind("flute_1", [KEY_LEFT], [JOY_BUTTON_DPAD_LEFT])
 	_bind("flute_2", [KEY_RIGHT], [JOY_BUTTON_DPAD_RIGHT])
@@ -252,7 +255,7 @@ func new_game(pname: String, look := {}) -> void:
 	song_mastery = {}
 	crests = []
 	# Missing in older saves means the map remains available, as it was before the library.
-	flags = {"world_map": false, "kelpwick_hut": true, "kelpwick_tower_grove": true, "shellhaven_west_marina": true, "scaraba_route": true, "desert_sections": true, "codex_off": false, "has_journal": false}
+	flags = {"world_map": false, "kelpwick_hut": true, "kelpwick_tower_grove": true, "shellhaven_west_marina": true, "scaraba_route": true, "scaraba_castle_rows": true, "desert_sections": true, "codex_off": false, "has_journal": false}
 	flags["nightmare_tool"] = randi_range(0, NIGHTMARE_TOOLS.size() - 1)
 	codex_veteran = false
 	visited = ["caccoon"]
@@ -850,8 +853,18 @@ func egg_chance() -> float:
 
 
 # ---------------------------------------------------------------- progress
+## Every this many crests gives you one more action of your own each battle turn, up to the most.
+const CRESTS_PER_ACTION := 3
+const MAX_TRAINER_ACTIONS := 3
+
+
 func crest_count() -> int:
 	return crests.size()
+
+
+## Your own actions in a battle turn: one, two from 3 crests, three from 6. Your beasts' moves do not change.
+func trainer_actions() -> int:
+	return mini(MAX_TRAINER_ACTIONS, 1 + crest_count() / CRESTS_PER_ACTION)
 
 
 func flag(key: String) -> bool:
@@ -1377,6 +1390,11 @@ func load_game(slot := -2) -> bool:
 	if map_id == "shellhaven" and pos.x >= 0 and not flags.has("shellhaven_west_marina"):
 		pos.x += WorldDB.SHELLHAVEN_WEST_PADDING
 	flags["shellhaven_west_marina"] = true
+	# Scaraba grew 14 rows on its north side for the castle, between the gate and the old streets: a game saved in
+	# town before then moves down with its street (not one standing on the gate, which stayed where it was)
+	if map_id == "sundown" and not flags.has("scaraba_castle_rows") and pos.y >= 2 and not (pos.y == 2 and pos.x in [14, 15]):
+		pos.y += 14
+	flags["scaraba_castle_rows"] = true
 	_scaraba_route()
 	_valkoog_road()
 	_continuous_desert()

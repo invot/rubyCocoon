@@ -936,7 +936,7 @@ func arena_challenge(town: String) -> String:
 	for t in a["team"]:
 		team.append([t[0], int(t[1]) + (6 if beaten else 0), false])
 	await Story.say([String(a.get("intro", "So you're the trainer from Cocoon Cove. Show me your bond with your beasts!")) if not beaten else "Back for more? Let's go!"], leader)
-	var res := await Story.trainer_battle({"name": a["leader"], "cls": a["title"], "team": team, "arena": true, "look": a.get("look", {}),
+	var res := await Story.trainer_battle({"name": a["leader"], "cls": a["title"], "team": team, "arena": true, "look": WorldDB.arena_look(town, GameState.flags),
 		"song": a.get("flute", ""), "flute_skill": 0.85, "encore": a.has("flute"), "boss": true,
 		"reward": int(a["gold"]) if not beaten else int(a["gold"]) / 2, "defeat": "Splendid! You've earned my respect."})
 	if res == "win" and not beaten:
@@ -1421,6 +1421,12 @@ func knock(b: Dictionary, world = null) -> void:
 		await get_tree().create_timer(0.85).timeout
 		await Story.say(["Nobody answers. Something small bumps about inside, then goes very still.",
 			"The sheriff in the wide hat by the door is watching you very carefully."])
+		return
+	# a door shut until its rooms exist says its own piece (Scaraba's castle museum and the Jackals' yard)
+	if b.has("shut_text"):
+		Sfx.play("knock")
+		await get_tree().create_timer(0.85).timeout
+		await Story.say(b["shut_text"], String(b.get("shut_voice", "")))
 		return
 	Sfx.play("knock")
 	await get_tree().create_timer(0.85).timeout

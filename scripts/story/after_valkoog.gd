@@ -15,9 +15,9 @@ const ScarabaTown = preload("res://scripts/story/scaraba_town.gd")
 const AMBUSH_AT := [Vector2i(0, -1), Vector2i(-2, 0), Vector2i(2, 0)]
 ## The parked gate wagon: a driver and his cart inside Scaraba's south gate, and the pair at Reed's west landing.
 ## (TOWN_WAGON and LANDING_WAGON are where the hero steps down, clear of the driver.)
-const TOWN_WAGON := Vector2i(18, 26)
-const TOWN_DRIVER := Vector2i(19, 26)
-const TOWN_CART := Vector2i(20, 26)
+const TOWN_WAGON := Vector2i(18, 40)
+const TOWN_DRIVER := Vector2i(19, 40)
+const TOWN_CART := Vector2i(20, 40)
 const LANDING_WAGON := Vector2i(4, 18)
 const LANDING_DRIVER := Vector2i(3, 18)
 const LANDING_CART := Vector2i(2, 19)
