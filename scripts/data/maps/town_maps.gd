@@ -492,7 +492,7 @@ const MAPS := {
 			[50, 1], [60, 1], [70, 2], [54, 5], [66, 5]],
 		"building_looks": {"1": {"name": "Dustwell Dance Studio", "rooms": ["dance_studio"], "public": true, "frontier": "studio", "words": "DANCE", "paint": "pink"}, "2": {"paint": "orange"}, "3": {"paint": "rose"}, "4": {"paint": "gold"},
 			"5": {"name": "Oasis Saloon", "rooms": ["saloon", "saloon_hall", "saloon_room_a", "saloon_room_b", "saloon_back", "saloon_stage", "saloon_office"], "frontier": "saloon", "paint": "red"},
-			"6": {"name": "Dustwell Jail", "rooms": ["jail"], "frontier": "jail", "paint": "yellow"},
+			"6": {"name": "Dustwell Jail", "rooms": ["jail"], "public": true, "frontier": "jail", "paint": "yellow"},
 			# the town well: climbing down it is the way into the beavers' cave (docs/dustwell-water-arc.md)
 			"7": {"name": "Dustwell Well", "rooms": ["well_main", "well_bever1", "well_cellar", "well_nook", "well_long", "well_crack", "well_bever2", "well_bever3", "well_bever4", "well_hall", "well_bever5", "well_hub", "well_dale", "well_bedroom", "well_spa"], "well": true},
 			# the elemental mages' old church, taken over by bandits who hunt mages: its doors barred, two of them at the
