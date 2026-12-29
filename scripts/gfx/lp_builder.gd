@@ -4,16 +4,10 @@ extends RefCounted
 ## Godot's front faces wind clockwise; every primitive here winds its triangles to face outwards.
 
 var _surf := {}
-var _tex := {}
 var _detail := {}
 
 ## World units one repeat of a fabric texture covers.
 const CLOTH_TILE := 0.3
-
-
-## Triangles added under `key` use `tex` (painted pixel art, sampled sharp) instead of vertex colours.
-func textured(key: String, tex: Texture2D) -> void:
-	_tex[key] = tex
 
 
 ## Triangles added under `key` keep their vertex colours with `tex` (a nearly white fabric weave) over them.
@@ -225,16 +219,9 @@ func mesh(base_mat: Material) -> ArrayMesh:
 			dm.albedo_texture = _detail[key]
 			dm.vertex_color_use_as_albedo = true
 			dm.vertex_color_is_srgb = true
-			dm.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST_WITH_MIPMAPS
+			dm.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 			dm.roughness = 0.95
 			dm.metallic_specular = 0.25
 			mat = dm
-		elif _tex.has(key):
-			var tm := StandardMaterial3D.new()
-			tm.albedo_texture = _tex[key]
-			tm.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST_WITH_MIPMAPS
-			tm.roughness = 0.9
-			tm.metallic_specular = 0.3
-			mat = tm
 		m.surface_set_material(m.get_surface_count() - 1, mat)
 	return m

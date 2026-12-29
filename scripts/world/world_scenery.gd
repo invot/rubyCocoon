@@ -1,4 +1,6 @@
 extends "res://scripts/world/world_landscape.gd"
+
+const GroundDetails = preload("res://scripts/world/ground_details.gd")
 ## Part of world.gd: the grass, trees, rocks and props, and the buildings and bridges.
 
 
@@ -288,7 +290,7 @@ func _cliff_rocks() -> void:
 	var mat := _cliff_rock_mat()
 	for name in by_name:
 		# (no shadows: they stand in deep water, where a shadow barely shows)
-		_multimesh(VA.mesh(name), by_name[name], mat, false)
+		_multimesh(VA.mesh(name), _wander_all(by_name[name]), mat, false)
 
 
 ## A rock in the cliffs' own stone: their texture (CLIFF_LOOKS), laid on from every side, in their colour.
@@ -387,11 +389,30 @@ func _cliff_dressing(by_asset: Dictionary) -> void:
 			elif roll < 0.46:
 				_cactus(by_asset, c3, rng, 0.6, 1.1, true)
 	for v in dry.size():
-		_multimesh(VA.dry_grass(v), dry[v], null, false, VA.WIND_CULL_MARGIN)
+		_multimesh(VA.dry_grass(v), _wander_all(dry[v]), null, false, VA.WIND_CULL_MARGIN)
 	if not fallen.is_empty():
 		var mat := _cliff_rock_mat()
 		for name in fallen:
-			_multimesh(VA.mesh(name), fallen[name], mat, true)
+			_multimesh(VA.mesh(name), _wander_all(fallen[name]), mat, true)
+
+
+## The map's own small things (ground_details.gd): shells, petals, mushrooms, sherds and the rest.
+func _build_details() -> void:
+	var placed := GroundDetails.place(map, map_id, _ground_mesh, Prefs.graphics_quality == "min")
+	for mesh: Mesh in placed:
+		_multimesh(mesh, _wander_all(placed[mesh]), null, false)
+
+
+## The same placements moved sideways with the ground they stand on (terrain_mesh.gd wandered), so what was set
+## along a tile edge lies along the edge as it is drawn.
+func _wander_all(xforms: Array) -> Array:
+	if _ground_mesh == null:
+		return xforms
+	var out := []
+	for xf: Transform3D in xforms:
+		xf.origin = _ground_mesh.wandered(xf.origin)
+		out.append(xf)
+	return out
 
 
 ## Shrubs frame planted beds in single-tile lines. Keep the map's solid footprint: thinning a tutorial
@@ -628,7 +649,7 @@ func _build_scatter() -> void:
 	for i in 3:
 		# grass tufts are too small to need shadows; a dry land's grass (its "straw") is brown, not green
 		var blade: Mesh = VA.straw_grass(i, Color(straws[i % straws.size()])) if not straws.is_empty() else VA.mesh("grass_leaf_%d" % i)
-		_multimesh(blade, _plants_off_paving(blade, tufts[i]), null, false, VA.WIND_CULL_MARGIN)
+		_multimesh(blade, _wander_all(_plants_off_paving(blade, tufts[i])), null, false, VA.WIND_CULL_MARGIN)
 	if map.has("desert_dry_grass") or not dry_scrub.is_empty():
 		var dry := [[], []]
 		var heights := [VA.dry_grass(0).get_aabb().size.y, VA.dry_grass(1).get_aabb().size.y]
@@ -637,19 +658,19 @@ func _build_scatter() -> void:
 			var variant := (p.x + p.y) % 2
 			dry[variant].append(_xf(center, rng.randf() * TAU, rng.randf_range(0.30, 0.56) / float(heights[variant])))
 		for variant in dry.size():
-			_multimesh(VA.dry_grass(variant), dry[variant], null, false, VA.WIND_CULL_MARGIN)
+			_multimesh(VA.dry_grass(variant), _wander_all(dry[variant]), null, false, VA.WIND_CULL_MARGIN)
 	for i in 2:
-		_multimesh(VP.flowers(i), _plants_off_paving(VP.flowers(i), flowers[i]), null, false)
+		_multimesh(VP.flowers(i), _wander_all(_plants_off_paving(VP.flowers(i), flowers[i])), null, false)
 	_shore_rocks(by_asset)
 	_rocky_beaches(by_asset)
 	_cliff_rocks()
 	_cliff_dressing(by_asset)
-	var pads := Shoreline.lily_pads(map, _ground_mesh.ground_y if _ground_mesh else Callable())
+	var pads := _wander_all(Shoreline.lily_pads(map, _ground_mesh.ground_y if _ground_mesh else Callable()))
 	if not pads.is_empty():
 		_multimesh(VP.lily_pad(), pads, null, false, VP.LILY_SWELL_BOUND)
 	_place_ducks(pads)
 	for name in by_asset:
-		_multimesh(VA.mesh(String(name).trim_suffix(SHADOWLESS)), by_asset[name], null, not String(name).ends_with(SHADOWLESS), VA.WIND_CULL_MARGIN)
+		_multimesh(VA.mesh(String(name).trim_suffix(SHADOWLESS)), _wander_all(by_asset[name]), null, not String(name).ends_with(SHADOWLESS), VA.WIND_CULL_MARGIN)
 	var FenceModels = load("res://scripts/gfx/fence_models.gd")
 	var fence_name := "iron_fence" if biome["id"] in ["moor", "quarter"] else "fence"
 	var quay: bool = biome["id"] == "quarter"
@@ -716,6 +737,7 @@ func _build_scatter() -> void:
 		sx.append(_xf(_sign_pos(Vector2i(floori(c.x), floori(c.z)))))
 	_multimesh(VP.signpost(), sx)
 	_multimesh(VP.obstacle("rope_ladder"), ladders, null, false)
+	_build_details()
 
 
 # ================================================================ buildings

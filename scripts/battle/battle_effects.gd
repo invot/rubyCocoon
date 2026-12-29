@@ -596,18 +596,21 @@ func _impact_on(t) -> bool:
 	return (on is Array and (on as Array).has(t)) or (not on is Array and is_same(on, t))
 
 
-## A cloud of soft grey voxel puffs that swell, drift up and fade (a beaten foe vanishing). `size` ~ the beast's height.
+## A cloud of soft grey round puffs that swell, drift up and fade (a beaten foe vanishing). `size` ~ the beast's height.
 func _smoke_puff(pos: Vector3, size: float) -> void:
 	for layer in 2:
 		var p := CPUParticles3D.new()
-		var cube := BoxMesh.new()
-		cube.size = Vector3.ONE * (0.5 if layer == 0 else 0.24) * size
+		var ball := SphereMesh.new()
+		ball.radius = (0.3 if layer == 0 else 0.14) * size
+		ball.height = ball.radius * 2.0
+		ball.radial_segments = 12
+		ball.rings = 6
 		var mat := StandardMaterial3D.new()
 		mat.vertex_color_use_as_albedo = true
 		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		mat.roughness = 1.0
-		cube.material = mat
-		p.mesh = cube
+		ball.material = mat
+		p.mesh = ball
 		p.amount = 22 if layer == 0 else 16
 		p.one_shot = true
 		p.explosiveness = 0.92

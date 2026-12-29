@@ -362,50 +362,50 @@ static func _quad(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector
 static var _emblems := {}
 
 
-## A robe's emblem: the shop's sign icon (voxel_props.gd ICONS) alone, cut out in one colour with a slightly darker
-## edge, a flat square facing +z.
+## A robe's emblem: the picture from the shop's sign (voxel_props.gd plaque_path) alone, cut out in one colour, a
+## flat square facing +z.
 static func _emblem(shop: String, col: Color) -> Mesh:
 	var key := shop + col.to_html()
 	if _emblems.has(key):
 		return _emblems[key]
-	var rows: Array = VProps.ICONS.get(shop, VProps.ICONS["center"])
-	var img := Image.create(12, 12, false, Image.FORMAT_RGBA8)
-	img.fill(Color(0, 0, 0, 0))
-	for y in 12:
-		for x in 12:
-			if String(rows[y])[x] != ".":
-				img.set_pixel(x, y, col)
+	var src := (load(VProps.plaque_path(shop)) as Texture2D).get_image()
+	if src.is_compressed():
+		src.decompress()
+	src.convert(Image.FORMAT_RGBA8)
+	const SIZE := 128
+	src.resize(SIZE, SIZE, Image.INTERPOLATE_LANCZOS)
+	# (the sign's field colour, above its picture: everything inside the ring that differs from it is the picture)
+	var field := src.get_pixel(SIZE / 2, SIZE * 15 / 100)
+	var img := Image.create(SIZE, SIZE, false, Image.FORMAT_RGBA8)
+	img.fill(Color(col, 0.0))
+	for y in SIZE:
+		for x in SIZE:
+			if Vector2(x - SIZE / 2, y - SIZE / 2).length() > SIZE * 0.375:
+				continue
+			var px := src.get_pixel(x, y)
+			var off := maxf(absf(px.r - field.r), maxf(absf(px.g - field.g), absf(px.b - field.b)))
+			img.set_pixel(x, y, Color(col, clampf((off - 0.1) * 6.0, 0.0, 1.0)))
+	img.generate_mipmaps()
 	var m := StandardMaterial3D.new()
 	m.albedo_texture = ImageTexture.create_from_image(img)
-	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
 	m.alpha_scissor_threshold = 0.5
 	m.metallic = 0.4
 	m.roughness = 0.45
 	var q := QuadMesh.new()
-	q.size = Vector2(0.24, 0.24)
+	q.size = Vector2(0.32, 0.32)
 	q.material = m
 	_emblems[key] = q
 	return q
 
 
-## A cap's badge: the shop's sign icon (voxel_props.gd ICONS) on a white panel, a flat square facing +z.
+## A cap's badge: the shop's round sign, a flat square facing +z.
 static func _badge(shop: String) -> Mesh:
 	if _badges.has(shop):
 		return _badges[shop]
-	var rows: Array = VProps.ICONS.get(shop, VProps.ICONS["center"])
-	var img := Image.create(12, 12, false, Image.FORMAT_RGBA8)
-	img.fill(Color("#f4f4f4"))
-	for y in 12:
-		for x in 12:
-			var ch := String(rows[y])[x]
-			if ch != ".":
-				img.set_pixel(x, y, Color(VProps.ICON_COLORS.get(ch, "#ffffff")))
-	# mipmaps, nearest-sampled, as the shop signs: crisp pixels up close, no crawl when the cap is far away
-	img.generate_mipmaps()
 	var m := StandardMaterial3D.new()
-	m.albedo_texture = ImageTexture.create_from_image(img)
-	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST_WITH_MIPMAPS
+	m.albedo_texture = load(VProps.plaque_path(shop))
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
 	m.roughness = 0.9
 	var q := QuadMesh.new()
 	q.size = Vector2(0.24, 0.24)

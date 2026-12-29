@@ -2,7 +2,10 @@ shader_type spatial;
 // The overworld ground. Each tile has a ground layer (grass, path, plaza...) in `kind_map`; the shader looks it up
 // with a little noise so the borders between layers wander like a hand-painted map, softly blended over a narrow
 // band, and colours each layer per biome. Flat ground is mapped from above and slopes from the side. The same
-// shader draws the cliff faces between levels (see "cliff").
+// shader draws the cliff faces between levels (see "cliff"). The vertices wander sideways off the tile grid
+// (ground_warp.gdshaderinc); every lookup into the tile maps uses the spot each was authored at (gpos).
+
+#include "res://scripts/gfx/ground_warp.gdshaderinc"
 
 uniform sampler2DArray layers : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 // R = layer index / 255, one texel per tile, starting at `map_origin` (world x, z). On a diagonal cliff's tile
@@ -17,7 +20,9 @@ uniform vec3 tints[10];
 // how far (in tiles) a border may wander
 uniform float edge_noise = 0.28;
 // texture repeats per world unit
-uniform float tex_scale = 0.5;
+uniform float tex_scale = 0.25;
+// per tile: how much of the grass there is the darker kind, softened (ground_warp.gd soften)
+uniform sampler2D dark_map : hint_default_black, filter_linear, repeat_disable;
 // how wide (in tiles) the soft blend across a border is
 uniform float edge_soft = 0.07;
 // cliff faces (terrain_mesh.gd): the biome's rock (WorldDB.CLIFF_LOOKS) in cliff_tint, darker towards the foot
@@ -52,11 +57,17 @@ uniform sampler2D level_map : filter_nearest, repeat_disable;
 varying vec3 wpos;
 varying vec3 wnorm;
 varying vec2 cuv;
+varying vec2 gpos;
 
 void vertex() {
 	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-	if (scaraba_trail_open && wpos.z >= 0.0 && wpos.z <= scaraba_size.y) {
-		vec2 q = wpos.xz / scaraba_size;
+	gpos = wpos.xz;
+	vec2 push = ground_warp_at(gpos);
+	// (world to the mesh's own space: the desert's saved sections are turned)
+	VERTEX += vec3(push.x, 0.0, push.y) * mat3(MODEL_MATRIX);
+	wpos.xz += push;
+	if (scaraba_trail_open && gpos.y >= 0.0 && gpos.y <= scaraba_size.y) {
+		vec2 q = gpos / scaraba_size;
 		float depth = textureLod(scaraba_trail, q, 0.0).g;
 		vec2 step_uv = vec2(0.25) / scaraba_size;
 		float dx = textureLod(scaraba_trail, q + vec2(step_uv.x, 0.0), 0.0).g - textureLod(scaraba_trail, q - vec2(step_uv.x, 0.0), 0.0).g;
@@ -70,7 +81,9 @@ void vertex() {
 }
 
 float hash(vec2 p) {
-	return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
+	// (whole numbers, so two cells agree on the corner they share: a sine hash leaves squares on some GPUs)
+	uvec2 u = uvec2(ivec2(floor(p))) * uvec2(1597334673u, 3812015801u);
+	return float((u.x ^ u.y) * 1597334673u) * (1.0 / 4294967295.0);
 }
 
 float vnoise(vec2 p) {
@@ -250,15 +263,11 @@ vec3 _ground(vec2 q, vec2 uv, int own, bool top) {
 	vec3 col;
 	if (_grassy(own)) {
 		vec2 at = _edge_at(q, own);
-		// the darker grass (round the trees and hedges, where the long grass grows) melts into the lawn over
-		// half a tile rather than along a line
-		float dark = 0.0;
-		for (int k = 0; k < 4; k++) {
-			vec2 o = vec2(k % 2 == 0 ? -1.0 : 1.0, k < 2 ? -1.0 : 1.0) * 0.26;
-			int l = _same_level(at + o, q) ? _layer_at(at + o) : own;
-			dark += (l == 9 || (!_grassy(l) && own == 9)) ? 0.25 : 0.0;
-		}
-		col = texture(layers, vec3(uv * tex_scale, 0.0)).rgb * mix(tints[0], tints[9], smoothstep(0.0, 1.0, dark));
+		// the darker grass (round the trees and hedges, where the long grass grows) lies in soft, ragged drifts
+		// over the lawn, never in squares
+		float dark = textureLod(dark_map, (at - map_origin) / map_size, 0.0).r
+			+ (vnoise(q * 0.9 + vec2(31.0, 5.0)) - 0.5) * 0.4;
+		col = texture(layers, vec3(uv * tex_scale, 0.0)).rgb * mix(tints[0], tints[9], smoothstep(0.2, 0.75, dark));
 		col *= _mottle(q);
 	} else if (_soil(own) && top) {
 		// Soil blending has its own boundary search; the generic one never contributes to its result.
@@ -311,7 +320,7 @@ void fragment() {
 			}
 		}
 	}
-	vec2 q = wpos.xz;
+	vec2 q = gpos;
 	int own = _layer_at(q);
 	// The grass top's outermost pixels can look a hair over its edge into the path's tile and come out as dirt, a thin
 	// light line round the turf. Bare ground this close to grass is under the turf's overhang anyway, so it's grass.
@@ -336,7 +345,7 @@ void fragment() {
 		if (COLOR.g > 0.5) {
 			// the lip (and the flat cap over a bare edge): the ground just back from the edge, coloured exactly as that
 			// ground is, mapped from above, rolling over the top (back far enough to be on the top past the lip's reach)
-			vec2 back = wpos.xz - face * 0.32;
+			vec2 back = gpos - face * 0.32;
 			vec3 col = _ground(back, wpos.xz, _layer_at(back), true);
 			// its underside, turned away from the sky, a little darker
 			ALBEDO = col * mix(0.72, 1.0, clamp(wnorm.y * 1.5 + 0.5, 0.0, 1.0));

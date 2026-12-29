@@ -536,93 +536,21 @@ static func _make_obstacle(kind: String, variant: int) -> ArrayMesh:
 
 
 # ---------------------------------------------------------------- shop signs (no words)
-## Each icon is 12x12. Letters map to the colours below; '.' shows the board.
-const ICON_COLORS := {
-	"r": "#d83a3a", "w": "#f4f0e8", "g": "#4ad06a", "l": "#b8ffc8", "b": "#3a6ad8", "y": "#ffd040",
-	"o": "#8a5a32", "s": "#d8dce8", "h": "#c8a040", "k": "#f0c8a0", "n": "#2a2a3a", "p": "#a040c0",
-	"c": "#5ad0f0", "d": "#5a3a26", "e": "#e88a3a",
-}
-const ICONS := {
-	"center": ["............", "...rr..rr...", "...rr..rr...", ".rr......rr.", ".rr......rr.", "....rrrr....", "...rrrrrr...", "..rrrrrrrr..", "..rrrrrrrr..", "...rrrrrr...", "............", "............"],
-	"apothecary": ["....oooo....", ".....ww.....", ".....ww.....", "....wggw....", "...wggggw...", "..wggggggw..", "..wglggggw..", "..wggggggw..", "..wggggggw..", "...wwwwww...", "............", "............"],
-	"beast_gear": ["..bbbbbbbb..", "..bwbbbbwb..", "..bbbbbbbb..", "..bbbyybbb..", "..bbyyyybb..", "..bbbyybbb..", "...bbbbbb...", "...bbbbbb...", "....bbbb....", ".....bb.....", "............", "............"],
-	"trainer_gear": ["............", "....eeee....", "....eeee....", "....eeee....", "....eeee....", "....eeeee...", "....eeeeeee.", "...eeeeeeeee", "...ddddddddd", "............", "............", "............"],
-	"bookstore": ["............", "............", ".rrr....rrr.", ".rwwwrrwwwr.", ".rwnnwwnnwr.", ".rwwwwwwwwr.", ".rwnnwwnnwr.", ".rwwwwwwwwr.", ".rrrrrrrrrr.", ".....rr.....", "............", "............"],
-	"arena": ["s..........s", ".s........s.", "..s......s..", "...s....s...", "....s..s....", ".....ss.....", ".....ss.....", "....s..s....", "..hhs..shh..", "...h....h...", "..h......h..", "............"],
-	"cafe": ["...w..w.....", "....w..w....", "...w..w.....", "............", "..eeeeeee...", "..eeeeeeeee.", "..eeeeeee.e.", "..eeeeeeeee.", "...eeeee....", ".ddddddddd..", "............", "............"],
-	"dojo": ["............", "...kkkkkk...", "..kkkkkkkk..", "..kdkdkdkk..", "..kkkkkkkk..", "..kkkkkkk...", "...kkkkkk...", "....rrrr....", "....rrrr....", "....rrrr....", "............", "............"],
-	"museum": [".....ww.....", "...wwwwww...", ".wwwwwwwwww.", "............", ".w..w..w..w.", ".w..w..w..w.", ".w..w..w..w.", ".w..w..w..w.", ".w..w..w..w.", "wwwwwwwwwwww", "............", "............"],
-	"music_hall": ["......wwwww.", "......wwwww.", "......w...w.", "......w...w.", "......w...w.", "......w...w.", "...wwww.wwww", "..wwwwwwwwww", "..wwww..wwww", "...ww....ww.", "............", "............"],
-	"fortune": ["............", "....pppp....", "..pp....pp..", ".p..cccc..p.", "p..ccnncc..p", "p..ccnncc..p", ".p..cccc..p.", "..pp....pp..", "....pppp....", "............", "............", "............"],
-	"electronics": [".......yy...", "......yy....", ".....yy.....", "....yy......", "...yyyyyy...", "......yy....", ".....yy.....", "....yy......", "...yy.......", "..yy........", "............", "............"],
-	"music_shop": ["..........w.", ".........ww.", "........w.w.", "....yy..w...", "...yyyy.....", "..yyyy......", ".yyky.......", "yyyy........", "yky.........", "yy..........", "............", "............"],
-	"skytower": ["............", "wwwwww......", ".wwwwwww....", "..wwwwwwww..", "...wwwwwwwww", "....wwwwwww.", ".....wwww...", "......ww....", "............", "............", "............", "............"],
-}
+const PLAQUES := "res://assets/exteriors/cove_detail/plaque_%s.png"
 
 
-## A shop's sign: its pixel-art icon painted on a board with a brass rim (a texture, as on the PS1), centred on its
-## middle, the painted face towards +z.
+## The picture of a shop's sign (the Beast Centre's paw for a shop without one of its own).
+static func plaque_path(shop: String) -> String:
+	var painted := PLAQUES % shop
+	return painted if ResourceLoader.exists(painted) else PLAQUES % "center"
+
+
+## A shop's sign: its painted round plaque, centred on its middle, the painted face towards +z.
 static func icon(shop: String) -> ArrayMesh:
-	return _cached("icon:" + shop, func():
-		var painted := "res://assets/exteriors/cove_detail/plaque_%s.png" % (shop if ICONS.has(shop) else "center")
-		if ResourceLoader.exists(painted):
-			return _plaque(load(painted))
-		var rows: Array = ICONS.get(shop, ICONS["center"])
-		var img := Image.create(14, 14, false, Image.FORMAT_RGBA8)
-		img.fill(Color("#c8a040"))
-		img.fill_rect(Rect2i(1, 1, 12, 12), Color("#3a2618"))
-		for y in 12:
-			var row: String = rows[y]
-			for x in 12:
-				var ch := row[x]
-				if ch != ".":
-					img.set_pixel(x + 1, y + 1, Color(ICON_COLORS.get(ch, "#ffffff")))
-		# mipmaps, nearest-sampled: sharp blocks up close, and no crawling pixels once the sign is small on screen
-		img.generate_mipmaps()
-		var m := StandardMaterial3D.new()
-		m.albedo_texture = ImageTexture.create_from_image(img)
-		m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST_WITH_MIPMAPS
-		m.roughness = 0.9
-		var s := 14 * 0.042 / 2.0
-		# just in front of the board's face (0.063), or the board hides the picture
-		var d := 0.066
-		var mesh := ArrayMesh.new()
-		var front := [Vector3(-s, -s, d), Vector3(s, -s, d), Vector3(s, s, d), Vector3(-s, s, d)]
-		var uv := [Vector2(0, 1), Vector2(1, 1), Vector2(1, 0), Vector2(0, 0)]
-		var arrays := []
-		arrays.resize(Mesh.ARRAY_MAX)
-		var verts := PackedVector3Array()
-		var uvs := PackedVector2Array()
-		for k in [0, 2, 1, 0, 3, 2]:
-			verts.append(front[k])
-			uvs.append(uv[k])
-		arrays[Mesh.ARRAY_VERTEX] = verts
-		arrays[Mesh.ARRAY_TEX_UV] = uvs
-		var normals := PackedVector3Array()
-		normals.resize(6)
-		normals.fill(Vector3(0, 0, 1))
-		arrays[Mesh.ARRAY_NORMAL] = normals
-		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-		mesh.surface_set_material(0, m)
-		# the board's edges and back, in the rim's brass
-		var g := VM.Grid.new(14, 14, 3)
-		var rim := g.add_color(Color("#a8802e"))
-		g.box(0, 0, 0, 13, 13, 2, rim)
-		var body := VM.build(g, 0.042, Vector3(7, 7, 1.5))
-		for si in body.get_surface_count():
-			mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, body.surface_get_arrays(si))
-			mesh.surface_set_material(mesh.get_surface_count() - 1, body.surface_get_material(si))
-		return mesh)
+	return _cached("icon:" + shop, func(): return _plaque(load(plaque_path(shop))))
 
 
-## A park bench wide enough for two people to sit side by side (1.6 units: two tiles' street furniture, world.gd
-## STREET_WIDE), in the shared wood (voxel_textures.gd WOOD) on the kit's plank grain like the stairs and signs: three
-## seat slats at the hero's knee height, two back slats, and three frames (ends and middle) with arm rests at the ends.
-## It faces +z; its back is at -z.
-const BENCH_W := 1.6
-
-
-## A shop's painted plaque, the same size and depth as the pixel one it replaces.
+## A shop's painted plaque: a flat round board just in front of what it hangs on.
 static func _plaque(texture: Texture2D) -> ArrayMesh:
 	var s := 14 * 0.042 / 2.0
 	var quad := QuadMesh.new()
@@ -636,6 +564,13 @@ static func _plaque(texture: Texture2D) -> ArrayMesh:
 	m.roughness = 0.85
 	mesh.surface_set_material(0, m)
 	return mesh
+
+
+## A park bench wide enough for two people to sit side by side (1.6 units: two tiles' street furniture, world.gd
+## STREET_WIDE), in the shared wood (voxel_textures.gd WOOD) on the kit's plank grain like the stairs and signs: three
+## seat slats at the hero's knee height, two back slats, and three frames (ends and middle) with arm rests at the ends.
+## It faces +z; its back is at -z.
+const BENCH_W := 1.6
 
 
 static func bench() -> ArrayMesh:

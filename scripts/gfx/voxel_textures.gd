@@ -10,12 +10,13 @@ const GROUND_LAYERS := ["grass", "path", "plaza", "sand", "rock", "bed", "lava_b
 ## The layers that are grass: a pillow of turf above the ground (terrain_mesh.gd LIFT), darker in "grass_dark" (the
 ## tall grass, and round the trees and hedges).
 const GRASS_LAYERS := ["grass", "grass_dark"]
-## Which PSX texture each ground layer uses.
-const GROUND_SOURCE := {"grass": "ground_grass", "path": "ground_path", "plaza": "ground_plaza", "sand": "ground_sand",
-	"rock": "ground_rock", "bed": "ground_bed", "lava_bed": "ground_rock", "paving": "ground_paving", "ice": "ground_ice",
-	"grass_dark": "ground_grass"}
-## The ground layers' size (tools/smooth_textures.gd leaves them smoothed at twice the packs' 128).
-const GROUND_SIZE := 256
+## Which painted texture each ground layer uses (tools/bake/build_ground_paint.gd): each covers 4x4 tiles
+## (terrain.gdshader tex_scale), so no single tile's pattern repeats across a map.
+const GROUND_SOURCE := {"grass": "paint_grass", "path": "paint_path", "plaza": "paint_plaza", "sand": "paint_sand",
+	"rock": "paint_rock", "bed": "paint_bed", "lava_bed": "paint_rock", "paving": "paint_paving", "ice": "paint_ice",
+	"grass_dark": "paint_grass"}
+## The ground layers' size, as painted.
+const GROUND_SIZE := 512
 const WATER_FRAMES := 10
 const LAVA_FRAMES := 3
 ## The legacy terrain kinds (one texture per tile) and the PSX texture behind each.

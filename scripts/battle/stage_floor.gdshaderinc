@@ -15,7 +15,7 @@ uniform float worn_cover = 0.2;
 // sunny and shady stretches, as on the world's lawns
 uniform float mottle_strength = 1.0;
 // texture repeats per world unit (terrain.gdshader tex_scale)
-uniform float tex_scale = 0.5;
+uniform float tex_scale = 0.25;
 
 // Broad pools around the two rings, fading to a cool perimeter. One lit pass, no extra lights or shadow maps.
 vec3 stage_floor_color(vec3 color, vec3 at) {
@@ -26,7 +26,9 @@ vec3 stage_floor_color(vec3 color, vec3 at) {
 }
 
 float stage_hash(vec2 p) {
-	return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
+	// (whole numbers, so two cells agree on the corner they share: a sine hash leaves squares on some GPUs)
+	uvec2 u = uvec2(ivec2(floor(p))) * uvec2(1597334673u, 3812015801u);
+	return float((u.x ^ u.y) * 1597334673u) * (1.0 / 4294967295.0);
 }
 
 float stage_noise(vec2 p) {

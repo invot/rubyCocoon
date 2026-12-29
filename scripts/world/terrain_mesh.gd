@@ -32,6 +32,7 @@ const TerrainShader = preload("res://scripts/gfx/terrain.gdshader")
 const WaterShader = preload("res://scripts/gfx/water.gdshader")
 const Shoreline = preload("res://scripts/world/shoreline.gd")
 const GroundStore = preload("res://scripts/world/ground_store.gd")
+const GroundWarp = preload("res://scripts/world/ground_warp.gd")
 
 const CHUNK := 16
 const MARGIN := 16
@@ -123,6 +124,9 @@ var materials: Array[ShaderMaterial] = []
 ## The set pieces' rectangles on a map whose ground between them is all plain sand on level 0 (the Scaraba Desert's
 ## "detail_rects", disjoint): only these are worked through tile by tile. Empty: the whole map.
 var regions: Array = []
+## where the ground may wander off the grid (ground_warp.gd mask), for the materials and what is set on the ground
+var warp_mask: Image = null
+var _warp_texture: ImageTexture = null
 ## cliffs drawn as straight dressed-stone walls instead of rock (see build)
 var walls := false
 ## how deeply the cliffs are fluted (the look's "flutes")
@@ -549,6 +553,17 @@ func build(parent: Node3D, tints: Array, water_col: Color, look: Dictionary, sto
 	mat.set_shader_parameter("has_levels", true)
 	mat.set_shader_parameter("map_origin", Vector2(-MARGIN, -MARGIN))
 	mat.set_shader_parameter("map_size", Vector2(kinds.get_width(), kinds.get_height()))
+	var dark := PackedByteArray()
+	dark.resize(kinds.get_width() * kinds.get_height())
+	var dark_layer := VT.GROUND_LAYERS.find("grass_dark")
+	for y in kinds.get_height():
+		for x in kinds.get_width():
+			if layer[_i(x - MARGIN, y - MARGIN)] == dark_layer:
+				dark[x + y * kinds.get_width()] = 255
+	mat.set_shader_parameter("dark_map", ImageTexture.create_from_image(GroundWarp.soften(dark, kinds.get_width(), kinds.get_height())))
+	warp_mask = GroundWarp.mask(elev_map, w, h, MARGIN, walls)
+	_warp_texture = ImageTexture.create_from_image(warp_mask)
+	_wander(mat)
 	# plain vectors, already linear: a colour array would be converted from sRGB a second time
 	var lin := PackedVector3Array()
 	for c in tints:
@@ -563,7 +578,7 @@ func build(parent: Node3D, tints: Array, water_col: Color, look: Dictionary, sto
 	var cl := Color(look.get("tint", "#a08a70")).srgb_to_linear()
 	cliff_mat.set_shader_parameter("cliff_tint", Vector3(cl.r, cl.g, cl.b) / TEX_LEVEL)
 	if not walls:
-		cliff_mat.set_shader_parameter("cliff_tex", VT.texture("cliff_" + String(look.get("tex", "rock"))))
+		cliff_mat.set_shader_parameter("cliff_tex", VT.texture("paint_cliff_" + String(look.get("tex", "rock"))))
 		cliff_mat.set_shader_parameter("cliff_textured", true)
 		cliff_mat.set_shader_parameter("cliff_scale", Vector2(look.get("scale", [0.5, 0.5])[0], look.get("scale", [0.5, 0.5])[1]))
 		if look.has("band"):
@@ -577,6 +592,19 @@ func build(parent: Node3D, tints: Array, water_col: Color, look: Dictionary, sto
 			_place(parent, chunk[1], cliff_mat)
 	_liquid(parent, shape["water"], 1, water_col)
 	_liquid(parent, shape["lava"], 2, Color("#ff6a20"))
+
+
+## Lets a ground or water material's vertices wander off the grid (ground_warp.gdshaderinc).
+func _wander(mat: ShaderMaterial) -> void:
+	mat.set_shader_parameter("warp", 1.0)
+	mat.set_shader_parameter("warp_mask", _warp_texture)
+	mat.set_shader_parameter("warp_origin", Vector2(-MARGIN, -MARGIN))
+	mat.set_shader_parameter("warp_cells", Vector2(warp_mask.get_size()))
+
+
+## Where a thing set at `at` on the authored grid is drawn once the ground has wandered.
+func wandered(at: Vector3) -> Vector3:
+	return GroundWarp.moved(warp_mask, MARGIN, at)
 
 
 ## Everything the ground's shape depends on (once build has prepared the beds, halves and corners).
@@ -1541,6 +1569,7 @@ func _liquid(parent: Node3D, mesh: ArrayMesh, kind: int, col: Color) -> void:
 		return
 	var mat := ShaderMaterial.new()
 	mat.shader = WaterShader
+	_wander(mat)
 	var lava := kind == 2
 	mat.set_shader_parameter("frames", VT.frames("lava" if lava else "water"))
 	mat.set_shader_parameter("frame_count", float(VT.LAVA_FRAMES if lava else VT.WATER_FRAMES))

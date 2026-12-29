@@ -19,7 +19,9 @@ varying vec3 place;
 varying vec3 facing_world;
 
 float hash(vec2 p) {
-	return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
+	// (whole numbers, so two cells agree on the corner they share: a sine hash leaves squares on some GPUs)
+	uvec2 u = uvec2(ivec2(floor(p))) * uvec2(1597334673u, 3812015801u);
+	return float((u.x ^ u.y) * 1597334673u) * (1.0 / 4294967295.0);
 }
 
 float noise(vec2 p) {

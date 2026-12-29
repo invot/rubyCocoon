@@ -1,6 +1,7 @@
 shader_type spatial;
 render_mode cull_disabled;
 #include "res://scripts/gfx/water_motion.gdshaderinc"
+#include "res://scripts/gfx/ground_warp.gdshaderinc"
 // Clear, depth-coloured water on all three renderers. Falling sheets share its transparency and use vertical flow lines.
 // One depth read; no screen-colour copy, simulation viewport, or per-frame CPU work.
 
@@ -87,6 +88,10 @@ bool on_beach(vec2 p) {
 void vertex() {
 	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	lpos = VERTEX;
+	// (a map's water wanders with its banks)
+	vec2 push = ground_warp_at(wpos.xz);
+	VERTEX += vec3(push.x, 0.0, push.y) * mat3(MODEL_MATRIX);
+	wpos.xz += push;
 	wnorm = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
 	flow_uv = UV;
 	crest_ends = UV2;
