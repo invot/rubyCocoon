@@ -304,8 +304,9 @@ You already know two %s spells. Forget which?" % [sn, el], items, {"width": 360}
 		GameState.learn_spell(id, old)
 		Sfx.play("levelup")
 		var note := ""
-		if SpellDB.has_field_use(old):
-			note = " You can still play %s's song in the field." % SpellDB.spell_name(old)
+		# (only water has anything in the field to use it on)
+		if SpellDB.has_field_use(old) and SpellDB.get_spell(old)["el"] == "water":
+			note = " You can still cast %s in the field." % SpellDB.spell_name(old)
 		await UI.say(["You forgot %s and learned %s!%s" % [SpellDB.spell_name(old), sn, note]])
 		return true
 	return false

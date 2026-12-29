@@ -2204,6 +2204,10 @@ func _guardian_test(tk: String) -> void:
 	autoplay = true
 	var t: Dictionary = WorldDB.TEMPLES[tk]
 	GameState.set_flag("ritual_done")
+	# (the wind temple has no tablet or singing stones)
+	if tk == "air":
+		await _guardian_air_test()
+		return
 	await _enter_temple(tk)
 	await _wait(1.0)
 	for b in GameState.party:
@@ -2228,6 +2232,60 @@ func _guardian_test(tk: String) -> void:
 		await _wait(1.5)
 		await RenderingServer.frame_post_draw
 		_save_shot(String(_test["shots"]).path_join("guardian_%s_befriended.png" % tk))
+
+
+## The wind dragon (--scene=guardian --temple=air): Valkoog's great hall, the pillars' tune, the song at the dragon's
+## door, then the chamber and the capture. (The whole temple, by its doors, is the "valkoog" test's.)
+func _guardian_air_test() -> void:
+	var t: Dictionary = WorldDB.TEMPLES["air"]
+	for f in ["intro_done", "met_twins", "wind_stone_1", "wind_stone_2", "valkoog_open"]:
+		GameState.set_flag(f)
+	GameState.gear["flute"] = "reed_flute"
+	for b in GameState.party:
+		b.level = int(_test.get("level", str(int(t["level"]) + 4)))
+		if RaceDB.for_level(b.race, b.level) != b.race:
+			b.evolve(RaceDB.for_level(b.race, b.level))
+		b.heal_full()
+	await _go(String(t["route"]))
+	var house := String(_bld("temple")["interior"])
+	var rooms: Array = t["rooms"]
+	await _go(MapLoader.floor_id(house, rooms.find("great_hall") + 1), "from_updraft_room")
+	await _air_settle()
+	var plates := load("res://scripts/world/temple_plates.gd")
+	for plate in ["plate_eye", "plate_sun", "plate_star", "plate_moon"]:
+		print("air pillar %s: %s" % [plate, await plates.send(world, 0, plate)])
+		await _air_settle()
+	await _wait(2.0)
+	await _air_settle()
+	var spot: Vector2i = world.map["anchors"]["flute_spot"]
+	world.player_pos = spot + Vector2i.LEFT
+	world.player.position = world.tile_pos(world.player_pos)
+	# "Play the tune to the door?" Yes
+	UI.auto_answers.append(0)
+	world._step(Vector2i.RIGHT, false)
+	await _air_settle()
+	print("air tune heard %s, knows %s: %s" % [GameState.flag("temple_song_heard"), t["song"], GameState.knows_song(String(t["song"]))])
+	await _go(MapLoader.floor_id(house, rooms.find(t["room"]) + 1), "from_great_hall")
+	await _air_settle()
+	for i in 4:
+		if GameState.flag("guardian_air"):
+			break
+		world._step(Vector2i.RIGHT, false)
+		await _air_settle()
+	print("GUARDIAN air: captured %s, summons %s, flag %s, now on %s" % [GameState.summons.has("air"), GameState.summons,
+		GameState.flag("guardian_air"), GameState.map_id])
+
+
+func _air_settle() -> void:
+	var quiet := 0
+	for i in 20000:
+		await get_tree().process_frame
+		if world.moving or world.busy or _transitioning or in_battle or not _pending_goto.is_empty() or UI.busy():
+			quiet = 0
+			continue
+		quiet += 1
+		if quiet > 4:
+			return
 
 
 ## With --shots: the guardian asleep in its nest, from the path in front of it and from high above, then its bubbles

@@ -24,7 +24,9 @@ const ROADS := [MapGen.PATH, MapGen.PLAZA, MapGen.BRIDGE]
 ## The story's way-openers, all done: every map is checked as it is at the start and with these set.
 const CLEARED := {"has_starter": true, "island_peace": true, "bandits_cleared": true, "ceo_defeated": true, "ritual_done": true,
 	"sluice_reef": true, "tides_falls_solved": true, "tides_maze_solved": true, "tides_song_door": true,
-	"winds_song_door": true, "valkoog_summit_reached": true,
+	"jackal_job": true, "jail_ambush": true,
+	"tunnel_trainers_open": true, "tunnel_wizards_open": true, "tunnel_sheriff_open": true, "tunnel_leader_open": true,
+	"dragon_stone": true, "dragon_door_open": true,
 	"well_restored": true, "river_restored": true, "water_mages_found": true, "desert_star_open": true, "mesa_bridge_repaired": true}
 
 
@@ -77,6 +79,9 @@ func _check(m: Dictionary) -> Array:
 	# (a Valkoog gale room's far side is reached on its gales, once its wind-stones wake: wind_puzzle.gd)
 	if String(m.get("room", {}).get("wind", {}).get("kind", "")) == "gale":
 		seen.merge(_gale_reach(m, start))
+	# (and a wind temple's plate rooms are crossed with the twins on their plates)
+	if Wind.plate_room(m):
+		seen.merge(_plate_reach(m, start))
 	problems.append_array(_weapon_check(m, start))
 	if m["id"] == "dustwell_channel":
 		# the riverboat ferries you to the far (west) shore and back (Story._riverboat); before Torrent fills the lake
@@ -622,6 +627,32 @@ func _flood(m: Dictionary, start: Vector2i, avoid := {}) -> Dictionary:
 				seen[n] = true
 				q.append(n)
 	return seen
+
+
+## Everywhere the hero can get to in a wind temple's plate room (wind_puzzle.gd plate_moves), from its way in.
+func _plate_reach(m: Dictionary, from: Vector2i) -> Dictionary:
+	var pcs := Wind.pieces(m)
+	var walk := Wind.plate_walk(m, pcs)
+	var first := Wind.plate_settle(m, pcs, Wind.plate_state(from), false)
+	var tried := {Wind._key(first): true}
+	var queue := [first]
+	var out := {first["hero"]: true}
+	var at := 0
+	while at < queue.size() and queue.size() <= 40000:
+		for move in Wind.plate_moves(m, pcs, queue[at], walk, true):
+			var s: Dictionary = move[1]
+			var key := Wind._key(s)
+			if not tried.has(key):
+				tried[key] = true
+				out[s["hero"]] = true
+				queue.append(s)
+		at += 1
+	# (and the doorways, which the solver's walk leaves out)
+	var all := {}
+	for t in out:
+		if not all.has(t):
+			all.merge(_flood(m, t))
+	return all
 
 
 ## Weapon locks are never necessary for doors, exits, existing items, teachers or other story objects.

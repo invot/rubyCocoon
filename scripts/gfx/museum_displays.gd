@@ -5,6 +5,7 @@ extends RefCounted
 
 const VA = preload("res://scripts/gfx/voxel_assets.gd")
 const VPer = preload("res://scripts/gfx/voxel_person.gd")
+const VT = preload("res://scripts/gfx/voxel_textures.gd")
 
 const STONE := Color("#d9c4a0")
 const BRASS := Color("#b58a3c")
@@ -16,9 +17,16 @@ const STONE_SHADER := """
 shader_type spatial;
 uniform vec3 dark : source_color = vec3(0.45, 0.40, 0.35);
 uniform vec3 pale : source_color = vec3(0.89, 0.83, 0.71);
+uniform sampler2D grain : source_color, filter_linear_mipmap, repeat_enable;
+varying vec3 at;
+void vertex() {
+	at = VERTEX;
+}
 void fragment() {
 	float l = sqrt(clamp(dot(COLOR.rgb, vec3(0.2126, 0.7152, 0.0722)), 0.0, 1.0));
-	ALBEDO = mix(dark, pale, l);
+	// (the stone's grain, laid on from the front; only its light and dark are used)
+	float g = dot(texture(grain, (at.xy + at.zz) * 1.6).rgb, vec3(0.333));
+	ALBEDO = mix(dark, pale, l) * mix(0.86, 1.08, g);
 	ROUGHNESS = 0.95;
 	SPECULAR = 0.2;
 }
@@ -105,6 +113,7 @@ static func _statue(root: Node3D, look: Dictionary) -> void:
 		shader.code = STONE_SHADER
 		_stone = ShaderMaterial.new()
 		_stone.shader = shader
+		_stone.set_shader_parameter("grain", VT.texture("plaster"))
 	for part in person.find_children("*", "MeshInstance3D", true, false):
 		(part as MeshInstance3D).material_override = _stone
 	root.add_child(person)

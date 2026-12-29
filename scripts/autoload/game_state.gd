@@ -255,7 +255,7 @@ func new_game(pname: String, look := {}) -> void:
 	song_mastery = {}
 	crests = []
 	# Missing in older saves means the map remains available, as it was before the library.
-	flags = {"world_map": false, "kelpwick_hut": true, "kelpwick_tower_grove": true, "shellhaven_west_marina": true, "scaraba_route": true, "scaraba_castle_rows": true, "desert_sections": true, "codex_off": false, "has_journal": false}
+	flags = {"world_map": false, "kelpwick_hut": true, "kelpwick_tower_grove": true, "shellhaven_west_marina": true, "scaraba_route": true, "scaraba_castle_rows": true, "scaraba_castle_save": true, "desert_sections": true, "codex_off": false, "has_journal": false}
 	flags["nightmare_tool"] = randi_range(0, NIGHTMARE_TOOLS.size() - 1)
 	codex_veteran = false
 	visited = ["caccoon"]
@@ -1215,6 +1215,72 @@ func _valkoog_road() -> void:
 		flags.erase(key)
 
 
+## The castle chapter (docs/scaraba-castle-plan.md, ScarabaCastle.live): a journey from before it takes up the new story
+## where the old one had got to. New games and migrated saves carry the "scaraba_castle_save" flag.
+## - Sable beaten (or her arena opened), or the missing trainers home: the whole chapter is behind.
+## - Hoss has confessed: everyone is found; the reunion on Dustwell's square is next.
+## - Inside the old church: the jail ambush is behind; the caves under it are next.
+## - The wind dragon tamed: the stones and the dragon are behind; the wizards' hideout is next, or the Dustwell jail if
+##   the old road ambush is done too.
+## - Short of the dragon: Valkoog's doors shut again until both wind stones are found (the museum, the Jackals' job and
+##   the dungeon under the castle are all new), and the twins already met aren't looked for again.
+## The temple's rooms were all replaced: a game saved in one comes back outside its doors.
+func _scaraba_castle_saves() -> void:
+	# (loaded, not preloaded: these reach back to GameState)
+	if flags.has("scaraba_castle_save") or not load("res://scripts/story/scaraba_castle.gd").live:
+		return
+	flags["scaraba_castle_save"] = true
+	if map_id.begins_with("valkoog_road#"):
+		map_id = "valkoog_road"
+		pos = load("res://scripts/world/valkoog_road.gd").TEMPLE_FRONT
+		facing = Vector2i.UP
+	var arena_open := crests.has(WorldDB.ARENAS["sundown"]["crest"]) or flag("sable_trainers_home") or flag("north_road_open")
+	var done := arena_open or flag("trainers_freed")
+	var confessed := done or flag("hoss_confessed")
+	var church := confessed or flag("church_entered") or flag("undercroft_beavers") or flag("trainers_door")
+	var ambushed := church or flag("jackals_ambush") or flag("grubb_report")
+	var tamed := flag("guardian_air") or summons.has("air")
+	if flag("met_twins"):
+		set_flag("twins_found")
+	if not (tamed or church):
+		if not (flag("wind_stone_1") and flag("wind_stone_2")):
+			flags.erase("valkoog_open")
+		return
+	# the temple is behind (or, once the story is, open to do after all)
+	for f in ["met_twins", "twins_found", "museum_seen", "jackal_job", "castle_dungeon", "wind_stone_1", "wind_stone_2", "valkoog_open"]:
+		set_flag(f)
+	if tamed:
+		for f in ["guardian_air", "dragon_door_open", "dragon_stone", "air_released"]:
+			set_flag(f)
+		if not summons.has("air"):
+			summons.append("air")
+		if not has_stone("air"):
+			inventory["air_stone"] = 1
+	if ambushed:
+		for f in ["fifth_sage_known", "gust_learned", "jackals_ambush"]:
+			set_flag(f)
+		# (marked learned, so the spell has to be there: the temple's later pinwheels ask for it)
+		if not learned_spell("gust"):
+			set_flag("learned_gust")
+	if church:
+		for f in ["jail_ambush", "grubb_report", "church_entered"]:
+			set_flag(f)
+	if not confessed:
+		# Sable is held until the caves (with the dragon tamed, nothing else would shut her arena)
+		set_flag("leader_missing")
+		return
+	set_flag("hoss_confessed")
+	set_flag("jackals_disbanded")
+	if done:
+		if not flag("trainers_freed"):
+			set_flag("trainers_freed")
+			set_flag("clem_left")
+		set_flag("twins_home")
+	# (home but not yet seen at her arena: no sable_rescued, so her juniors' welcome, scaraba_town.gd, still plays)
+	if arena_open or not done:
+		set_flag("sable_rescued")
+
+
 ## Convert local section coordinates and the old shared interior index once.
 func _continuous_desert() -> void:
 	var desert := preload("res://scripts/world/scaraba_desert.gd")
@@ -1456,6 +1522,8 @@ func load_game(slot := -2) -> bool:
 	# saves from before the battle ring: room for the beasts already carried
 	beast_slots = int(d.get("beast_slots", clampi(party.size(), BEAST_SLOTS_START, PARTY_MAX)))
 	fix_ring()
+	# last: it reads the crests, summons, bag and spells loaded above
+	_scaraba_castle_saves()
 	return true
 
 

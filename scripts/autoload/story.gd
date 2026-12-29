@@ -18,7 +18,7 @@ extends Node
 ##   relic_quest, relic_sun, relic_moon, relic_earth, ritual_done   - the jungle ritual (raises the earth temple)
 ##   guardian_water/air/fire/earth                 - temple guardians beaten (legendary eggs)
 ##   ghost_merge, got_requiem, nyx_defeated, game_cleared   - Gravenmoor and the Umbral Legion
-##   The Scaraba castle chapter (docs/scaraba-castle-plan.md §2; nothing sets these until the chapter is wired):
+##   The Scaraba castle chapter (docs/scaraba-castle-plan.md §2; _castle_goal walks them in order):
 ##   leader_missing (Sable is held and her arena shut), museum_seen, jackal_job, castle_dungeon, twins_found,
 ##   wind_stone_1, wind_stone_2, dragon_stone, fifth_sage_known, gust_learned, jail_ambush, sable_rescued
 
@@ -52,6 +52,8 @@ const ScarabaTown = preload("res://scripts/story/scaraba_town.gd")
 const AirTemple = preload("res://scripts/world/air_temple.gd")
 const AfterValkoog = preload("res://scripts/story/after_valkoog.gd")
 const ChurchChapter = preload("res://scripts/story/church_chapter.gd")
+const CastleChapter = preload("res://scripts/story/castle_chapter.gd")
+const ScarabaCastle = preload("res://scripts/story/scaraba_castle.gd")
 const TrainerCell = preload("res://scripts/story/trainer_cell.gd")
 const Frontier = preload("res://scripts/gfx/frontier_builder.gd")
 
@@ -178,6 +180,11 @@ func extra_npcs(map: Dictionary) -> Array:
 	out.append_array(AfterValkoog.npcs(map))
 	# the Dustwell church and its undercroft (church_chapter.gd)
 	out.append_array(ChurchChapter.npcs(map))
+	# the castle's back rooms and dungeons (castle_chapter.gd)
+	out.append_array(CastleChapter.npcs(map))
+	# (the chapter has the Jackals in town: their old desert camp stands empty, and nothing in the story needs it beaten)
+	if ScarabaCastle.live and String(map.get("room_key", "")) == "hideout":
+		map["npcs"] = map["npcs"].filter(func(m: Dictionary) -> bool: return not String(m.get("cls", "")).begins_with("Bandit"))
 	if String(map.get("room_key", "")).begins_with("well_"):
 		out.append_array(_well_people(map))
 		return out
@@ -473,7 +480,8 @@ func npc_has_news(n: Dictionary) -> bool:
 		"chief_kelp":
 			return (not GameState.flag("kelp_heard") and not GameState.flag("island_peace")) or _reef_earned()
 		"sheriff":
-			return not GameState.flag("met_sheriff") or (GameState.flag("bandits_cleared") and not GameState.flag("sheriff_thanks"))
+			return not GameState.flag("met_sheriff") or _dalton_has_ledger() \
+				or ((GameState.flag("bandits_cleared") or (ScarabaCastle.live and GameState.flag("trainers_freed"))) and not GameState.flag("sheriff_thanks"))
 		"deputy":
 			return deputy_waiting()
 		"convict":
@@ -486,8 +494,12 @@ func npc_has_news(n: Dictionary) -> bool:
 			return not GameState.flag("met_twins")
 		"scaraba_tamsin":
 			return not GameState.flag("tamsin_lead")
-		"scaraba_jackal":
-			return not GameState.flag("met_jackals")
+		"scaraba_jackal", "museum_clerk", "museum_blank", "museum_jackal":
+			return ScarabaTown.has_news(n)
+		"castle_porter", "castle_grubb", "castle_twin", "castle_bever", "castle_stone", "castle_tally", "castle_memory":
+			return CastleChapter.has_news(n)
+		"church_guard", "church_captive", "church_home", "church_keeper":
+			return bool(n.get("story", false))
 		"searcher":
 			# until you've heard them out (and again once their friend is home)
 			var heard := "searcher_%d%s" % [int(n.get("searcher", 0)), "_home" if GameState.flag("trainers_freed") else ""]
@@ -541,6 +553,9 @@ func weapon_guide(n: Dictionary) -> void:
 func field_guide_on_step(world) -> bool:
 	# (Valkoog's gales carry you, and its updraft lifts you: air_temple.gd)
 	if await AirTemple.on_step(world):
+		return true
+	# (the castle dungeons' tripwires and plates: castle_chapter.gd)
+	if await CastleChapter.on_step(world):
 		return true
 	for n in world.npcs.values():
 		if n.get("id", "") != "weapon_guide":
@@ -651,6 +666,7 @@ func on_map_enter(world) -> void:
 	await ScarabaTown.on_enter(world)
 	await AfterValkoog.on_enter(world)
 	await ChurchChapter.on_enter(world)
+	await CastleChapter.on_enter(world)
 	# Valkoog's halls: the wind drawn and turning, the twins' first words in each (air_temple.gd)
 	await AirTemple.on_enter(world)
 	world.busy = false
@@ -769,10 +785,13 @@ func can_enter(world, b: Dictionary) -> bool:
 				if GameState.flag("well_restored"):
 					return await ask("Cool, clear water is running in the well again. The beavers' rope ladder still hangs down the side. Climb down?")
 				return await ask("The well is bone dry. A rope ladder hangs down into the dark. Climb down?")
-			if not b.get("cliff_cave", false) and not GameState.flag("met_sheriff"):
-				await say(["A crude wooden door in the rock. Rough voices and laughter echo from inside...",
-					"Maybe you should talk to someone in Scaraba before barging in."])
-				return false
+			if not b.get("cliff_cave", false):
+				if ScarabaCastle.live:
+					await say(["The Jackals' old camp. Cold ashes, and nobody home."])
+				elif not GameState.flag("met_sheriff"):
+					await say(["A crude wooden door in the rock. Rough voices and laughter echo from inside...",
+						"Maybe you should talk to someone in Scaraba before barging in."])
+					return false
 	return true
 
 
@@ -1193,6 +1212,37 @@ func _talk_villager(world, n: Dictionary) -> void:
 	await say(ChatterDB.fill(lines, GameState.player_name), n.get("name", ""))
 
 
+func _castle_reached() -> bool:
+	return ScarabaCastle.live and (GameState.visited.has("sundown") or GameState.flag("met_jackals") or GameState.flag("leader_missing")
+		or GameState.flag("met_sheriff") or GameState.flag("north_road_open") or GameState.crests.has(WorldDB.ARENAS["sundown"]["crest"]))
+
+
+## The castle chapter's next step, beats C1 to C14 (docs/scaraba-castle-plan.md); "" once the Spur Crest is won or the
+## journey is already past Scaraba. Later beats are asked first, so a flag a save lacks never sends it back.
+func _castle_goal() -> String:
+	if GameState.flag("north_road_open") or GameState.crests.has(WorldDB.ARENAS["sundown"]["crest"]):
+		return ""
+	if GameState.flag("trainers_freed"):
+		return "castle_crest"
+	var found := GameState.flag("hoss_confessed") or GameState.flag("sable_rescued")
+	if found and (GameState.flag("jail_ambush") or GameState.flag("gust_learned")):
+		return "castle_square"
+	for step in [["jail_ambush", "castle_tunnels"], ["gust_learned", "castle_jail"], ["fifth_sage_known", "castle_wizards"],
+			["dragon_stone", "castle_pinwheel"], ["dragon_door_open", "castle_dragon"]]:
+		if GameState.flag(step[0]):
+			return step[1]
+	if GameState.flag("wind_stone_1") and GameState.flag("wind_stone_2"):
+		return "castle_temple"
+	# (a save from before the chapter has the twins already met, with the museum and the job still to do)
+	if GameState.flag("twins_found") and GameState.flag("jackal_job"):
+		return "castle_stones"
+	for step in [["jackal_job", "castle_dungeon"], ["museum_seen", "castle_job"],
+			["leader_missing", "castle_museum"], ["met_jackals", "castle_arena"]]:
+		if GameState.flag(step[0]):
+			return step[1]
+	return "castle_gate"
+
+
 ## What the player should do next, for the townsfolk's hints (ChatterDB.HINTS).
 func next_goal() -> String:
 	if BuildEdition.is_demo() and GameState.flag("river_restored"):
@@ -1239,7 +1289,13 @@ func next_goal() -> String:
 		if GameState.learned_spell("torrent") and GameState.has_spell_stone("torrent"):
 			return "river"
 		return "sanctuary" if GameState.flag("water_mages_found") else "torrent"
-	if GameState.flag("river_restored") and not GameState.flag("met_sheriff"):
+	# once Scaraba is reached, the castle chapter's steps stand where the old Scaraba and Valkoog ones did
+	var castle := _castle_reached()
+	if castle:
+		var goal := _castle_goal()
+		if goal != "":
+			return goal
+	if GameState.flag("river_restored") and not GameState.flag("met_sheriff") and not castle:
 		if GameState.visited.has("sundown"):
 			return "meet_dalton"
 		if not BuildEdition.is_demo():
@@ -1257,6 +1313,8 @@ func next_goal() -> String:
 			["tower_cages_opened", "rescue"],
 			["guardian_fire", "flame"], ["relic_quest", "jungle"], ["ritual_done", "relics"], ["guardian_earth", "roots"],
 			["nyx_defeated", "gravenmoor"], ["game_cleared", "vexmora"]]:
+		if castle and step[1] in ["desert", "grubb", "twins", "bandits", "winds"]:
+			continue
 		if not GameState.flag(step[0]):
 			return step[1]
 	return "done"
@@ -1479,16 +1537,18 @@ func _talk_story(world, n: Dictionary) -> void:
 			await Rubywave.read_tablet()
 		"desert_musician":
 			await Rubywave.desert_dialogue(world, n)
-		"air_point", "air_trap", "twin_guest", "wind_piece", "wind_curtain":
+		"air_point", "air_trap", "twin_guest", "wind_piece", "wind_curtain", "temple_mural", "temple_dragon", "temple_wizard", "temple_jackal":
 			await AirTemple.talk(world, n)
-		"air_keeper":
-			await _air_keeper(n)
-		"scaraba_jackal", "grubb", "jackal_den", "twin", "junior_place", "junior", "scaraba_accuser", "scaraba_warden", "scaraba_driver", "scaraba_tamsin":
+		"scaraba_jackal", "grubb", "jackal_den", "twin", "junior_place", "junior", "scaraba_accuser", "scaraba_warden", "scaraba_driver", "scaraba_tamsin", \
+				"museum_clerk", "museum_guide", "museum_jackal", "museum_blank":
 			await ScarabaTown.talk(world, n)
 		"jackal_road", "cistern_search", "gate_wagon":
 			await AfterValkoog.talk(world, n)
-		"church_grubb", "church_well", "church_strongbox", "church_emblem", "church_hoss", "church_clem", "church_beaver", "church_sentry", "church_trainer", "church_junior":
+		"church_grubb", "church_well", "church_strongbox", "church_emblem", "church_hoss", "church_clem", "church_beaver", "church_sentry", "church_trainer", "church_junior", \
+				"church_guard", "church_captive", "church_home", "church_keeper":
 			await ChurchChapter.talk(world, n)
+		"castle_porter", "castle_grubb", "castle_twin", "castle_bever", "castle_stone", "castle_tally", "castle_memory":
+			await CastleChapter.talk(world, n)
 		"song_tablet":
 			await Places.song_tablet(world, n)
 		"elder":
@@ -1853,7 +1913,9 @@ func _torrent_look(world) -> Dictionary:
 func _teach_field_spell(spell: String) -> void:
 	if not GameState.learned_spell(spell) and not await Menus.learn_spell(spell):
 		GameState.set_flag("learned_" + spell)
-		await say(["You can still use %s outside battle." % SpellDB.spell_name(spell)])
+		# (only water has anything in the field to use it on)
+		if SpellDB.get_spell(spell)["el"] == "water":
+			await say(["You can still use %s outside battle." % SpellDB.spell_name(spell)])
 
 
 ## Your first step into the Dune Road's sandstorm: the Dune Ranger spots you and jogs over (straight down the road, as
@@ -2011,9 +2073,18 @@ func _tourist(n: Dictionary) -> void:
 		"What? Everybody takes one. It's practically a gift shop."], n["name"])
 
 
+## Whether Captain Dalton has Hoss's ledger still to take (in the chapter the strongbox may be left shut).
+func _dalton_has_ledger() -> bool:
+	return GameState.flag("trainers_freed") and not GameState.flag("dalton_ledger") \
+		and (not ScarabaCastle.live or GameState.item_count("coded_ledger") > 0)
+
+
 func _sheriff() -> void:
-	if GameState.flag("trainers_freed") and not GameState.flag("dalton_ledger"):
+	if _dalton_has_ledger():
 		await _dalton_ledger()
+		return
+	if ScarabaCastle.live and (GameState.flag("trainers_freed") or GameState.flag("bandits_cleared")):
+		await _dalton_bounty()
 		return
 	if GameState.flag("bandits_cleared"):
 		if not GameState.flag("sheriff_thanks"):
@@ -2063,11 +2134,36 @@ func _dalton_ledger() -> void:
 		UI.pickup("revival_seed", 2, "buy")
 		await say(["Here's the bounty: 2500 gold and a couple of Revival Seeds. Scaraba's gates are always open to you."], "Captain Dalton")
 	if GameState.item_count("bat") <= 0:
-		await say(["And this. Bart dropped his hickory bat when he fled that hideout.",
-			"It's yours now. It swings hard: walk right up to a foe and let them have it."], "Captain Dalton")
-		GameState.receive_item("bat")
-		Sfx.play("capture")
-		UI.toast("Received the Bat!", "item:bat")
+		await _dalton_bat()
+
+
+## Bart the Jackal's own bat (a trainer weapon, item_db.gd WEAPONS).
+func _dalton_bat() -> void:
+	await say(["And this. It came out of the Jackals' kit: Bart's old hickory bat." if ScarabaCastle.live
+			else "And this. Bart dropped his hickory bat when he fled that hideout.",
+		"It's yours now. It swings hard: walk right up to a foe and let them have it."], "Captain Dalton")
+	GameState.receive_item("bat")
+	Sfx.play("capture")
+	UI.toast("Received the Bat!", "item:bat")
+
+
+## The chapter's bounty, without the ledger: for the trainers brought home, or (a journey from before) the Jackals
+## already driven out of their desert camp.
+func _dalton_bounty() -> void:
+	var paid := GameState.flag("sheriff_thanks")
+	if not paid:
+		GameState.set_flag("sheriff_thanks")
+		GameState.gold += 2500
+		GameState.receive_item("revival_seed", 2)
+		UI.pickup("revival_seed", 2, "buy")
+		UI.gold(2500)
+		await say(["The trainers are home. The whole watch owes you." if GameState.flag("trainers_freed")
+				else "You cleared the Jackals out of their desert camp? The whole watch owes you.",
+			"Here's the bounty: 2500 gold and a couple of Revival Seeds. Scaraba's gates are always open to you."], "Captain Dalton")
+	if GameState.item_count("bat") <= 0:
+		await _dalton_bat()
+	elif paid:
+		await say(["My watch can finally sleep at night." if GameState.flag("trainers_freed") else "The desert road's quieter. Keep your eyes open all the same."], "Captain Dalton")
 
 
 func _protester() -> void:
@@ -2406,7 +2502,7 @@ const DEPUTY := "Deputy Rusk"
 
 ## Whether the deputy has something new to say (or to ask).
 func deputy_waiting() -> bool:
-	if GameState.flag("trainers_freed"):
+	if GameState.flag("trainers_freed") or (ScarabaCastle.live and GameState.flag("jail_ambush")):
 		return false
 	if not GameState.flag("convict_asked"):
 		return true
@@ -2420,6 +2516,11 @@ func _deputy() -> void:
 	if GameState.flag("trainers_freed"):
 		await say(["Gearheart, eh? Locking up trainers in freight cages.", "I've got a cell with his name on it. Literally. I painted it on. Spelled it wrong, but the thought's there.",
 			"And Slim's a free man, hat and all. The real culprits were under the church the whole time. Under the church!"], DEPUTY)
+		return
+	# (the chapter: from the jail ambush until everyone is home, his sheriff is all he can think about)
+	if ScarabaCastle.live and GameState.flag("jail_ambush"):
+		await say(["Sheriff's coming up? Hot diggity. I'd better dust off his chair. And hide the sarsaparilla." if GameState.flag("tunnel_sheriff_freed")
+				else "They took the sheriff off toward the church, partner. You go on. I'll guard... the chair."], DEPUTY)
 		return
 	if not GameState.flag("convict_asked"):
 		await say(["Oh! A visitor! Nobody visits the jail. Except prisoners. And they don't visit so much as... stay.",
@@ -3449,98 +3550,6 @@ func _tide_keeper() -> void:
 		"The old priests lowered it from two chambers off the hall, with levers that shift the falling water. Set them right and it drains."], nm)
 	await say(["Mind those chambers, though. Strong water beasts swim there, and you'll see them coming.",
 		"An air beast on the side that faces them helps. And the priests left treasure lying about. Keep an eye out."], nm)
-
-
-# ================================================================ Valkoog's keepers (WP6)
-## The five keepers of Valkoog (A13), in the wind-cut chamber: Khepri speaks, and the others each add a line once the
-## hero has cast air. Khepri gives the air stone, teaches Gust, and answers the questions the chapter has raised.
-func _air_keeper(n: Dictionary) -> void:
-	var i := int(n.get("keeper", 0))
-	var nm := String(n.get("name", "Keeper"))
-	if i > 0:
-		if GameState.flag("air_cast_seen"):
-			await say([KEEPER_LINES[i - 1]], nm)
-		elif GameState.flag("met_air_keepers"):
-			await say(["Khepri speaks for us. Ask her what you like."], nm)
-		else:
-			await say(["You carry a water stone, and the air leans towards you all the same. Two elements in one hand. That's not a thing we see."], nm)
-		return
-	var nm_k := "Khepri"
-	if GameState.flag("met_air_keepers"):
-		await say(["Ask what you like. The seam opens to the song, and past it the dragon's wind will carry you, if you let it."], nm_k)
-		await _air_questions()
-		return
-	GameState.set_flag("met_air_keepers")
-	await say(["You came up through all four of our halls, and the wind let you. That does not happen.",
-		"I am Khepri. These are Amunet, Sethi, Nebet and Ptahmes. We are what is left of the air."], nm_k)
-	await say(["And these two are air mages. Children, and both of them. We have not seen a new one in years. The wind has been quiet since the last Allweaver died."], nm_k)
-	await say(["You carry a water stone, and it answers you. Then the air will answer you too, if you ask it. Hold out your hand."], nm_k)
-	if not GameState.has_stone("air"):
-		GameState.receive_item("air_stone")
-		Sfx.play("item")
-		UI.toast("Received the %s!" % ItemDB.item_name("air_stone"), "item:air_stone")
-		await say(["An air stone, from the hill behind the temple. It channels the gift you carry; hold it out, and the wind will listen."], nm_k)
-	elif not GameState.learned_spell("gust"):
-		await say(["You have a stone already. Then the wind is only waiting for the word."], nm_k)
-	if not GameState.learned_spell("gust"):
-		await _teach_field_spell("gust")
-	# the hero's first cast: the wind turns round the five of them and dies away
-	GameState.set_flag("air_cast_seen")
-	Sfx.play("wind")
-	await UI.flash(Color("#7fe8d0"), 1)
-	await say(["You hold out the stone. The air in the chamber turns, slow at first, then all at once: a gust runs round the five of them and is gone.",
-		"Sethi's hood blows back. None of them moves to fix it."])
-	await say(["Two elements. In one hand.",
-		"Only one mage ever did that: Tielle the Allweaver, a thousand years ago.",
-		"When that age ended the wizards scattered, and now we are hunted.",
-		"That is why the temples are shut, the songs go unanswered, and trainers are turned away at the doors."], nm_k)
-	await say(["Then go up. Zephyrax sits at the summit, and something has been tapping the wind from below for years. It will fight you before it listens.",
-		"Our singing stones stand by the wall. Learn the Song of Winds, and play it to it once it tires.",
-		"The seam behind us opens to the song. Past it the dragon's own wind blows over the shaft: wake its stones with your Gust, and ride it."], nm_k)
-	await _air_questions()
-	await say(["Go on. We will be here, arguing about which of us said it first."], nm_k)
-
-
-## What the other four add once the hero has cast air: the same astonishment, differently.
-const KEEPER_LINES := [
-	"I have carried a stone forty years and never turned the wind in a closed room. You did it without a word.",
-	"Two elements in one hand. I thought that was a story we told children.",
-	"Don't look at me. I'm not the one who has to explain it to the other temples.",
-	"Tielle's name was on every door here, and we scratched most of them out. We may have to scratch them back in.",
-]
-
-
-## Khepri's answers: each one a question the chapter has already put in the player's mouth.
-func _air_questions() -> void:
-	var items := [
-		{"text": "What is an Allweaver?", "desc": "The title the keepers keep saying."},
-		{"text": "Why a thousand years?", "desc": "The prophecy, and the scattering."},
-		{"text": "Why do the temples hide?", "desc": "The order's breaking."},
-		{"text": "What would bring them back?", "desc": "The reunion."},
-		{"text": "What is tapping the wind?", "desc": "The dragon, and the pipe."},
-		{"text": "I'll go up.", "desc": "Through the seam, to the summit."},
-	]
-	while true:
-		var c: int = await UI.choose("Khepri", items, {"width": 560})
-		match c:
-			0:
-				await say(["Not a rank we could give you. The old prophecy sends a sage once in a thousand years, to bring whatever Rubia needs just then. Every one of them is an Allweaver.",
-					"There have been four. Tielle, the fourth, mastered every element, brought the quarrelling wizards together and ruled Rubia from Scaraba."], "Khepri")
-			1:
-				await say(["Because that is the prophecy's count. Tielle lived a thousand years ago, so another Allweaver is due.",
-					"After Tielle's age the schools each guarded their own root and stopped speaking. That is what 'scattered' means: not gone. Hiding."], "Khepri")
-			2:
-				await say(["Because the roots are all that is left. A temple is a door on one element, and a door that opens for any mage is a door that opens for the wrong ones.",
-					"The Jackals are the proof. They have been hunting air mages for a year, and they would have found the door if the twins had not gone to ground."], "Khepri")
-			3:
-				await say(["One mage all four temples will open for. Bring each of them its stone, and they will have to talk to each other again, if only to argue about you."], "Khepri")
-			4:
-				await say(["Something below the pyramid is drinking the wind before it reaches the summit. The dragon feels it and cannot reach it.",
-					"A pipe of gear-iron, under the sand, stamped with a gear. Gearheart's mark. They have been tapping the air root like a well."], "Khepri")
-			5:
-				return
-			_:
-				return
 
 
 ## After Zephyrax is won over: the wind it has been holding back goes out of the temple and scours the dune below.

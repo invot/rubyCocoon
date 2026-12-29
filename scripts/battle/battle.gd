@@ -22,7 +22,7 @@ func setup(c: Dictionary) -> void:
 		var g = BattleGuest.new()
 		g.setup(def)
 		guests.append(g)
-	air_shield = bool(c.get("air_shield", not guests.is_empty() or map_id.begins_with("valkoog") or map_id == "temple_air"))
+	air_shield = bool(c.get("air_shield", not guests.is_empty() or map_id.begins_with("valkoog")))
 
 
 func _ready() -> void:

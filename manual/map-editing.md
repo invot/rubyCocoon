@@ -95,12 +95,12 @@ Signs (`+`) belong on verges beside paths, never on paths, paved walking lanes, 
 
 ## Valkoog's wind puzzles
 
-A room's `"wind"` (`scripts/world/wind_puzzle.gd`, the rules and the solver; `air_temple.gd`, the play; `wind_pieces.gd`, the models) is a set of pieces, each placed on the room anchor `wind_<id>`:
+The wind temple's rooms (`wind_temple_maps.gd`, `wind_sanctum_maps.gd`) are **plate rooms**: a room's `"wind": {"kind": "plates", "pieces": {...}}`, each piece on the room anchor `wind_<id>`. `scripts/world/wind_puzzle.gd` has the rules, `temple_plates.gd` the play, `wind_pieces.gd` the models; [the plate rooms' room data](../docs/wind-pieces-format.md) lists every key.
 
-- `"kind": "breath"`: a keepers' hall. Vents (`"dir"`) breathe wind one way until something stops it; fans turn a quarter clockwise when pushed and send it on their way; sand jars (only with the twins along) slide the way you push until something stops them, and stop wind; pinwheels spin when wind reaches them. Its `"gate"` (`{"at": anchor, "needs": [pinwheel ids], "fed": true}`) is a sand curtain across the flight up, which falls once every pinwheel it needs spins and no wind feeds it.
-- `"kind": "gale"`: the dragon's path. Wind-stones (`"flag"`) sleep until the hero casts Gust into them (`Story.field_cast`); vanes (`"tilt"` `/` or `\`) flip when pushed and turn the wind through them; a gale carries the hero along it to its end, and one that ends over a chasm (a space in `rows`, `IVOID`) sets you back where you stepped in. `"reach": anchor` is solved once you can stand there; `"goal": id` once the gale powers that updraft (`"to": anchor`), which lifts you to its ledge.
-- Each solved room sets `valkoog_wind_<room>` and keeps its layout (`valkoog_wind` in the save). The twins hint, notice when a hall is stuck (`Wind.solve`) and offer to blow it back as it started.
-- Design a room with the solver: `Wind.solve` gives the least moves from a layout, and `--scene=valkoog` plays every room's solution through the pieces' own talk. `check_maps.gd` counts what a gale room's winds reach as reachable.
+- **Pieces:** a `plate` (`symbol`: sun, moon, star, eye, leaf or wave) is down while the hero or a twin stands on it; a `hole` blows a stream that shoves the hero, shut or opened by plates; an `updraft` sleeps until a plate or pinwheel wakes it, then carries the hero on; a `pillar` sings its note when a stream reaches it; a `pinwheel` is turned once and for good. Plates and updrafts are floor, the rest solid.
+- **Rules:** a plate the hero steps off stays down until that step's air has acted. A room starts afresh each time it is walked into, both twins beside the hero. `"done_at"` shuts a crossed room's holes for good (`wind_quiet_<room>`).
+- **Twins:** with them along, the room spawns them and shows the two send buttons (`twin_send_hud.gd`).
+- **Testing:** `tools/check_temple_plates.gd` plays the trap rooms' solutions through the rules and looks for dead ends, `tools/check_wind_sanctum.gd` covers the great hall and the rooms after it, and `--scene=temple-plates` walks the trap rooms' solutions in the real world.
 
 ## Heights, cliffs and ramps
 

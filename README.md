@@ -90,6 +90,7 @@ Storage estimates cover the installed game and working space, not the source che
 | Start: the travel book menu | Space | Start | START, bottom centre |
 | Pause | Shift | Back / Select | PAUSE, bottom centre |
 | Flute notes (Esc / Pause stops a song) | ← → A S, then ↑ ↓ | ← → A B, then ↑ ↓ | ← → A B, then ↑ ↓ |
+| Send Tam / Saffi to a plate (wind temple) | T / Y | LB / RB | Their buttons on screen |
 | Walk somewhere / run there / use something | Click / double-click / click it | | Tap / double-tap / tap it |
 
 ### The Start book and the input guide

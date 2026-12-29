@@ -1,9 +1,9 @@
 extends RefCounted
-## The switch for the Scaraba castle chapter (docs/scaraba-castle-plan.md). Off until its rooms are registered and its
-## beats are wired: while off, every beat of the chapter is quiet and the old Scaraba and Valkoog story runs.
+## The switch for the Scaraba castle chapter (docs/scaraba-castle-plan.md): on, the chapter replaces the old Scaraba and
+## Valkoog story.
 
-## (static so a test can turn the chapter on for one run)
-static var live := false
+## (static so a test can turn the chapter off for one run)
+static var live := true
 
 
 ## True while Sable is held somewhere: her arena is shut and she is not in it.

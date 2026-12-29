@@ -126,7 +126,7 @@ const ROOMS := {
 		"doors": {"0": "great_hall"},
 		"anchor_tiles": {
 			"whirlwind": Vector2i(6, 5), "keeper_0": Vector2i(6, 2), "keeper_1": Vector2i(4, 2), "keeper_2": Vector2i(8, 2),
-			"keeper_3": Vector2i(2, 6), "keeper_4": Vector2i(10, 6), "jackal_0": Vector2i(1, 4), "jackal_1": Vector2i(1, 6),
+			"keeper_3": Vector2i(3, 7), "keeper_4": Vector2i(9, 7), "jackal_0": Vector2i(1, 4), "jackal_1": Vector2i(1, 6),
 			"twin_tam": Vector2i(4, 8), "twin_saffi": Vector2i(8, 8),
 		},
 		"fixtures": [

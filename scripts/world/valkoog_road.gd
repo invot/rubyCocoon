@@ -9,8 +9,8 @@ extends RefCounted
 ## (desert_sights.gd), the same sight the desert used to show.
 const Sections = preload("res://scripts/data/maps/desert_sections.gd")
 const SECTION := "valkoog"
-## The foot of the stair, on the open sand below the pyramid: where the ambush waits (after_valkoog.gd AMBUSH_AT is
-## measured from here) and where a jump onto the map sets the hero down.
+## The foot of the stair, on the open sand below the pyramid: after_valkoog.gd's AMBUSH_AT is measured from here (the
+## chapter has no road ambush); where a jump onto the map sets the hero down.
 const ORIGIN := Vector2i(15, 20)
 const STAIR_FOOT := Vector2i(15, 19)
 ## The tile below the temple's doors.

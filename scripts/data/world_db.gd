@@ -88,14 +88,15 @@ const ROUTES := {
 ## fight beside it (the first temple's guardian brings one). rooms: a temple of several rooms, the way in first (else
 ## just its one room): its puzzle rooms, where strong beasts of its element prowl and treasure waits, drain the water
 ## hiding the way down (interior_maps.gd). song_room: where its stones are, if not in the guardian's own room.
+## Valkoog's temple has no stones: its song is heard from the pillars of its great hall and played to the dragon's door
+## (temple_chapter.gd), and its dragon is that script's own, not a "guardian" person.
 const TEMPLES := {
 	"water": {"name": "Temple of Tides", "route": "reef", "room": "temple_water", "guardian": 39, "level": 12, "glow": "#5ac8ff",
 		"element": "water", "song": "song_tides", "helpers": [66],
 		"song_room": "temple_tides_song", "rooms": ["temple_tides_hall", "temple_water", "temple_tides_falls", "temple_tides_maze", "temple_tides_song", "temple_tides_sanctuary"]},
-	"air": {"name": "Valkoog", "route": "valkoog_road", "room": "temple_air", "guardian": 40, "level": 30, "glow": "#c8fff0",
+	"air": {"name": "Valkoog", "route": "valkoog_road", "room": "dragon_chamber", "guardian": 40, "level": 30, "glow": "#c8fff0",
 		"element": "air", "song": "song_winds", "helpers": [33, 36],
-		"song_room": "valkoog_keepers", "song_door": "winds_song_door",
-		"rooms": ["valkoog_1", "valkoog_2", "valkoog_3", "valkoog_4", "valkoog_keepers", "valkoog_gale", "valkoog_spire", "temple_air"]},
+		"rooms": ["stair_hall", "gust_hall_1", "gust_hall_2", "updraft_room", "great_hall", "dragon_chamber", "wizard_hideout"]},
 	"fire": {"name": "Temple of Flame", "route": "route7", "room": "temple_fire", "guardian": 41, "level": 40, "glow": "#ff7a3a",
 		"element": "fire", "song": "song_flame", "helpers": [3, 6]},
 	"earth": {"name": "Temple of Roots", "route": "route9", "room": "temple_earth", "guardian": 42, "level": 48, "glow": "#7ae05a",

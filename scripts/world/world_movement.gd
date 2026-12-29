@@ -1581,9 +1581,12 @@ func walk_npc_aside(n: Dictionary, path: Array, face: Vector2i, through_player :
 			tw.tween_property(node, "position", to, step * maxf(d.length(), 0.5))
 			if node.has_node("Body"):
 				var phase_end := phase + per_tile * d.length() if diagonal_movement else (i + 1) * per_tile
-				tw.parallel().tween_method(func(ph: float): VPer.animate(node, ph, 1.0 / step), phase if diagonal_movement else i * per_tile, phase_end, step * maxf(d.length(), 0.5))
+				tw.parallel().tween_method(func(ph: float): if is_instance_valid(node): VPer.animate(node, ph, 1.0 / step), phase if diagonal_movement else i * per_tile, phase_end, step * maxf(d.length(), 0.5))
 				phase = phase_end
 			await tw.finished
+			# (the hero can leave the map while somebody is still walking aside)
+			if not is_instance_valid(node):
+				return
 			at = to
 			i += 1
 		node.remove_meta("posed")

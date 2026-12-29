@@ -60,12 +60,14 @@ static func valkoog_doors(world) -> void:
 	for i in Layout.STAR.size():
 		Sfx.flute_note(StarLocks.NOTES[int(Layout.STAR[i]) - 1])
 		await GameState.main.get_tree().create_timer(0.35).timeout
-	# with the twins along, their stones are the gust the doors were waiting for (WP6)
-	if GameState.flag("met_twins") and not GameState.flag("twins_home") and not GameState.flag("guardian_air"):
+	# with the twins along, their wind stones are the gust the doors were waiting for (both of them: TempleChapter.may_enter)
+	# (loaded, not preloaded: the story scripts reach back to the desert)
+	if GameState.flag("met_twins") and not GameState.flag("twins_home") and not GameState.flag("guardian_air") \
+			and load("res://scripts/story/temple_chapter.gd").may_enter():
 		GameState.set_flag("valkoog_open")
 		Sfx.secret_chime()
 		await Story.say(["Tam and Saffi put their stones together and blow. The star on the doors flares through its order and holds, burning.",
-			"With a long grinding of sand, Valkoog's doors swing inward. A stair runs up beyond them into the dark."])
+			"With a long grinding of sand, Valkoog's doors swing inward. A stair drops away beyond them into the dark."])
 		if world != null and GameState.main != null:
 			await GameState.main.reload_map()
 		return

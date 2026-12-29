@@ -116,7 +116,7 @@ const ITEMS := {
 	## An element's stone channels a gifted hand's magic, like the stones on beasts' heads. One stone casts every spell of
 	## its element: the gift does the asking, the stone carries it.
 	"water_stone": {"name": "Water Stone", "kind": "key", "price": 0, "tier": 99, "desc": "A smooth blue stone from the Temple of Tides. It channels your gift into water magic: Water, Ice, Torrent and Blizzard, once you've learned them."},
-	"air_stone": {"name": "Air Stone", "kind": "key", "price": 0, "tier": 99, "desc": "A pale stone from the hill behind Valkoog. It channels your gift into air magic: Gust, once you've learned it."},
+	"air_stone": {"name": "Air Stone", "kind": "key", "price": 0, "tier": 99, "desc": "The third wind stone, the wind dragon's gift at Valkoog. It channels your gift into air magic: Gust, once you've learned it."},
 	"conduit_rubbing": {"name": "Conduit Rubbing", "kind": "key", "price": 0, "tier": 99, "desc": "A charcoal rubbing of the stamp on the gear-iron pipe the wind bared below Valkoog: a gear in a circle, and under it COGWORKS FREIGHT, SUBLEVEL 4."},
 	## Trainer weapons appear on the trainer's battle bar and are never sold or used up.
 	## weapon: target ("enemy": one foe, or an open trainer; "enemies": every foe on the side facing you), power (each

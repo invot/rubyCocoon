@@ -180,7 +180,7 @@ Ghost beasts aren't beasts of their own: they're the same beasts in black and pu
 ### Guardians
 
 - **Temple guardians** are summons. Each elemental temple holds a legendary guardian (Abyssion, Zephyrax, Pyroclast and Terranox), and Gravenmoor's crypt holds the ghost Nocthrax.
-- A stone puzzle in each teaches that temple's song.
+- A stone puzzle in each teaches that temple's song (at Valkoog, a set of singing pillars).
 - A guardian can't be knocked out (it rises again): weaken it and play its song to befriend it.
 - It doesn't join your party or leave: it stays in its nest and greets you as a friend when you visit (`Story.GUARDIAN_LINES` "friend").
 - In battle the same song summons it, once per battle for one shield point, to hit every foe for about half their HP, more with an element advantage. Bosses always survive it (`summon_fx.gd`).
@@ -224,13 +224,18 @@ The two puzzle rooms are where strong water beasts prowl in plain sight. `--scen
 
 ### Valkoog
 
-**The air temple** stands on its stepped pyramid at the end of **Valkoog Approach** (`valkoog_road`), a stretch of dunes west out of Scaraba's town centre, with a storm-haze of blowing grit over the whole approach until its guardian is won. Tam and Saffi's stones gust the doors open (`valkoog_doors`).
+**The air temple** stands on its stepped pyramid at the end of **Valkoog Approach** (`valkoog_road`), a stretch of dunes west out of Scaraba's town centre, with a storm-haze of blowing grit over the whole approach until its guardian is won. Its doors open once Tam and Saffi hold both wind stones (`wind_stone_1`, `wind_stone_2`) and blow on them together. Beyond them a long stair leads down to the trap rooms.
 
-- **The keepers' halls** (`valkoog_1..4`): four cut-sandstone halls, each with a sand curtain hanging across its stone flight up. Vents breathe wind across the floor; bronze fans turn a quarter when pushed and send it on; with the twins along, a push slides a sand jar until something stops it, and a jar stops the wind. The curtain falls once every pinwheel it needs spins and no wind still feeds it (`air_temple.gd`, the rules in `wind_puzzle.gd`). The halls grow from four moves to six; talk to Tam or Saffi for a hint, or if a jar's stuck somewhere useless they notice and blow the hall back as it started. A solved hall stays solved (`valkoog_wind_<room>`).
-- Above them the keepers' chamber (`valkoog_keepers`): five bald mages in thick hoods at the star's points, Khepri speaking. She gives the air stone, watches the hero's first cast, and answers questions about the arch-wizard; the four singing stones and their tablet teach the Song of Winds, and the song opens the wind-cut seam to the summit.
-- **The dragon's path**, through the seam: two rooms over chasms, where the hero's own Gust wakes the wind-stones and the gales they breathe carry you along them. In the gale hall (`valkoog_gale`) one canvas vane decides whether the gale runs you up the wall or over the chasm; on the gale spire (`valkoog_spire`) a ride to the island, then three more vanes to send the wind into the grate under the ledge, whose updraft lifts you up to the summit door. A gale that ends over the chasm sets you back where you stepped in. The summit's other door is a shortcut back down to the keepers.
-- The summit (`temple_air`) is the guardian's nest and hoard, and the twins come up too. Zephyrax is fought through the shared guardian flow with Tam and Saffi as guests, under the Air Shield, in a room a loss only restarts. Won over, it becomes the air summon (`guardian_air`).
+- **The trap rooms** (two gust halls and an updraft room; `temple_plates.gd`, the rules in `wind_puzzle.gd`): mouths in the walls blow the hero off the paths into pits with steps back up. A floor plate (Sun, Moon, Star, Eye, Leaf or Wave) shuts the mouths wired to it, or wakes an updraft, while the hero or a twin stands on it. Nothing is timed: the air is one move behind the hero, so a plate stays down until the next step or order. A room starts afresh each time it is walked into; a crossed hall stays quiet with bridges over its gaps, and a turned pinwheel stays turned.
+- **Twin commands** (`twin_send_hud.gd`): **Send Tam** and **Send Saffi** sit at the bottom right. Tap or click one, press **T** (Tam) or **Y** (Saffi), or use the controller's left or right shoulder button (LB / RB). A list offers the free plates, plus **Call Tam back** (or Saffi) once one is out. A twin hops across any gap and stays until called. A button shows where its twin stands (`Tam: Sun`), and both hide during menus, speech and battle.
+- **The great hall:** no traps. A mural shows four carved pillars in the order to be heard. Four plates (Sun, Moon, Star, Eye) open the shutters on them; make them sing in that order (Eye, Sun, Star, Moon), then play the tune on your flute at the dragon's door. It is the **Song of Winds**.
+- **The dragon's chamber:** Zephyrax is fought through the shared guardian flow with Tam and Saffi as guests, under the Air Shield, in a room a loss only restarts. Won over, it becomes the air summon (`guardian_air`) and gives the **Air Stone**, the third wind stone.
+- **The hidden door:** showing the stone to the great pinwheel wakes two updrafts to it. Behind it wait five wind wizards, bald under their hoods, who name the hero the next Allweaver; after a fight with Bart, they teach **Gust**.
 - The released wind scours the dune below: the valley's `haze` variant gives way to `scoured`, the gear conduit lies bare, and its rubbing (`conduit_rubbing`) goes in the bag.
+
+### The Allweavers
+
+The castle museum in Scaraba tells of the Allweavers, one every thousand years. **Musa** was the first to raise a beast as a partner and to bring two together as one, **Bryn** carved a flute that wild beasts stopped to hear, **Juna** built a machine that warmed eggs and merged beasts safely, and **Tielle**, a thousand years ago, mastered every element, brought the wizards together and ruled Rubia from Scaraba. The fifth room holds a bare plinth and a blank placard. The wind wizards say that nobody has carried all three wind stones since Tielle, and call the hero the next Allweaver.
 
 <img src="images/temple.png" width="640" alt="Inside the Temple of Flame, on the Caldera Road."><br><sub>Inside the Temple of Flame, on the Caldera Road.</sub>
 
@@ -300,7 +305,7 @@ One side of each ring faces the foe, and only its three beasts fight, using **th
   - Foe trainers Move too: when the beast in the middle of the side facing you falls, one of that side's beasts steps into a slot that covers its trainer again, unless turning the ring to a side whose middle beast stands would keep more of their beasts fighting (`battle.gd` `_ai_shift`).
 - **Turn order.** The two sides take their turns, the **faster side first**: the speed of its beasts facing the foe, helped by its trainer's level. Within a side's turn, the trainer acts first, then its beasts by priority and speed. You never see what the foe has chosen: it happens on its turn (a trainer may turn its ring then too).
 - **Your actions** are your equipped **weapon**, **Items**, **Flute**, **Watch**, and **Run** (wild) or **Forfeit** (trainers). Summon and Ask Codex appear when available. Attacks come first and aim straight away: the weapon by name (its plain shot), then any elemental attacks learned through it.
-- **Crests give you more actions.** You take one action a turn, two once you hold 3 crests and three at 6, chosen one after another before your beasts' moves (a marker under your bar reads ACTION 2 OF 3). No action twice in the same turn: what you've picked is greyed out, and MP is counted across your attacks. **Watch** ends your actions early, and **B** takes the last one back. Lessons stay at one. Rival trainers who carry a shield hold one more point for each extra action you have. Your beasts' moves are unchanged.
+- **Crests give you more actions.** You take one action a turn, two once you hold 3 crests and three at 6, chosen one after another before your beasts' moves (a marker under your bar reads ACTION 2 OF 3). No action twice in the same turn: what you've picked is greyed out, and MP is counted across your attacks. **Watch** ends your actions early, and **B** takes the last one back. Lessons stay at one. Rival trainers who carry a shield hold one more point for each extra action you have. Your beasts' moves are unchanged. The crest page, the journal and the arena hosts say how many more crests the next action needs.
 - **A beast's moves** sit on its main bar: plain attacks first, then elemental attacks, then support moves, followed by **Defend** to halve damage until its side's next turn and **Move** to change slots.
 
 ### Targeting and retargeting
@@ -401,14 +406,14 @@ All three are key items with no bag stack cost.
 
 ### Elemental stones and trainer spells
 
-A stone is a channel, not the magic itself. Most people feel nothing from one, however long they hold it. A gifted few can stir a trace of their element barehanded, and a stone in that hand turns the trace into a real spell. The hero is one of the gifted, and over the game proves they can channel every element, which is unheard of.
+A stone is a channel, not the magic itself. Most people feel nothing from one, however long they hold it. A gifted few can stir a trace of their element barehanded, and a stone in that hand turns the trace into a real spell. The hero is one of the gifted, and over the game proves they can channel every element, which nobody has done since Tielle, a thousand years ago.
 
 To cast a learned trainer spell, carry the one stone of its element. There is no stronger stone to find: the same Water Stone casts every water spell. Spells use your equipped weapon in battle and spend trainer MP. Field spells work at specific targets and remain available if you forget them for battle.
 
 | Stone | Element | Where you get it | Spells it powers |
 |---|---|---|---|
 | **Water Stone** | water | Keeper Nerine in the Temple of Tides sanctuary | Water, Ice, Torrent and Blizzard |
-| **Air Stone** | air | Khepri at Valkoog | Gust |
+| **Air Stone** | air | The wind dragon at Valkoog; the wind wizards then teach the spell | Gust |
 
 A scroll teaches its spell. The battle menu shows the required stone if you try to use a spell before getting it.
 
@@ -549,7 +554,7 @@ Beast Centers all look the same, inside and out, in every town (`scripts/gfx/bea
 - **Nurse Clover** at her stone counter hatches eggs in the **incubator**, a warm cradle stone on a pedestal with a golden rune ring turning round the egg (with the hatch cinematic), and runs beast storage (**Drop off a beast**, into storage only, and **Pick up beast**) and the merge altar. A red phone stands on her counter, for calling Dad or Mom (see Saving).
 - **Guide Dottie** walks about the room and explains how it all works.
 - **The staff uniform:** ruby red with a gold collar and hem, and the pawprint from the sign over the door in gold on its front (`map_loader.gd` `CENTER_UNIFORM`; a look's `robe` and `emblem` in `townfolk.gd` and `voxel_person.gd`). No hats, no glasses. `--scene=robe-options` shows the robe colours that were considered, and `--preview=uniform` the chosen one up close.
-- **Mages** (Dale, Brother Shoal, Keeper Nerine and Valkoog's five keepers: a look's `robe: "hooded"`) are always bald, with no hat and no glasses.
+- **Mages** (Dale, Brother Shoal, Keeper Nerine and Valkoog's five wind wizards: a look's `robe: "hooded"`) are always bald, with no hat and no glasses.
   - Their hood is built in code (`townfolk.gd` `MAGE_HOOD`, `_mage_hood`; the kit's own was a thin faceted shell): a deep two-walled cowl in the robe's colour with a soft point falling back and a fat rolled lining round the face. There is no capelet: below the hood they wear the Beast Center staff's temple robe.
   - Mage robes are two-toned in their element's beast colours (a look's `element`; `Townfolk.MAGE_COLOURS` picks swatches from `beast_looks.gd` `SKIN_PALETTES`): the first for the robe and hood, the second for the face lining, collar and hem. The face lining is never the old gold.
   - `tools/check_data.gd` fails a mage with hair, a hat or glasses. `--scene=mage-preview --shot=...` shows Dale in his workroom; `tools/debug/mage_sheet.gd` renders the mages front, side, above and behind.
@@ -569,7 +574,7 @@ Beast Centers all look the same, inside and out, in every town (`scripts/gfx/bea
 
 Your dad is away up north for work, and **calling him is how you save**. Tell him how your journey's going, he cheers you on, and the game is saved; then keep playing, or stop for now (back to the title screen).
 
-- Saving is free. Red phones stand in homes, every Beast Center, the apothecary, café and music shop, the arenas' lobbies and the doorways of the temples of winds, flame and roots. Only the red **payphone** by each town's square costs anything: 5 coins a call (no coins, no call).
+- Saving is free. Red phones stand in homes, every Beast Center, the apothecary, café and music shop, the arenas' lobbies and the doorways of the temples of flame and roots. Only the red **payphone** by each town's square costs anything: 5 coins a call (no coins, no call).
 - In Beast Centers, shops and arena lobbies, phones sit on the attendant's counter or display case; house phones stay on their own tables.
 - On the first morning the phone rings as you go to leave home, and you can't go out until you've answered: it's Dad, wishing you luck.
 - Every phone asks who to call: **Dad** (save, always first), **Mom** (advice) or **SkyTower Inc** (courier; a payphone still takes its 5 coins). At home Mom is in the room, so the home phone doesn't offer her.

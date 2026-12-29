@@ -498,7 +498,9 @@ const MAPS := {
 			# the elemental mages' old church, taken over by bandits who hunt mages: its doors barred, two of them at the
 			# door (frontier_builder.gd _church, Story._church_bandit)
 			"8": {"name": "Old Church", "frontier": "church", "knockable": true,
-				"rooms": ["church_nave", "church_cellar", "church_gallery", "church_barred", "church_room"]},
+				"rooms": ["church_nave", "church_cellar", "church_gallery", "church_barred", "church_room",
+					# the tunnels below (church_tunnel_maps.gd), through the gate in church_room's back wall
+					"tunnel_hall", "tunnel_deep", "tunnel_trainers", "tunnel_wizards", "tunnel_sheriff", "tunnel_leader"]},
 			# the three fenced cottages east of the square are homes you can walk into (interior_maps.gd dustwell_mint, _iris,
 			# _peach), always open; their yards are dressed by hand ("yard": street_props below, no random clutter)
 			"9": {"name": "Mint Cottage", "frontier": "cottage", "rooms": ["dustwell_mint"], "public": true, "yard": true, "paint": "mint", "frontier_roof": "#9b573f"},
@@ -618,10 +620,12 @@ const MAPS := {
 			# down into a small cave with a chest (interior_maps.gd well_scaraba); "dry", so Dustwell's refill never fills it
 			"11": {"name": "Scaraba Well", "rooms": ["well_scaraba"], "well": true, "dry": true},
 			# the old castle against the north wall, now a museum of the wizards' age, and the Jackals' walled yard in the
-			# south-east corner (castle_exterior.gd). Both doors stay shut ("shut_text" is said after the knock) until their
-			# rooms are registered (docs/scaraba-castle-plan.md)
-			"12": {"name": "Scaraba Castle Museum", "castle": true, "knockable": true, "yard": true,
-				"shut_text": ["The great doors are barred from the inside.", "A card in the ticket slot says the museum is closed while the exhibits are dusted."]},
+			# south-east corner (castle_exterior.gd). The museum is always open: its ticket hall, the five placard rooms,
+			# the staff's back rooms and the old dungeons below them (castle_museum_maps.gd, castle_dungeon_maps.gd). The
+			# yard has no rooms: its door stays shut ("shut_text" is said after the knock)
+			"12": {"name": "Scaraba Castle Museum", "castle": true, "public": true, "yard": true,
+				"rooms": ["castle_museum", "placard_musa", "placard_bryn", "placard_juna", "placard_tielle", "placard_blank",
+					"castle_back_rooms", "castle_dungeon", "castle_storeroom", "bever_brick", "bever_stairs"]},
 			"13": {"name": "Jackals' Yard", "jackal_base": true, "knockable": true, "yard": true, "shut_voice": "Muffled Voice",
 				"shut_text": ["Password?", "No password? Then nobody's home."]}},
 		# (the last is the west road out to Valkoog, from the plaza's west side to the gate)

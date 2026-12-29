@@ -49,6 +49,12 @@ extends RefCounted
 ## A gate has a counter at one end of it and a wall or another counter at the other, in line with it, best behind
 ## the counter's end with the back wall beyond it (RoomBuilder.gate_fit; the user's 2026-11-18 direction).
 
+const CastleMuseum = preload("res://scripts/data/maps/castle_museum_maps.gd")
+const CastleDungeon = preload("res://scripts/data/maps/castle_dungeon_maps.gd")
+const WindTemple = preload("res://scripts/data/maps/wind_temple_maps.gd")
+const WindSanctum = preload("res://scripts/data/maps/wind_sanctum_maps.gd")
+const ChurchTunnels = preload("res://scripts/data/maps/church_tunnel_maps.gd")
+
 const FURNITURE := {
 	"|": "counter_gate", "k": "counter", "i": "kitchen_sink", "v": "stove", "f": "fridge", "j": "pantry", "T": "toilet", "U": "bathtub",
 	"u": "basin", "W": "washer", "S": "sofa", "a": "armchair", "V": "tv", "c": "chair", "y": "coffee_table",
@@ -57,7 +63,7 @@ const FURNITURE := {
 	"(": "cabinet", ")": "pouf", "[": "basket", "}": "mirror",
 }
 
-const ROOMS := {
+const BASE_ROOMS := {
 	## The Dustwell Well (docs/dustwell-water-arc.md), traced from the user's grid drawing of 22 November 2026, one
 	## square a tile. Fifteen rooms joined by doorways (A.., "doors"). Each room steps down from its back wall to its open
 	## front ("heights"): ladders are one-tile ramps (^), cracks are bottomless (" " on the "abyss" level), and rope
@@ -621,9 +627,11 @@ const ROOMS := {
 	## with a made bed against the back wall for each of them (the real bed prop, heads to the wall).
 	"church_room": {
 		"wall": "#6a5e70", "rug": "#4a3a42", "zone": "stone", "dark": true, "ancient": true, "blocks": true,
-		"doors": {"A": "church_barred"},
+		"doors": {"A": "church_barred", "V": "tunnel_hall"},
+		# the gate in the back wall, down to the tunnels (church_tunnel_maps.gd CHURCH_DOOR): chained until the ambush
+		"locked_doors": {"V": "jail_ambush"}, "barred_doors": ["V"], "locked_lines": ChurchTunnels.CHURCH_DOOR_LINES,
 		"rows": [
-			"################",
+			"##############V#",
 			"#.P.b...b...b..#",
 			"#...b...b...b..#",
 			"#..............#",
@@ -1569,235 +1577,6 @@ const ROOMS := {
 			"                   ",
 		],
 	},
-	# Valkoog (WorldDB.TEMPLES "air", docs/scaraba-implementation-plan.md WP6, reworked 25 Nov 2026): the pyramid's
-	# halls, in its cut sandstone (ancient, lit by its torches like the other temples), climbed by stone flights.
-	# Two sets of wind puzzles (wind_puzzle.gd has the rules, air_temple.gd runs them; each piece stands on the anchor
-	# "wind_<id>"):
-	#  - The keepers' halls (valkoog_1..4): soft breath you walk through. Vents breathe, fans turn it (a push turns one
-	#    a quarter clockwise), the twins' gust slides sand jars until something stops them, and pinwheels spin in it.
-	#    A sand curtain stands across each hall's flight up until every pinwheel it needs spins and no wind feeds it.
-	#    1: turn two fans. 2: jars, stopped by pillars, block the curtain's wind. 3: borrow the curtain's own wind.
-	#    4: three winds for three wheels.
-	#  - The climb to the dragon (valkoog_gale, valkoog_spire): gales that carry you over the chasms. The hero's own
-	#    Gust wakes the wind-stones, a push flips a vane's sail, and the spire's last gale lifts from an updraft to the
-	#    ledge at the summit's door.
-	# The keepers' chamber sits between: the five at the star's points, the singing stones, the song's seam out to the
-	# gale hall, and the summit's own door, which opens from the summit once you've been there.
-	"valkoog_1": {
-		"wall": "#e8d4a8", "rug": "#3f9a8a", "ancient": true, "temple": true, "stair_flights": true,
-		"anchors": {"1": "wind_v1", "2": "wind_fb", "3": "wind_fa", "4": "wind_pw", "9": "wind_gate",
-			";": "twin_tam", ",": "twin_saffi"},
-		"wind": {"kind": "breath", "gate": {"at": "gate", "needs": ["pw"]}, "pieces": {
-			"v1": {"kind": "vent", "dir": ">"}, "fa": {"kind": "fan", "dir": "v"}, "fb": {"kind": "fan", "dir": "<"},
-			"pw": {"kind": "pinwheel"}}},
-		"rows": [
-			"###################",
-			"#........2...49>>>#",
-			"#.................#",
-			"#..o.........o....#",
-			"#.................#",
-			"#1.......3........#",
-			"#.................#",
-			"#..o.........o....#",
-			"#.................#",
-			"#.;,..............#",
-			"DP................#",
-			"###################",
-		],
-	},
-	"valkoog_2": {
-		"wall": "#e4cfa0", "rug": "#3f9a8a", "ancient": true, "temple": true, "stair_flights": true,
-		"anchors": {"1": "wind_v2", "2": "wind_j2", "3": "wind_j1", "4": "wind_pw", "5": "wind_vc", "9": "wind_gate",
-			";": "twin_tam", ",": "twin_saffi"},
-		"wind": {"kind": "breath", "gate": {"at": "gate", "needs": ["pw"], "fed": true}, "pieces": {
-			"vc": {"kind": "vent", "dir": "^"}, "v2": {"kind": "vent", "dir": ">"}, "j1": {"kind": "jar"},
-			"j2": {"kind": "jar"}, "pw": {"kind": "pinwheel"}}},
-		"rows": [
-			"###################",
-			"#<<<..........9>>>#",
-			"#P.......2........#",
-			"#.;,..............#",
-			"#....o.........o..#",
-			"#........o........#",
-			"#.................#",
-			"#.................#",
-			"#1...3...........4#",
-			"#.................#",
-			"#.............5...#",
-			"###################",
-		],
-	},
-	"valkoog_3": {
-		"wall": "#e0c898", "rug": "#3f9a8a", "ancient": true, "temple": true, "stair_flights": true,
-		"anchors": {"1": "wind_v1", "2": "wind_f2", "3": "wind_f1", "4": "wind_p1", "5": "wind_vc", "6": "wind_p2",
-			"7": "wind_j1", "9": "wind_gate", ";": "twin_tam", ",": "twin_saffi"},
-		"wind": {"kind": "breath", "gate": {"at": "gate", "needs": ["p1", "p2"], "fed": true}, "pieces": {
-			"vc": {"kind": "vent", "dir": "^"}, "v1": {"kind": "vent", "dir": ">"}, "f1": {"kind": "fan", "dir": "^"},
-			"f2": {"kind": "fan", "dir": "v"}, "p1": {"kind": "pinwheel"}, "p2": {"kind": "pinwheel"}, "j1": {"kind": "jar"}}},
-		"rows": [
-			"###################",
-			"#<<<..........9>>>#",
-			"#P..6.............#",
-			"#.;,..............#",
-			"#...7..........o..#",
-			"#.................#",
-			"#1..2.........3..4#",
-			"#.................#",
-			"#.................#",
-			"#.................#",
-			"#.............5...#",
-			"###################",
-		],
-	},
-	"valkoog_4": {
-		"wall": "#dcc290", "rug": "#3f9a8a", "ancient": true, "temple": true, "stair_flights": true,
-		"anchors": {"1": "wind_v1", "2": "wind_v2", "3": "wind_fx", "4": "wind_p1", "5": "wind_vc", "6": "wind_fy",
-			"7": "wind_fz", "8": "wind_p2", "-": "wind_p3", "`": "wind_j1", "?": "wind_j2", "9": "wind_gate",
-			";": "twin_tam", ",": "twin_saffi"},
-		"wind": {"kind": "breath", "gate": {"at": "gate", "needs": ["p1", "p2", "p3"], "fed": true}, "pieces": {
-			"v1": {"kind": "vent", "dir": ">"}, "v2": {"kind": "vent", "dir": "^"}, "vc": {"kind": "vent", "dir": "^"},
-			"fx": {"kind": "fan", "dir": "v"}, "fy": {"kind": "fan", "dir": "^"}, "fz": {"kind": "fan", "dir": "^"},
-			"p1": {"kind": "pinwheel"}, "p2": {"kind": "pinwheel"}, "p3": {"kind": "pinwheel"},
-			"j1": {"kind": "jar"}, "j2": {"kind": "jar"}}},
-		"rows": [
-			"###################",
-			"#<<<.4........9>>>#",
-			"#P................#",
-			"#1...3........7..8#",
-			"#.................#",
-			"#.;,o.........`...#",
-			"#.................#",
-			"#....6...?.......-#",
-			"#.................#",
-			"#.................#",
-			"#....2........5...#",
-			"###################",
-		],
-	},
-	# The keepers' chamber: the five stand at the star's points (Khepri at the top, then clockwise), the four singing
-	# stones along the back wall with their tablet, the song's seam (K) out to the gale hall, and the summit's own door
-	# ({) in the east wall, shut from this side until you've stood on the summit.
-	"valkoog_keepers": {
-		"wall": "#efe0bc", "rug": "#4ab8a0", "ancient": true, "temple": true, "stair_flights": true,
-		"doors": {"0": "valkoog_gale", "9": "temple_air"},
-		"stone_doors": ["K", "{"],
-		"floods": {"K": {"flag": "winds_song_door", "wet": "L", "dry": "0"},
-			"{": {"flag": "valkoog_summit_reached", "wet": "L", "dry": "9"}},
-		"locked": ["A seam in the wall, cut by wind. It's shut, and the air round it is perfectly still.",
-			"A narrow door of polished stone, a dragon carved across it. There's no handle on this side."],
-		"anchor_tiles": {"tablet": Vector2i(3, 9)},
-		"anchors": {"1": "keeper_0", "2": "keeper_1", "3": "keeper_2", "4": "keeper_3", "5": "keeper_4",
-			"6": "stone_0", "7": "stone_1", "8": "stone_2", "-": "stone_3", ";": "twin_tam", ",": "twin_saffi"},
-		"rows": [
-			"#########K#########",
-			"#<<<.6.7...8.-....#",
-			"#P................#",
-			"#.;,..............#",
-			"#........1........#",
-			"#.................#",
-			"#.....5.....2.....{",
-			"#.................#",
-			"#.................#",
-			"#......4...3......#",
-			"#.................#",
-			"#.................#",
-			"###################",
-		],
-	},
-	# The gale hall: a chasm down the middle, the pyramid's wind shaft. Cast Gust into the wind-stone (2) and its gale
-	# climbs the west bank to the vane (1); flip the vane and the gale crosses the chasm, carrying you with it.
-	"valkoog_gale": {
-		"wall": "#e8d4a8", "rug": "#3f9a8a", "ancient": true, "temple": true,
-		"doors": {"[": "valkoog_keepers", "]": "valkoog_spire"},
-		"anchor_tiles": {"wind_goal": Vector2i(17, 6)},
-		"anchors": {"1": "wind_a", "2": "wind_s", ";": "twin_tam", ",": "twin_saffi"},
-		"wind": {"kind": "gale", "reach": "goal", "pieces": {
-			"a": {"kind": "vane", "tilt": "\\"}, "s": {"kind": "stone", "dir": "^", "flag": "valkoog_stone_gale"}}},
-		"rows": [
-			"###################",
-			"#.....     .......#",
-			"#.....     .......#",
-			"#.1...     .......#",
-			"#.....     .......#",
-			"#;....     .......#",
-			"[P....     .......]",
-			"#,....     .......#",
-			"#.....     .......#",
-			"#.2...     .......#",
-			"#.....     .......#",
-			"###################",
-		],
-	},
-	# The gale spire: two chasms and an island between them, the summit's door up on a ledge in the north-east corner.
-	# Wake the stone (1), ride its gale to the island, flip the island's vanes (3, 4) to cross the second chasm, then
-	# turn the east bank's vane (6) so the gale pours into the updraft (5): it lifts you to the ledge.
-	"valkoog_spire": {
-		"wall": "#e4cfa0", "rug": "#3f9a8a", "ancient": true, "temple": true, "level_h": 0.8,
-		"doors": {"[": "valkoog_gale", "9": "temple_air"},
-		"anchor_tiles": {"wind_top": Vector2i(17, 2)},
-		"anchors": {"1": "wind_s", "2": "wind_a", "3": "wind_b", "4": "wind_c", "5": "wind_u", "6": "wind_d",
-			";": "twin_tam", ",": "twin_saffi"},
-		"wind": {"kind": "gale", "goal": "u", "pieces": {
-			"s": {"kind": "stone", "dir": "v", "flag": "valkoog_stone_spire"}, "a": {"kind": "vane", "tilt": "\\"},
-			"b": {"kind": "vane", "tilt": "/"}, "c": {"kind": "vane", "tilt": "/"}, "d": {"kind": "vane", "tilt": "\\"},
-			"u": {"kind": "updraft", "to": "top"}}},
-		"rows": [
-			"#################9###",
-			"#....   .....   ....#",
-			"#.1..   .....   ....#",
-			"#....   .....   ....#",
-			"#....   .....   .5..#",
-			"#;...   .....   ....#",
-			"[....   .....   ....#",
-			"#,...   .....   ....#",
-			"#.2..   ..3..   ....#",
-			"#....   .....   ....#",
-			"#....   ..4..   .6..#",
-			"#....   .....   ....#",
-			"#####################",
-		],
-		"heights": [
-			"000000000000000022220",
-			"000000000000000022220",
-			"000000000000000022220",
-			"000000000000000000000",
-			"000000000000000000000",
-			"000000000000000000000",
-			"000000000000000000000",
-			"000000000000000000000",
-			"000000000000000000000",
-			"000000000000000000000",
-			"000000000000000000000",
-			"000000000000000000000",
-			"000000000000000000000",
-		],
-	},
-	# The summit: the dragon's nest and hoard. Its west door goes back down to the spire's ledge; its east door is the
-	# keepers' chamber's dragon door, a way straight back down once you've stood here.
-	"temple_air": {
-		"wall": "#e8dcc0", "rug": "#4ab8a0",
-		# the dragon's hoard round its nest (dragon_hoard.gd): gold and treasures heaped on these tiles
-		"hoard": [Vector2i(4, 1), Vector2i(5, 1), Vector2i(6, 1), Vector2i(10, 1), Vector2i(11, 1), Vector2i(12, 1), Vector2i(1, 7), Vector2i(1, 8), Vector2i(14, 7), Vector2i(14, 8), Vector2i(13, 10), Vector2i(4, 6), Vector2i(12, 6), Vector2i(4, 9), Vector2i(12, 9), Vector2i(3, 10), Vector2i(1, 2), Vector2i(15, 2)],
-		"npcs": {"1": "guardian"},
-		"encounter": {"lv": [20, 25], "races": [33, 30, 36]},
-		"doors": {"0": "valkoog_spire", "9": "valkoog_keepers"},
-		"anchors": {";": "twin_tam", ",": "twin_saffi"},
-		"rows": [
-			"#################",
-			"#o.....AAA.....o#",
-			"#..;.........,..#",
-			"#o.ggg.....ggg.o#",
-			"0..ggg.....ggg..#",
-			"#o.....rrr.....o#",
-			"#......r1r......#",
-			"#..ggg.rrr.ggg..#",
-			"#..ggg.rrr.ggg..#",
-			"#o.....rrr.....o#",
-			"#.*....rrr......9",
-			"#.....rrr.......#",
-			"#################",
-		],
-	},
 	"temple_fire": {
 		"wall": "#5a3a34", "rug": "#c83a1a",
 		# the dragon's hoard round its nest (dragon_hoard.gd): gold and treasures heaped on these tiles
@@ -2035,6 +1814,11 @@ const ROOMS := {
 
 ## The room(s) each building type uses, the way in first: stage rooms joined by doors and stairs, or a dungeon's
 ## floors joined by stairs.
+## Every room by key: the templates above, then the rooms kept in their own files (the Scaraba castle chapter: the
+## castle museum and its dungeons, Valkoog's temple and sanctum, the tunnels below the Dustwell church).
+static var ROOMS: Dictionary = BASE_ROOMS.merged(CastleMuseum.ROOMS).merged(CastleDungeon.ROOMS) \
+	.merged(WindTemple.ROOMS).merged(WindSanctum.ROOMS).merged(ChurchTunnels.ROOMS)
+
 const SHOP_ROOMS := {
 	"center": ["center"],
 	"apothecary": ["apothecary"],

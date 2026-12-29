@@ -113,29 +113,32 @@ const TOWNS := {
 const SCARABA := {
 	"first": ["Lock up your purses. The wind twins are about. The Jackals' handbills are on every post.",
 		"Three caravans gone in one week. Captain Dalton hasn't slept since Tuesday.",
-		"Windcaller Sable's arena is shut. She sits at the ringside every morning, waiting for her juniors.",
+		"Windcaller Sable runs the arena. It's her crest that gets you through the north gate.",
 		"The Jackals say there's treasure in Valkoog. Nobody's ever come back out of Valkoog to say there isn't.",
-		"They've got themselves a den, the house off the south street. None of us has asked them to leave."],
+		"The Jackals have taken over a yard in the south-east corner. None of us has asked them to leave."],
 	"valkoog": ["The Jackals tore their own handbills down overnight. Funny how that works.",
 		"Real wizards, living in the pyramid all this time! My grandad said so. Nobody believed him either.",
-		"The twins are home with their uncle. Hadiza's pretending she never shouted at them."],
+		"The wind off the pyramid has changed this week. My washing noticed first."],
 	"church": ["The missing trainers are home! The gate bell rang for an hour.",
-		"Sable cried at the arena when her juniors walked in. Then she told them off for being late.",
+		"Sable's home and her arena lamps are lit again. You could see it from the market.",
+		"The wind wizards have moved into our little temple. Very quiet neighbours. Very bald.",
 		"The caravans are rolling again. The drivers still say their prayer twice, just in case."],
 	"sable": ["Sable's arena is open again. You can hear the wind from the market.",
 		"The north gate's open. The soldiers wave every caravan through now. They seem relieved.",
-		"The twins have started a club. It's for blowing hats off. Membership is two."],
+		"The sheriff's twins sent a postcard from Dustwell. It's mostly a drawing of a hat blowing away."],
 }
 
 # The Scaraba castle chapter (docs/scaraba-castle-plan.md): what its flags change in Scaraba's talk, the townsfolk's
 # hints and Mom's tips. Each variant shows only once its flag is set (scaraba_lines, hints, mom_tips).
 
+## (the four tunnels under the Dustwell church, church_chapter.gd GROUPS)
+const TUNNEL_GROUPS := ["trainers", "wizards", "sheriff", "leader"]
 ## While Sable is missing (sable_missing): these stand in for every line above that puts her at her arena.
 const SCARABA_SABLE_MISSING := [
 	"Windcaller Sable's missing and her arena's shut. Nobody's seen her at the ringside in days.",
 	"The Jackals say wind wizards are holding Sable out in the desert. That's the Jackals talking, mind.",
 ]
-## Once twins_found, until Sable's rescue: in place of the twins going home with their uncle.
+## Once twins_found, until Sable's rescue.
 const SCARABA_TWINS_FOUND := "Two little ones came out of the castle behind a young trainer, chattering about wind. I haven't seen a thing."
 ## The castle museum and the Allweavers, once the chapter is under way (leader_missing)...
 const SCARABA_CASTLE := [
@@ -148,23 +151,6 @@ const SCARABA_MUSEUM_SEEN := [
 	"Did you see the fifth placard? Blank as a plate. I stared at it for an hour, in case.",
 	"Tielle got a whole crowd of quarrelling wizards to agree. I can't manage it with two cousins.",
 ]
-const SABLE_MISSING_HINTS := [
-	"Scaraba's north gate only opens to trainers who've beaten Windcaller Sable, and Sable's missing. Somebody ought to find her.",
-	"The Jackals say wind wizards have Sable out in the desert. No Sable, no crest, and no way through the north gate.",
-]
-const SABLE_MISSING_TIPS := [
-	["I was watching TV, and the news said Windcaller Sable is missing and her arena's shut. The north gate stays closed until she's home."],
-	["Grandma wants you to know that a gym leader doesn't just wander off. Be careful who you believe about it, sweetie."],
-]
-const TWINS_FOUND_HINTS := [
-	"Looking for the twins? Try the storeroom in the castle. Go gently. They're only eight.",
-	"Inspector Grubb's been slipping into the castle storeroom with two bowls of soup. You didn't hear it from me.",
-]
-const TWINS_FOUND_TIPS := [
-	["Inspector Grubb called me. He says the twins are in the castle storeroom, and please don't tell anyone with a jackal on their jacket."],
-	["Grandma wants you to know that children in a storeroom get cold and hungry. Look in on those twins, and take them something warm."],
-]
-
 const GRAVENMOOR_FOG := [
 	["When did this fog roll into town? I've had the lamps lit since breakfast.", "If you're looking for Old Mort, he's over in the graveyard. He never seems to mind it."],
 	["I can barely see the next lamp. I'm following their glow all the way home."],
@@ -275,7 +261,7 @@ const HOME_FOLK := {
 		"2": {"name": "Nell", "look": {"hair": "#c04030", "shirt": "#e07090", "pants": "#5a5a70"},
 			"lines": ["Don't get Amos started on wells. He'll be at it till supper.",
 				"The church? Our mother was married in it, back when the whole town used it for weddings and dances. Prettiest blue paint you ever saw."],
-			"freed": ["Hoss owned up to the whole thing on the church steps, and the Jackals cleared out by nightfall.",
+			"freed": ["Hoss owned up to the whole thing, and the Jackals cleared out by nightfall.",
 				"We'll have weddings and dances in the church again. Amos says he'll dance. Amos does not dance."]},
 	},
 }
@@ -291,8 +277,9 @@ static func scaraba_lines(state: String, flags: Dictionary, crests: Array) -> Ar
 	var out: Array = (SCARABA[state] as Array).duplicate()
 	if sable_missing(flags, crests):
 		out = out.filter(func(line: String) -> bool: return not line.contains("Sable")) + SCARABA_SABLE_MISSING
-	if flags.get("twins_found", false) and not flags.get("sable_rescued", false):
-		out = out.filter(func(line: String) -> bool: return not line.begins_with("The twins are home")) + [SCARABA_TWINS_FOUND]
+	# (not once the trainers are home: an older save can have them home before Sable's welcome, game_state.gd)
+	if flags.get("twins_found", false) and not flags.get("sable_rescued", false) and not flags.get("trainers_freed", false):
+		out.append(SCARABA_TWINS_FOUND)
 	if flags.get("leader_missing", false) or flags.get("museum_seen", false):
 		out += SCARABA_CASTLE
 	if flags.get("museum_seen", false):
@@ -302,19 +289,16 @@ static func scaraba_lines(state: String, flags: Dictionary, crests: Array) -> Ar
 
 ## The townsfolk's hints for a step of the story (HINTS, by Story.next_goal()), as the castle chapter has changed them.
 static func hints(goal: String, flags: Dictionary, crests: Array) -> Array:
-	if goal == "north_gate" and sable_missing(flags, crests):
-		return SABLE_MISSING_HINTS
-	if goal == "twins" and flags.get("twins_found", false):
-		return TWINS_FOUND_HINTS
-	return HINTS.get(goal, [])
+	var out: Array = HINTS.get(goal, [])
+	# (the caves under the church: how many of the four are found so far, on every line)
+	if goal == "castle_tunnels":
+		var found := TUNNEL_GROUPS.filter(func(g: String) -> bool: return bool(flags.get("tunnel_%s_freed" % g, false))).size()
+		out = out.map(func(line: String) -> String: return "%s (%d of 4 found.)" % [line, found])
+	return out
 
 
 ## Mom's tips for a step of the story (MOM_TIPS), changed the same way.
-static func mom_tips(goal: String, flags: Dictionary, crests: Array) -> Array:
-	if goal == "north_gate" and sable_missing(flags, crests):
-		return SABLE_MISSING_TIPS
-	if goal == "twins" and flags.get("twins_found", false):
-		return TWINS_FOUND_TIPS
+static func mom_tips(goal: String, _flags: Dictionary, _crests: Array) -> Array:
 	return MOM_TIPS.get(goal, [])
 
 
@@ -459,6 +443,35 @@ const MASCOT := [
 ## Casual hints about what to do next, by Story.next_goal(): townsfolk add one to whatever else they say, so what they
 ## talk about moves on as soon as you've done it.
 const HINTS := {
+	# The castle chapter's steps (Story._castle_goal); each first line is the journal's objective.
+	"castle_gate": ["Someone is handing out handbills just inside Scaraba's south gate. Go and see.",
+		"Every new trainer in Scaraba gets a handbill at the south gate. Have you had yours?"],
+	"castle_arena": ["Sable's arena is shut. Ask the Jackals about it at their yard, in Scaraba's south-east corner.",
+		"Only Sable's crest opens the north gate. If her arena's dark, somebody ought to find out why."],
+	"castle_museum": ["Go round the castle museum at the north end of Scaraba, and read all five placards.",
+		"The Jackals keep sending people to the castle museum. It's a ticket desk and five rooms, one for each Allweaver."],
+	"castle_job": ["The Jackals have a job for you. Find them in the castle's ticket hall, or at their yard in the south-east corner.",
+		"A Jackal's been hanging about the museum, asking for whoever's been round all five rooms."],
+	"castle_dungeon": ["The Jackals want to know where the wizards hide. Look past the museum's staff door and down into the old dungeons.",
+		"The castle's staff door leads a lot further down than any staff need to go."],
+	"castle_stones": ["Tam and Saffi need wind stones. Two very old bevers in the castle dungeons are sitting on them.",
+		"Old bevers hoard anything that hums. There are two ancient ones under the castle."],
+	"castle_temple": ["Take Tam and Saffi to Valkoog, out through Scaraba's west wall, and climb to the dragon's door.",
+		"Valkoog's doors only ever answered to the wind. You'd need two wind stones, and someone to blow."],
+	"castle_dragon": ["Face the wind dragon beyond Valkoog's great hall.",
+		"My grandad said the dragon in Valkoog isn't cross, only unanswered. Take your flute."],
+	"castle_pinwheel": ["Use the dragon's stone on the great pinwheel in Valkoog's great hall, and find the hidden door.",
+		"Valkoog's great pinwheel hasn't turned in a thousand years. You'd need a very particular stone."],
+	"castle_wizards": ["Learn from the wind wizards behind Valkoog's great hall.",
+		"If there are wizards in that pyramid, they'll be behind the door nobody can find."],
+	"castle_jail": ["The sheriff is locked in his own jail, and Sable with him. Ride the gate wagon to Dustwell and try the jail.",
+		"The gate wagon runs to Dustwell. I'd look in at that jail, if I were you."],
+	"castle_tunnels": ["Find the trainers, the wizards, the sheriff and Sable in the caves under the Dustwell church.",
+		"Lanterns going down under the old church in Dustwell, all night. That's no choir practice."],
+	"castle_square": ["Everyone is found. Go back up to Dustwell's square.",
+		"There's a crowd gathering on Dustwell's square. I think they're waiting for you."],
+	"castle_crest": ["Sable is home in Scaraba. Challenge her at the arena for the Spur Crest.",
+		"Sable's back at the ringside. Win her crest and the north gate's yours."],
 	"dustwell_arrival": ["Follow the Dune Road north from Bellerive to Dustwell Oasis."],
 	"desert_diamond": ["Look a long way west of the five stone plates for a lone palm. A caravan buried a chest there."],
 	"desert_debt": ["Take the diamond to Rosa's office at the Oasis Saloon. It can pay the Rubywave Five's debt."],
@@ -557,6 +570,34 @@ const HINTS := {
 ## a call, taking turns. Each is something she saw on the TV news, something Grandma wants you to know, or a call from
 ## someone who saw you do something you've already done, with advice for the road ahead. Each tip is its lines.
 const MOM_TIPS := {
+	"castle_gate": [["I was watching TV, and the news said somebody's handing out wanted handbills at Scaraba's south gate. Go and have a look."],
+		["Grandma wants you to know that a handbill is just somebody's side of the story. Read it, but think."]],
+	"castle_arena": [["I was watching TV, and the news said Scaraba's arena is shut. Those Jackals in the south-east yard seem to know something."],
+		["Grandma wants you to know that a gym leader doesn't just wander off. Be careful who you believe about it, sweetie."]],
+	"castle_museum": [["Have you been to the museum in Scaraba's castle yet? Uncle Rafe says all five Allweavers have a room."],
+		["Grandma wants you to know that you should read every placard. Even the dull ones. Especially the dull ones."]],
+	"castle_job": [["I was watching TV, and there was a Jackal behind the reporter, waving. They're waiting for you at the museum."],
+		["Grandma wants you to know that when a stranger offers you a job, you ask what it's really for."]],
+	"castle_dungeon": [["Old castles have dungeons, dear. If you go past the staff door, take a full bag of potions."],
+		["Grandma wants you to know to watch your feet down there. Old floors have old tricks."]],
+	"castle_stones": [["Two children and two very old bevers? Look after those twins, and be polite to your elders. Then win."],
+		["Grandma wants you to know that old bevers bite hard. Heal up before you knock on either of them."]],
+	"castle_temple": [["I was watching TV, and the news said there's sand blowing off Valkoog's doors. It's out past Scaraba's west wall."],
+		["Grandma wants you to know that air beasts are weak to fire. Take a fire beast into Valkoog."]],
+	"castle_dragon": [["Uncle Rafe called me. He says an old dragon wants a song more than a fight, so tire it out and play."],
+		["Grandma wants you to know that you should heal everybody before a dragon. Everybody."]],
+	"castle_pinwheel": [["A pinwheel as tall as you? Hold your new stone up to it, dear, and don't stand too close."],
+		["Grandma wants you to know that when one door opens, you look for the draught from the next."]],
+	"castle_wizards": [["Wizards! Real ones! Mind your manners, and don't mention their heads."],
+		["Grandma wants you to know that a good teacher is worth a long climb."]],
+	"castle_jail": [["I was watching TV, and the news said the sheriff's been locked in his own jail. The gate wagon goes to Dustwell."],
+		["Grandma wants you to know that a jail with no sheriff is a fine place for an ambush. Go in healed."]],
+	"castle_tunnels": [["Caves under a church? Take your time, look down every passage, and don't leave anybody behind."],
+		["Grandma wants you to know that the people you find will be hungry. She'd have packed sandwiches."]],
+	"castle_square": [["You found them all! Go up and see them on the square, sweetie. Let people thank you."],
+		["Grandma wants you to know that it isn't over until everyone's had something to eat."]],
+	"castle_crest": [["I was watching TV, and the news said Windcaller Sable's back at her arena. Her crest opens the north gate."],
+		["Grandma wants you to know that Sable's air beasts are weak to fire. Heal up before you challenge her."]],
 	"dustwell_arrival": [["Follow the Dune Road north from Bellerive to Dustwell Oasis."],
 		["Grandma packed a second canteen the last time she took the Dune Road. That was before the drought, too."]],
 	"desert_diamond": [["A caravan left a chest next to a lone palm, a long walk west of the five stone plates."],
@@ -701,6 +742,10 @@ const MOM_AHEAD := {
 	"temple": "reef", "desert": "route3", "bandits": "route4", "grubb": "route5", "twins": "route5", "winds": "valkoog_road", "north_gate": "sundown", "mine": "copperpick",
 	"gearhart": "route6", "rescue": "route6", "flame": "route7", "jungle": "route8", "relics": "route9", "roots": "route9",
 	"gravenmoor": "route10", "vexmora": "crypt_1",
+	"castle_gate": "route4", "castle_arena": "route4", "castle_museum": "route4", "castle_job": "route4",
+	"castle_dungeon": "route5", "castle_stones": "route5", "castle_temple": "valkoog_road", "castle_dragon": "valkoog_road",
+	"castle_pinwheel": "valkoog_road", "castle_wizards": "valkoog_road", "castle_jail": "route5", "castle_tunnels": "route5",
+	"castle_square": "route5", "castle_crest": "sundown",
 }
 
 

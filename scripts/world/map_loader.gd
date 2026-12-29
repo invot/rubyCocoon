@@ -1351,6 +1351,14 @@ static func _interior(id: String, flags: Dictionary) -> Dictionary:
 	var front_spot := Vector2i(w / 2, h - 2)
 	if (room.has("water_levels") or room.has("round") or room.get("well", false)) and not links.is_empty():
 		front_spot = m["spawns"].get("from_" + String(links.values()[0]), front_spot)
+	# (a wind temple's plate room is crossed from its west door, and its middle may be a chasm: you start just inside
+	# that door, which in the stair hall is the way in from outside)
+	if String(room.get("wind", {}).get("kind", "")) == "plates":
+		for t: Vector2i in mats + links.keys():
+			if t.x == 0:
+				front_spot = t + _into_room(m, t)
+				if mats.has(t):
+					m["spawns"]["entry"] = front_spot
 	m["spawns"]["start"] = m["spawns"].get("entry", front_spot)
 	# where you wake up on the first morning (your home)
 	if b.get("exterior_spiral", false) and key == "skytower_top":
