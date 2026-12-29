@@ -18,6 +18,8 @@ const NOTES := [392.0, 440.0, 523.0, 587.0, 659.0, 784.0]
 const BLOW_TIME := 0.09
 const LIFT_TIME := 0.75
 const LIFT_HEIGHT := 1.5
+## what a tap picks of a mouth in the wall (wind_pieces.gd hole), from its tile's middle
+const HOLE_BOUNDS := AABB(Vector3(-0.45, 0.0, -0.45), Vector3(0.9, 1.2, 0.9))
 
 ## The room being played: its key, its pieces and its state (wind_puzzle.gd plate_state).
 static var room := ""
@@ -56,8 +58,12 @@ static func objects(map: Dictionary) -> Array:
 		var pc: Dictionary = pcs[id]
 		if String(pc["kind"]) in Wind.FLOORED:
 			continue
-		out.append({"kind": "story", "id": "wind_piece", "piece": String(id), "name": "", "pos": pc["at"],
-			"scene": _piece_node(pc), "facing": Vector2i.DOWN, "still": true})
+		var piece := {"kind": "story", "id": "wind_piece", "piece": String(id), "name": "", "pos": pc["at"],
+			"scene": _piece_node(pc), "facing": Vector2i.DOWN, "still": true}
+		if String(pc["kind"]) == "hole":
+			# (a squat block: a tap over it reaches the door behind it rather than a person's height of empty air)
+			piece["pick_bounds"] = HOLE_BOUNDS
+		out.append(piece)
 	return out
 
 
@@ -314,17 +320,35 @@ static func caption(i: int) -> String:
 	return "%s: %s" % [WHO[i], Pieces.symbol_name(String(pcs[at].get("symbol", "")))]
 
 
+## The hero's stride finishes first (and the plates take their weight), so an order is never worked out over a step
+## still under way. False when that step took the choice away: a gust has them, or they've left the room.
+static func _settle(world) -> bool:
+	world._clear_path()
+	if world.moving:
+		# (held still, so a key kept down doesn't start the next step)
+		var was: bool = world.frozen
+		world.frozen = true
+		while is_instance_valid(world) and world.moving:
+			await world.get_tree().process_frame
+		if not is_instance_valid(world):
+			return false
+		world.frozen = was
+	return _here(world) and not world.busy
+
+
 ## Twin `i`'s button: which plate to stand on, or back to the hero.
 static func order(i: int, world) -> void:
-	if not _here(world) or world.busy or UI.busy():
+	if not _here(world) or world.busy or world.frozen or UI.busy():
+		return
+	if not await _settle(world) or UI.busy():
 		return
 	var ids := Wind.plate_ids(pcs).filter(func(id): return st["twins"][0] != id and st["twins"][1] != id)
 	var items := ids.map(func(id): return "%s plate" % Pieces.symbol_name(String(pcs[id].get("symbol", ""))))
 	if String(st["twins"][i]) != "":
 		ids.append("")
 		items.append("Call %s back" % WHO[i])
-	world._clear_path()
-	var pick: int = await UI.choose("Send %s where?" % WHO[i], items)
+	# (cancel_button: the rows shrink to fit a phone rather than scroll, as a talk menu's do)
+	var pick: int = await UI.choose("Send %s where?" % WHO[i], items, {"cancel_button": true})
 	if pick >= 0 and pick < ids.size() and _here(world):
 		await send(world, i, String(ids[pick]))
 
@@ -332,6 +356,8 @@ static func order(i: int, world) -> void:
 ## Sends twin `i` (0 Tam, 1 Saffi) to plate `id`, or calls them back with "". False when it can't be done.
 static func send(world, i: int, id: String) -> bool:
 	if not _here(world) or world.busy:
+		return false
+	if not await _settle(world):
 		return false
 	var now := st.duplicate()
 	now["hero"] = world.player_pos

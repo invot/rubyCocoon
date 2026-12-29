@@ -163,7 +163,7 @@ static func _wagon(mode: String) -> void:
 		await Story.say(["The driver shakes his head. \"Inspector's not ready to go. Ask him first.\""], "Wagon Driver")
 		return
 	if mode == "to_town":
-		var home := GameState.flag("trainers_freed")
+		var home := not live and GameState.flag("trainers_freed")
 		var ask_text := "Heading back to Scaraba? Sable's three are aboard already, and the horses are fresh. Ride?" if home \
 			else "Heading back to Scaraba? The wagon's empty and the horses are fresh. Ride?"
 		if not await Story.ask(ask_text, "Wagon Driver", "Ride", "Not yet"):

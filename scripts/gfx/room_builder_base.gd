@@ -656,6 +656,8 @@ var _snap := true
 ## the doors you can go through, by their tile: {"node" (the leaf, on its hinge), "yaw" (its turn when open), "past"
 ## (what shows through the doorway once it's open; a front door has none)}; see open_door
 var door_leaves := {}
+## the doors drawn red until a flag is set, by tile (room_builder_walls.gd unlock_doors)
+var shut_leaves := {}
 ## the lowest floor in the room, found once (see _lowest)
 var _low_y := INF
 ## the model each furnished tile got (_place), so no piece stands beside one exactly like it

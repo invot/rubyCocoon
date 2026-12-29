@@ -738,7 +738,7 @@ const MAPS := {
 		],
 		"anchors": {"1": "sheriff", "3": "mascot"},
 		"signs": [
-			"Scaraba Castle. No king sits here now: a museum of the days when wizards ruled Rubia. Closed until the halls are ready.",
+			"Scaraba Castle. No king sits here now: a museum of the days when wizards ruled Rubia. Tickets at the hall.",
 			"KEEP OUT. THIS MEANS YOU. Signed, the Jackals.",
 			"Scaraba. Travellers welcome inside the walls. Mind the gate after dark.",
 		],

@@ -42,7 +42,8 @@ static func _castle(b: Dictionary) -> Node3D:
 	var front := d / 2.0 - IN
 	var wing := w / 2.0 - 0.1
 	var curtain_z := front - 1.0
-	var tower_x := wing - 1.25
+	# (the towers stand in from the plot's ends: at its edge they hid a hero in the lane beside the castle)
+	var tower_x := wing - 1.75
 	var back := -d / 2.0 + 0.2
 
 	# the sandstone footing under everything, and the curtain range: one solid block, so nothing inside can show

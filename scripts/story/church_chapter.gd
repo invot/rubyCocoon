@@ -392,7 +392,7 @@ static func _junior_talk(n: Dictionary) -> void:
 	if not GameState.flag("hoss_confessed"):
 		await Story.say(["One of Sable's juniors. \"She'll be waiting at the arena. She's always waiting.\""], ScarabaTown.JUNIORS[i])
 		return
-	await Story.say(["We're going home to Scaraba with you. Sable's going to be furious, and I can't wait."], ScarabaTown.JUNIORS[i])
+	await Story.say(["We're going home to Scaraba with you. Sable's going to make us practise till we drop, and I can't wait."], ScarabaTown.JUNIORS[i])
 
 
 # ---------------------------------------------------------------- the reunion and Clem
@@ -575,7 +575,8 @@ static func _jail_ambush(world) -> void:
 	if not _ambush_due():
 		return
 	await Story.say(["Took your time. Looking for a sheriff? A windcaller?",
-		"Cells are empty, sandwalker. And the door's behind you now."], "Jackal")
+		"Cells are empty, sandwalker. And the door's behind you now.",
+		"Our lads swept your wizards out of that pyramid while you were still on the wagon."], "Jackal")
 	var res: String = await Story.trainer_battle(jail_def())
 	if res != "win":
 		return
@@ -591,7 +592,7 @@ static func _jail_ambush(world) -> void:
 
 
 static func jail_def() -> Dictionary:
-	return {"name": "Jackal", "cls": "Jackal", "look": SENTRY_LOOKS[0], "team": [[9, 24, false], [6, 24, false], [33, 25, false]],
+	return {"name": "Jackal", "cls": "Jackal", "look": SENTRY_LOOKS[0], "team": [[9, 19, false], [6, 19, false], [33, 20, false]],
 		"shield": 1, "defeat": "Stop, stop! I'll talk."}
 
 
@@ -635,9 +636,9 @@ static func _cell_scene(world, group: String) -> void:
 	match group:
 		"trainers":
 			await Story.say(["You came down here for us? Tell me there's still sun up there."], "Lio")
-			await Story.say(["Sable's going to be furious, and I can't wait."], "Ammon")
+			await Story.say(["Sable's going to make us practise till we drop, and I can't wait."], "Ammon")
 		"wizards":
-			await Story.say(["They tied our hands, not our eyes. The girl with the windcaller was taken deeper.",
+			await Story.say(["They tied our hands, not our eyes. The Windcaller was taken deeper.",
 				"We will find our own way up."], String(AirTemple.KEEPERS[0]["name"]))
 		"sheriff":
 			await Story.say(["Locked in my own jail, then dragged down a hole. None of that goes in a report."], "Inspector Grubb")

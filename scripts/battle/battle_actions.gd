@@ -350,12 +350,20 @@ func _resolve(acts: Array) -> void:
 			"rival_song":
 				await _do_rival_song(a)
 			"player_song":
-				await _apply_song(a["song"], float(a["acc"]), "ally", null)
+				var heard = a.get("target", null)
+				if a.get("played", false):
+					await msg("Your %s rings out!" % SongDB.song_name(a["song"]), 0.5)
+					# a chosen target that has fallen since: the nearest one standing
+					if heard != null:
+						heard = _retarget(heard, "ally" if SongDB.get_song(a["song"])["target"] == "ally" else "foe", null, false)
+				await _apply_song(a["song"], float(a["acc"]), "ally", heard)
 			"summon":
 				await _do_summon(a)
 			"guardian_song":
 				if guardian_b != null:
-					await _song_fx(PLAYER_POS, [guardian_b], true)
+					if a.get("played", false):
+						await msg("Your song reaches %s..." % guardian_b.nickname, 0.6)
+					await _song_fx(PLAYER_POS, [guardian_b], true, float(a["acc"]) < SongDB.FLAT_ACCURACY)
 				await _guardian_capture(float(a["acc"]))
 			"defend":
 				var db = a["actor"]

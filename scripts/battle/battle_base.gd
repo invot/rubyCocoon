@@ -621,8 +621,8 @@ func _end_round() -> void:
 func _guardian_song() -> String:
 	return ""
 
-func _guardian_song_flow(song: String) -> bool:
-	return false
+func _guardian_song_flow(song: String) -> Dictionary:
+	return {}
 
 func _guardian_capture(acc: float) -> void:
 	pass

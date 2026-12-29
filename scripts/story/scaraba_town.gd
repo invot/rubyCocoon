@@ -58,7 +58,7 @@ static func state() -> String:
 		return "sable"
 	if GameState.flag("trainers_freed"):
 		return "church"
-	if GameState.flag("guardian_air"):
+	if GameState.flag("gust_learned"):
 		return "valkoog"
 	return "first"
 
@@ -168,8 +168,8 @@ static func gate_scene(world) -> void:
 	UI.toast("Received the Jackals' Handbill!", "item:jackal_handbill")
 	await Story.say(["Here, read this. Two little thieves have been robbing this town blind: a boy and a girl, twins, about so high.",
 		"Air wizards, the pair of them. They blow purses right out of people's hands. There's a bounty, and the town wants them gone."], bart)
-	await Story.say(["You've heard trainers are going missing out here? Word is, the wizards in Valkoog are behind it. Hiding in that pyramid, handing out stones to children.",
-		"So we're going to raid the place. Clean it out. And a trainer like you could come along for a share."], bart)
+	await Story.say(["You've heard trainers are going missing out here? Word is, the wizards are behind it. Hiding out somewhere, handing out stones to children.",
+		"So we're going to raid them. Clean them out. And a trainer like you could come along for a share."], bart)
 	GameState.receive_item("windward_charm")
 	Sfx.play("capture")
 	UI.toast("Received the Windward Charm!", "item:windward_charm")

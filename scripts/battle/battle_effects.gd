@@ -21,16 +21,19 @@ func _guardian_rises(b) -> void:
 		await msg("Now's your chance: play the %s!" % SongDB.song_name(_guardian_song()), 0.9)
 
 
-func _guardian_song_flow(song: String) -> bool:
+## Returns the row's action (see _flute_flow): with more than one action the song reaches the guardian in its turn.
+func _guardian_song_flow(song: String) -> Dictionary:
 	flute_used = true
 	_set_acting("trainer_self")
 	await msg("You raise your flute and play the %s to %s..." % [SongDB.song_name(song), guardian_b.nickname], 0.8)
 	var r: Dictionary = await UI.flute_ex(song, "Winning over %s  —  the cleaner you play, the surer it is" % guardian_b.nickname, {"base": true})
 	_battle_music()
 	var acc := float(r["acc"])
+	if _trainer_action_count() > 1:
+		return {"type": "guardian_song", "acc": acc, "prio": 9, "played": true}
 	await _song_fx(PLAYER_POS, [guardian_b], true, acc < SongDB.FLAT_ACCURACY)
 	await _guardian_capture(acc)
-	return true
+	return {"type": "flute"}
 
 
 ## The temple's song reaches the guardian: a weakened guardian that hears it well is captured, ending the battle.
@@ -47,6 +50,9 @@ func _guardian_capture(acc: float) -> void:
 		Sfx.play("fail")
 		if acc < SongDB.FLAT_ACCURACY:
 			await msg("The song falls apart, and %s roars over it!" % t.nickname, 1.1)
+		elif t.hp_ratio() > GUARDIAN_CAPTURE_HP:
+			# (a song chosen ahead of the blows that were meant to wear it down)
+			await msg("%s is still too strong to listen." % t.nickname, 1.2)
 		else:
 			await msg("%s shakes its head... It isn't won over yet! (%d%% chance)" % [t.nickname, int(chance * 100)], 1.2)
 		return
@@ -127,7 +133,8 @@ func _summon_flow() -> Dictionary:
 	_refresh()
 	await msg("%s hears your call! (one shield point spent)" % who, 0.9)
 	_set_acting(null)
-	return {"type": "summon", "el": tk, "acc": acc, "prio": 11}
+	# with more than one action it takes its turn in the order chosen
+	return {"type": "summon", "el": tk, "acc": acc, "prio": 9 if _trainer_action_count() > 1 else 11}
 
 
 ## The summon arrives beside the foes and strikes every one of them for about half its HP (more where its element is

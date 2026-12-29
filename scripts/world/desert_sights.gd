@@ -142,7 +142,7 @@ static func _guide_tip() -> String:
 		return "I saw the Rubywave Five near the stone plates. Ask what they've learned, and take a look at the carved tablet."
 	if not GameState.flag("desert_crossed"):
 		return "The trail to Scaraba is the pale sand. Stick to it. Out in the open dunes, the desert walks you in circles."
-	return "Scaraba's gate is north of here. Rosa's saloon in town pours the coldest drink in the desert."
+	return "Scaraba's gate is north of here. Rosa's saloon back in Dustwell pours the coldest drink in the desert."
 
 
 ## The person in the hat: a townsperson under a straw hat deliberately a size too large for them.

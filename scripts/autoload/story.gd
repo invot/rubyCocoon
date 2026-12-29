@@ -545,7 +545,7 @@ func weapon_guide(n: Dictionary) -> void:
 	var status := "You've got the %s already. You're ready to try!" % name if owned else "You don't have a %s yet." % name
 	if not owned:
 		status += {"boomerang": " Chief Coralie in Kelpwick gives one to trainers who open the reef path.",
-			"bat": " Captain Dalton in Scaraba gives one with the Jackals' bounty."}.get(weapon, "")
+			"bat": " Captain Dalton in Scaraba hands one over once the missing trainers are home."}.get(weapon, "")
 	await say([mechanism, status, "Face the target from clear ground and press A, or tap it to walk to the right spot and use it. Come back if you need the weapon first."], n["name"])
 	GameState.set_flag(o["flag"] + "_explained")
 
@@ -2515,7 +2515,8 @@ func deputy_waiting() -> bool:
 func _deputy() -> void:
 	if GameState.flag("trainers_freed"):
 		await say(["Gearheart, eh? Locking up trainers in freight cages.", "I've got a cell with his name on it. Literally. I painted it on. Spelled it wrong, but the thought's there.",
-			"And Slim's a free man, hat and all. The real culprits were under the church the whole time. Under the church!"], DEPUTY)
+			("And Slim's a free man, hat and all. " if GameState.flag("slim_cleared") else "")
+				+ "The real culprits were under the church the whole time. Under the church!"], DEPUTY)
 		return
 	# (the chapter: from the jail ambush until everyone is home, his sheriff is all he can think about)
 	if ScarabaCastle.live and GameState.flag("jail_ambush"):

@@ -15,7 +15,7 @@ const PORTER := "Porter Amsel"
 const PORTER_LOOK := {"skin": "#d8a882", "hair": "#e8e8e8", "shirt": "#4a5a7a", "pants": "#2e2a34", "shoes": "#3a2a1e", "hairdo": 0, "glasses": true}
 const GRUBB := "Inspector Grubb"
 ## (level with Sable's team or a touch under: fought before the temple)
-const GRUBB_TEAM := [[18, 19], [30, 20], [12, 20]]
+const GRUBB_TEAM := [[18, 17], [30, 18], [12, 18]]
 ## The two hostile bevers in the dungeon hall, each watching the way to one den: they can be walked round.
 const FOES := [
 	{"anchor": "bever_foe_1", "name": "Splint", "facing": Vector2i.LEFT, "level": 19,
@@ -24,7 +24,7 @@ const FOES := [
 		"lines": ["Here for Burl? Here for Notch? Neither? Then you're here for me!"], "defeat": "Tell them I put up a good fight."},
 ]
 const OLDEST := {
-	"bever_brick": {"name": "Burl", "stone": "wind_stone_1", "level": 21,
+	"bever_brick": {"name": "Burl", "stone": "wind_stone_1", "level": 20,
 		"claim": ["Halt! You stand before the oldest bever in this dungeon. My beard is eleven bricks long.",
 			"Notch will say otherwise. Notch is a kit.", "You want the stone? Get past me and my Quillers."],
 		"won": ["Oof. Take the stone. I'm still the oldest. Oldest bevers are allowed to lose."],
@@ -32,7 +32,7 @@ const OLDEST := {
 		"own": ["And look hard at my bricks. Count them. Admire them."],
 		"verdict": ["Age two? Notch's own toothmarks say that? Ha! Oldest! Officially!", "Here. For bringing me the good news."],
 		"settled": "Eleven bricks and two winters. Get it in writing."},
-	"bever_stairs": {"name": "Notch", "stone": "wind_stone_2", "level": 22,
+	"bever_stairs": {"name": "Notch", "stone": "wind_stone_2", "level": 21,
 		"claim": ["I remember this castle before it had stairs. Only me.",
 			"Burl says there were always stairs. Burl is a kit.", "The stone? Come and take it off me, then."],
 		"won": ["Take it. I remember when it was only a pebble."],

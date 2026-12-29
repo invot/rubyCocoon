@@ -5,7 +5,6 @@ extends RefCounted
 
 const VA = preload("res://scripts/gfx/voxel_assets.gd")
 const VPer = preload("res://scripts/gfx/voxel_person.gd")
-const VT = preload("res://scripts/gfx/voxel_textures.gd")
 
 const STONE := Color("#d9c4a0")
 const BRASS := Color("#b58a3c")
@@ -15,18 +14,19 @@ const WOOD := Color("#c08a50")
 ## the statue's one stone, shaded by how light the person's own colours are there, so the folds of a robe still show
 const STONE_SHADER := """
 shader_type spatial;
-uniform vec3 dark : source_color = vec3(0.45, 0.40, 0.35);
-uniform vec3 pale : source_color = vec3(0.89, 0.83, 0.71);
-uniform sampler2D grain : source_color, filter_linear_mipmap, repeat_enable;
+// (a cool grey, so it stands out from the museum's cream walls)
+uniform vec3 dark : source_color = vec3(0.30, 0.30, 0.33);
+uniform vec3 pale : source_color = vec3(0.76, 0.76, 0.75);
+uniform sampler2D grain : filter_linear_mipmap, repeat_enable;
 varying vec3 at;
 void vertex() {
 	at = VERTEX;
 }
 void fragment() {
 	float l = sqrt(clamp(dot(COLOR.rgb, vec3(0.2126, 0.7152, 0.0722)), 0.0, 1.0));
-	// (the stone's grain, laid on from the front; only its light and dark are used)
-	float g = dot(texture(grain, (at.xy + at.zz) * 1.6).rgb, vec3(0.333));
-	ALBEDO = mix(dark, pale, l) * mix(0.86, 1.08, g);
+	// (the stone's grain, laid on from the front)
+	float g = texture(grain, (at.xy + at.zz) * 1.6).r - 0.5;
+	ALBEDO = mix(dark, pale, l) * (1.0 + g * 0.8);
 	ROUGHNESS = 0.95;
 	SPECULAR = 0.2;
 }
@@ -103,6 +103,25 @@ static func _card(at: Node3D, width: float, height: float, blank: bool) -> void:
 
 
 ## A person carved in stone, facing the room.
+## The statue's stone: broad mottling with a fine speckle over it (the painted textures are too even to read this small)
+static func _grain() -> ImageTexture:
+	var noise := FastNoiseLite.new()
+	noise.noise_type = FastNoiseLite.TYPE_VALUE
+	noise.fractal_type = FastNoiseLite.FRACTAL_NONE
+	noise.frequency = 1.0 / 16.0
+	var broad := noise.get_seamless_image(128, 128)
+	noise.seed = 7
+	noise.frequency = 1.0 / 4.0
+	var fine := noise.get_seamless_image(128, 128)
+	var image := Image.create_empty(128, 128, false, Image.FORMAT_RGB8)
+	for y in 128:
+		for x in 128:
+			var v := clampf(0.5 + (broad.get_pixel(x, y).r - 0.5) * 0.55 + (fine.get_pixel(x, y).r - 0.5) * 0.65, 0.0, 1.0)
+			image.set_pixel(x, y, Color(v, v, v))
+	image.generate_mipmaps()
+	return ImageTexture.create_from_image(image)
+
+
 static func _statue(root: Node3D, look: Dictionary) -> void:
 	var person: Node3D = VPer.build(look)
 	VPer.face(person, Vector2i(0, 1))
@@ -113,7 +132,7 @@ static func _statue(root: Node3D, look: Dictionary) -> void:
 		shader.code = STONE_SHADER
 		_stone = ShaderMaterial.new()
 		_stone.shader = shader
-		_stone.set_shader_parameter("grain", VT.texture("plaster"))
+		_stone.set_shader_parameter("grain", _grain())
 	for part in person.find_children("*", "MeshInstance3D", true, false):
 		(part as MeshInstance3D).material_override = _stone
 	root.add_child(person)

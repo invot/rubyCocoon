@@ -95,6 +95,8 @@ func _process(delta: float) -> void:
 	_animate_npcs(delta)
 	if interior and room_walls != null:
 		room_walls.fade(player.position, delta)
+		if not room_walls.shut_leaves.is_empty():
+			room_walls.unlock_doors(GameState.flag)
 	_update_wild_grace(delta)
 	_update_wilds(delta)
 	_note_keys()
@@ -1403,9 +1405,11 @@ func _animate_npcs(delta: float) -> void:
 	var arrived := []
 	for p in npcs:
 		var n: Dictionary = npcs[p]
-		var node: Node3D = n.get("node", null)
-		if node == null:
+		# (untyped until checked: a freed node can't even be put in a Node3D var)
+		var held = n.get("node", null)
+		if not is_instance_valid(held):
 			continue
+		var node: Node3D = held
 		# (a guardian resting in its nest lies still: no bob)
 		if (n.get("beast_genes", null) != null or n.has("robot_body")) and not n.get("nest", false):
 			var m: Node3D = node.get_node_or_null("Model")
@@ -1580,18 +1584,22 @@ func walk_npc_aside(n: Dictionary, path: Array, face: Vector2i, through_player :
 			var tw := create_tween()
 			tw.tween_property(node, "position", to, step * maxf(d.length(), 0.5))
 			if node.has_node("Body"):
+				# (held weakly: they can be taken off the map in the middle of a step)
+				var walker: WeakRef = weakref(node)
 				var phase_end := phase + per_tile * d.length() if diagonal_movement else (i + 1) * per_tile
-				tw.parallel().tween_method(func(ph: float): if is_instance_valid(node): VPer.animate(node, ph, 1.0 / step), phase if diagonal_movement else i * per_tile, phase_end, step * maxf(d.length(), 0.5))
+				tw.parallel().tween_method(func(ph: float): if walker.get_ref() != null: VPer.animate(walker.get_ref(), ph, 1.0 / step), phase if diagonal_movement else i * per_tile, phase_end, step * maxf(d.length(), 0.5))
 				phase = phase_end
 			await tw.finished
-			# (the hero can leave the map while somebody is still walking aside)
-			if not is_instance_valid(node):
+			# (the hero can leave the map while somebody is still walking aside, or they can be taken off it: remove_npc)
+			if not is_instance_valid(node) or n.has("removed"):
 				return
 			at = to
 			i += 1
 		node.remove_meta("posed")
 		if node.has_node("Body"):
 			VPer.animate(node, 0.0, 0.0)
+	if n.has("removed"):
+		return
 	var end: Vector2i = path.back() if not path.is_empty() else n["pos"]
 	n["pos"] = end
 	n["home"] = end
@@ -1605,17 +1613,22 @@ func walk_npc_aside(n: Dictionary, path: Array, face: Vector2i, through_player :
 ## Someone gone from the map. With `fade` they shrink away where they stand, which suits what appears out of
 ## nowhere; anyone leaving on their feet is walked off first and then `fade` false, so nobody shrinks in the street.
 func remove_npc(n: Dictionary, fade := true) -> void:
+	# (somebody still walking aside doesn't come back once they're gone)
+	n["removed"] = true
 	for occupied in n.get("blocks", []):
 		npc_footprints.erase(occupied)
-	var node: Node3D = n.get("node", null)
-	if node:
+	var held = n.get("node", null)
+	if is_instance_valid(held):
+		var node: Node3D = held
 		if not fade:
 			node.queue_free()
 		else:
 			var tw := create_tween()
 			tw.tween_property(node, "scale", Vector3(0.05, 0.05, 0.05), 0.4)
 			tw.tween_callback(node.queue_free)
-	npcs.erase(n["pos"])
+	# (only their own entry: someone else may stand where a walker set off from)
+	if is_same(npcs.get(n["pos"]), n):
+		npcs.erase(n["pos"])
 
 
 func refresh_npc_marks() -> void:

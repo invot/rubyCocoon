@@ -76,13 +76,13 @@ const ROOMS := {
 		"doors": {"A": "castle_dungeon"},
 		"anchors": {"0": "wind_stone_1", "1": "bever_brick", "2": "brick_tally"},
 		"fixtures": [
-			[4, 1, "candles"], [6, 1, "candles"],
+			[5, 1, "candles"], [7, 1, "candles"],
 			[1, 1, "hay"], [2, 1, "trunk"], [9, 1, "crate_stack"], [10, 1, "barrel_stack"],
 			[10, 6, "big_barrel"], [1, 6, "big_crate"],
 		],
 		"rows": [
 			"############",
-			"#....0.....#",
+			"#.....0....#",
 			"#..........#",
 			"#....1.....#",
 			"#2..rrr....A",
@@ -99,13 +99,13 @@ const ROOMS := {
 		"anchors": {"0": "wind_stone_2", "1": "bever_stairs", "2": "stair_memory"},
 		"locked": ["An old door, barred from the far side. Beside it someone has scratched a ladder, very carefully."],
 		"fixtures": [
-			[5, 1, "candles"], [7, 1, "candles"],
+			[6, 1, "candles"], [8, 1, "candles"],
 			[1, 1, "barrel_stack"], [10, 1, "trunk"], [9, 1, "hay"],
 			[1, 6, "big_barrel"], [10, 6, "crate_stack"],
 		],
 		"rows": [
 			"##L#########",
-			"#..2..0....#",
+			"#..2...0...#",
 			"#..........#",
 			"#.....1....#",
 			"A....rrr...#",

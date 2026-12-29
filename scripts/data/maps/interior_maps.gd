@@ -610,6 +610,8 @@ const BASE_ROOMS := {
 		"wall": "#6a5e70", "rug": "#3f3632", "zone": "stone", "dark": true, "ancient": true, "blocks": true,
 		"descends": true, "stair_flights": true,
 		"doors": {"B": "church_room"}, "locked_doors": {"B": "trainers_door"},
+		"locked_lines": {"church_room": ["The door is barred from the far side. No key will help with that.",
+			"Old, dry wood. Something with good teeth could chew through it: the beavers from the town well are about down here."]},
 		"rows": [
 			"##############",
 			"#>>>........F#",

@@ -95,7 +95,7 @@ const TEMPLES := {
 		"element": "water", "song": "song_tides", "helpers": [66],
 		"song_room": "temple_tides_song", "rooms": ["temple_tides_hall", "temple_water", "temple_tides_falls", "temple_tides_maze", "temple_tides_song", "temple_tides_sanctuary"]},
 	"air": {"name": "Valkoog", "route": "valkoog_road", "room": "dragon_chamber", "guardian": 40, "level": 30, "glow": "#c8fff0",
-		"element": "air", "song": "song_winds", "helpers": [33, 36],
+		"element": "air", "song": "song_winds", "helpers": [33],
 		"rooms": ["stair_hall", "gust_hall_1", "gust_hall_2", "updraft_room", "great_hall", "dragon_chamber", "wizard_hideout"]},
 	"fire": {"name": "Temple of Flame", "route": "route7", "room": "temple_fire", "guardian": 41, "level": 40, "glow": "#ff7a3a",
 		"element": "fire", "song": "song_flame", "helpers": [3, 6]},

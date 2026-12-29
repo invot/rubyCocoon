@@ -29,7 +29,7 @@ const HEARD := "temple_song_heard"
 const MET := "temple_met_wizards"
 const BART := "Bart the Jackal"
 ## the road ambush's team, which the burst-in replaces
-const JACKAL_TEAM := [[9, 24, false], [6, 24, false], [33, 25, false]]
+const JACKAL_TEAM := [[9, 19, false], [6, 19, false], [33, 20, false]]
 
 ## the pillars that last started to sing, oldest first
 static var _sung: Array = []
@@ -81,7 +81,8 @@ static func npcs(map: Dictionary) -> Array:
 			# (nobody sees a wind wizard before the dragon is tamed)
 			if GameState.flag("guardian_air"):
 				var air := _air()
-				for i in air.KEEPERS.size():
+				# (the Jackals sweep them out between the flight and the jail ambush; church_chapter.gd has them after)
+				for i in (0 if GameState.flag("jail_ambush") else air.KEEPERS.size()):
 					if at.has("keeper_%d" % i):
 						out.append({"kind": "story", "id": "temple_wizard", "name": String(air.KEEPERS[i]["name"]), "keeper": i,
 							"pos": at["keeper_%d" % i], "look": air.keeper_look(i), "facing": Vector2i.DOWN, "still": true})
@@ -123,6 +124,12 @@ static func on_enter(world) -> void:
 	match String(world.map.get("room_key", "")):
 		HALL:
 			TemplePlates.on_note = _on_note
+		"gust_hall_1", "gust_hall_2", "updraft_room":
+			# (the plate rooms need their orders, so on a visit after they went home they have crept out to give them)
+			if GameState.flag("twins_home") and not GameState.flag("twins_crept_back"):
+				GameState.set_flag("twins_crept_back")
+				await Story.say(["Surprise! You can't do this one without us."], "Tam")
+				await Story.say(["The sheriff thinks we're in bed. Don't tell him."], "Saffi")
 		CHAMBER:
 			for p in world.npcs:
 				if world.npcs[p].get("id", "") == "temple_dragon" and world.npcs[p].get("nest", false):
@@ -397,7 +404,7 @@ static func _flight(world) -> void:
 	GameState.set_flag("jackals_ambush")
 	await Story.say(["That's it. We're packing up. This sand's done with us."], BART)
 	await Story.say(["Cogsworth pays well for news. A new Allweaver walking around? That's big news."], "Rook")
-	await Story.say(["Oh, and your sheriff's locked in his own jail, with your gym leader for company."], BART)
+	await Story.say(["Oh, and your sheriff's locked in his own jail, with your Windcaller for company."], BART)
 	var door := _doorway(world)
 	var going := []
 	for p in world.npcs:
@@ -429,7 +436,7 @@ static func _lesson(world) -> void:
 		for w in winds:
 			_still_wind(w)
 		GameState.set_flag("gust_learned")
-		await Story.say(["Now go to Dustwell. Bring your gym leader home."], "Khepri"))
+		await Story.say(["Now go to Dustwell. Bring your Windcaller home."], "Khepri"))
 
 
 ## A whirlwind rising on a tile: three nested funnels of wind with sand caught in them, turning until _still_wind.

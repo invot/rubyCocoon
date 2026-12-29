@@ -455,6 +455,15 @@ func _draw_readouts() -> void:
 	var font := UIKit.font_bold()
 	var px := UIKit.body_px(LABEL_PX)
 	var line_h := font.get_height(px)
+	# what a later plate must keep off: the bars, the action count and the plates already down
+	var taken: Array = []
+	if menu_rect.has_area():
+		# (with its ▲ / ▼ above and below)
+		taken.append(menu_rect.grow_individual(0, NAV_GAP + NAV_SIZE, 0, NAV_GAP + NAV_SIZE))
+	taken.append_array(tag_rects.values())
+	var count_box := _action_box()
+	if count_box.has_area():
+		taken.append(count_box)
 	for b in battle.nodes:
 		if typeof(b) != TYPE_OBJECT or b.hp <= 0 or tag_rects.has(b) or battle._ref_pos(b) == null or battle.is_guest(b):
 			continue
@@ -462,7 +471,9 @@ func _draw_readouts() -> void:
 		var lines := ["HP %d" % maxi(0, b.hp), "MP %d" % b.mp]
 		var text_w := maxf(font.get_string_size(lines[0], HORIZONTAL_ALIGNMENT_LEFT, -1, px).x, font.get_string_size(lines[1], HORIZONTAL_ALIGNMENT_LEFT, -1, px).x)
 		var size := Vector2(PLATE_PAD * 2.0 + text_w + LABEL_GAP + MINI_W, PLATE_PAD * 2.0 + line_h * 2.0)
-		var inner := _plate(_plate_above(b, size))
+		var box := _plate_above(b, size)
+		taken.append(box)
+		var inner := _plate(box)
 		var ratios := [clampf(float(b.hp) / maxf(1.0, b.max_hp()), 0.0, 1.0), clampf(float(b.mp) / maxf(1.0, b.max_mp()), 0.0, 1.0)]
 		for i in 2:
 			var row_y := inner.position.y + line_h * i
@@ -477,12 +488,12 @@ func _draw_readouts() -> void:
 		var hp_line := "HP %d/%d" % [maxi(0, int(g.hp)), int(g.max_hp())]
 		var guest_w := maxf(font.get_string_size(name_line, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x, font.get_string_size(hp_line, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x)
 		var guest_size := Vector2(PLATE_PAD * 2.0 + guest_w + LABEL_GAP + MINI_W, PLATE_PAD * 2.0 + line_h * 2.0)
-		var guest_box := _plate_above(g, guest_size)
-		# out from under the chooser's bar, which is drawn over the stage's plates
-		if menu_rect.has_area() and guest_box.intersects(menu_rect.grow(4.0)):
-			var safe := UIKit.safe_rect(self).grow(-8.0)
-			var beside: float = menu_rect.end.x + 8.0 if guest_box.get_center().x >= menu_rect.get_center().x else menu_rect.position.x - 8.0 - guest_size.x
-			guest_box.position.x = clampf(beside, safe.position.x, maxf(safe.position.x, safe.end.x - guest_size.x))
+		# out from under the chooser's bar and the hero (both drawn over the stage's plates), and off the beasts' numbers
+		var people: Array = [model_rect("trainer_self")]
+		for other in battle.guests:
+			people.append(model_rect(other))
+		var guest_box := _clear_of(_plate_above(g, guest_size), taken + people)
+		taken.append(guest_box)
 		var guest_inner := _plate(guest_box)
 		var guest_ratio := clampf(float(g.hp) / maxf(1.0, float(g.max_hp())), 0.0, 1.0)
 		draw_string(font, _snap(Vector2(guest_inner.position.x, guest_inner.position.y + font.get_ascent(px))), name_line, HORIZONTAL_ALIGNMENT_LEFT, -1, px, UIKit.BATTLE_INK)
@@ -490,23 +501,20 @@ func _draw_readouts() -> void:
 		draw_string(font, _snap(Vector2(guest_inner.position.x, guest_row + font.get_ascent(px))), hp_line, HORIZONTAL_ALIGNMENT_LEFT, -1, px, _hp_text_color(guest_ratio))
 		var guest_gauge := Rect2(_snap(Vector2(guest_inner.position.x + guest_w + LABEL_GAP, guest_row + (line_h - MINI_HP_H) * 0.5)), Vector2(MINI_W, MINI_HP_H))
 		_well(guest_gauge, guest_ratio, _battle_hp_color(guest_ratio))
-	_shield_plate("trainer_self", int(GameState.shield), int(GameState.max_shield))
+	_shield_plate("trainer_self", int(GameState.shield), int(GameState.max_shield), taken)
 	if not battle.wild:
-		_shield_plate("foe_trainer", int(battle.foe_shield), int(battle.foe_max_shield))
+		_shield_plate("foe_trainer", int(battle.foe_shield), int(battle.foe_max_shield), taken)
 	_action_plate()
 
 
-## With more than one action a turn: which one you are choosing ("ACTION 2 OF 3"), under the chooser's bar, with a dot
-## for each (filled once chosen, ringed for this one).
-func _action_plate() -> void:
+## Where the action count rests (_action_plate): empty with one action a turn.
+func _action_box() -> Rect2:
 	var of := int(row.get("of", 1))
 	if of < 2 or not menu_rect.has_area():
-		return
-	var slot := int(row.get("slot", 0))
+		return Rect2()
 	var font := UIKit.font_bold()
 	var px := UIKit.body_px(LABEL_PX)
-	var label := "ACTION %d OF %d" % [slot + 1, of]
-	var label_w := font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
+	var label_w := font.get_string_size(_action_label(), HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
 	var dots_w := of * ORB_R * 2.0 + (of - 1) * ORB_GAP
 	var size := Vector2(PLATE_PAD * 2.0 + label_w + LABEL_GAP + dots_w, PLATE_PAD * 2.0 + maxf(ORB_R * 2.0, font.get_height(px)))
 	var safe := UIKit.safe_rect(self).grow(-8.0)
@@ -515,7 +523,26 @@ func _action_plate() -> void:
 		# no room under the bar: over its ▲
 		at.y = menu_rect.position.y - NAV_GAP * 2.0 - NAV_SIZE - size.y
 	at.x = clampf(at.x, safe.position.x, maxf(safe.position.x, safe.end.x - size.x))
-	var inner := _plate(Rect2(_snap(at), size))
+	return Rect2(_snap(at), size)
+
+
+func _action_label() -> String:
+	return "ACTION %d OF %d" % [int(row.get("slot", 0)) + 1, int(row.get("of", 1))]
+
+
+## With more than one action a turn: which one you are choosing ("ACTION 2 OF 3"), under the chooser's bar, with a dot
+## for each (filled once chosen, ringed for this one).
+func _action_plate() -> void:
+	var box := _action_box()
+	if not box.has_area():
+		return
+	var of := int(row.get("of", 1))
+	var slot := int(row.get("slot", 0))
+	var font := UIKit.font_bold()
+	var px := UIKit.body_px(LABEL_PX)
+	var label := _action_label()
+	var label_w := font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
+	var inner := _plate(box)
 	var mid_y := inner.get_center().y
 	draw_string(font, _snap(Vector2(inner.position.x, mid_y - font.get_height(px) * 0.5 + font.get_ascent(px))), label, HORIZONTAL_ALIGNMENT_LEFT, -1, px, UIKit.BATTLE_INK)
 	for i in of:
@@ -527,8 +554,8 @@ func _action_plate() -> void:
 
 
 ## A trainer's shield points: a bold label ("AIR SHIELD" with its count in Valkoog), then an orb for each point
-## (hollow once spent). The Air Shield's label warns in amber while only one point holds.
-func _shield_plate(ref, left: int, most: int) -> void:
+## (hollow once spent). The Air Shield's label warns in amber while only one point holds. It keeps off `taken`.
+func _shield_plate(ref, left: int, most: int, taken: Array) -> void:
 	if most <= 0 or battle._ref_pos(ref) == null:
 		return
 	var font := UIKit.font_bold()
@@ -540,7 +567,9 @@ func _shield_plate(ref, left: int, most: int) -> void:
 	var label_w := font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
 	var orbs_w := most * ORB_R * 2.0 + (most - 1) * ORB_GAP
 	var size := Vector2(PLATE_PAD * 2.0 + label_w + LABEL_GAP + orbs_w, PLATE_PAD * 2.0 + maxf(ORB_R * 2.0, font.get_height(px)))
-	var inner := _plate(_plate_above(ref, size))
+	var box := _clear_of(_plate_above(ref, size), taken)
+	taken.append(box)
+	var inner := _plate(box)
 	var mid_y := inner.get_center().y
 	draw_string(font, _snap(Vector2(inner.position.x, mid_y - font.get_height(px) * 0.5 + font.get_ascent(px))), label, HORIZONTAL_ALIGNMENT_LEFT, -1, px, WARN_COLOR if air and left <= 1 else UIKit.BATTLE_INK)
 	for i in most:
@@ -561,6 +590,33 @@ func _plate_above(ref, size: Vector2) -> Rect2:
 	at.x = clampf(at.x, safe.position.x, maxf(safe.position.x, safe.end.x - size.x))
 	at.y = maxf(at.y, UI.top_bar.bottom() + 4.0)
 	return Rect2(_snap(at), size)
+
+
+## `box` moved the shortest way that keeps it (and most of its fade) off everything in `taken` and inside the screen;
+## where there is no such place it stays put.
+func _clear_of(box: Rect2, taken: Array) -> Rect2:
+	var fade := PLATE_FADE * 0.5
+	var safe := UIKit.safe_rect(self).grow(-8.0)
+	var top: float = UI.top_bar.bottom() + 4.0
+	var xs := [box.position.x]
+	var ys := [box.position.y]
+	for r: Rect2 in taken:
+		xs.append_array([r.position.x - box.size.x - fade - 1.0, r.end.x + fade + 1.0])
+		ys.append_array([r.position.y - box.size.y - 2.0, r.end.y + 2.0])
+	var best := box
+	var best_far := INF
+	for x: float in xs:
+		for y: float in ys:
+			var at := Rect2(Vector2(x, y), box.size)
+			if x < safe.position.x or at.end.x > safe.end.x or y < top or at.end.y > safe.end.y:
+				continue
+			var far := at.position.distance_squared_to(box.position)
+			var wide := at.grow_individual(fade, 0, fade, 0)
+			if far < best_far and not taken.any(func(r: Rect2): return wide.intersects(r)):
+				best = at
+				best_far = far
+	best.position = _snap(best.position)
+	return best
 
 
 ## A small plate: the windows' near-black (faintly tinted with the gem) with no frame, fading out towards both sides

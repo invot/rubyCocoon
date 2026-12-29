@@ -774,11 +774,17 @@ func _hinged_leaf(x: int, y: int, horiz: bool, front: bool) -> void:
 	var out := -Vector3(inside.x, 0, inside.y)
 	var hinge := Node3D.new()
 	hinge.position = c - along * 0.41 + out * 0.035
+	# a door that waits on the story ("locked_by": the loader gives it only while its flag is unset) is red until then
+	var shut_by := String(map.get("exits", {}).get(Vector2i(x, y), {}).get("locked_by", ""))
 	var lm := Mesher.new()
-	_door_leaf(lm, c - hinge.position, horiz, DOOR_OPENS, front)
+	_door_leaf(lm, c - hinge.position, horiz, DOOR_OPENS if shut_by == "" else DOOR_LOCKED, front)
 	var leaf := MeshInstance3D.new()
 	leaf.mesh = lm.mesh()
 	hinge.add_child(leaf)
+	if shut_by != "":
+		var blue := Mesher.new()
+		_door_leaf(blue, c - hinge.position, horiz, DOOR_OPENS, front)
+		shut_leaves[Vector2i(x, y)] = {"leaf": leaf, "flag": shut_by, "open_mesh": blue.mesh()}
 	_attach(x, y, hinge)
 	# the way it turns: its free edge round towards the outside, not quite flat against the wall beyond
 	var turn := 1.0 if (Basis(Vector3.UP, PI / 2.0) * along).dot(out) > 0.0 else -1.0
@@ -799,6 +805,15 @@ func _hinged_leaf(x: int, y: int, horiz: bool, front: bool) -> void:
 	past.visible = false
 	_attach(x, y, past)
 	door["past"] = past
+
+
+## Paints blue each red door whose flag has since been set (`is_set`: GameState.flag), with the room still loaded.
+func unlock_doors(is_set: Callable) -> void:
+	for t: Vector2i in shut_leaves.keys():
+		var d: Dictionary = shut_leaves[t]
+		if is_set.call(d["flag"]):
+			(d["leaf"] as MeshInstance3D).mesh = d["open_mesh"]
+			shut_leaves.erase(t)
 
 
 ## Swings the door at tile `t` open over `secs` (see _hinged_leaf).

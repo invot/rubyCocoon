@@ -136,6 +136,16 @@ func _pick(screen: Vector2) -> Dictionary:
 			bounds.position.x = maxf(bounds.position.x, p.x)
 			bounds.size.x = end_x - bounds.position.x
 			boxes.append([bounds, p, "thing"])
+	if interior:
+		# a doorway in a side wall is tapped anywhere in its opening, not only at its sill (the ground under a tap
+		# higher up is the wall beside it); whatever stands nearer, in front of it, still wins
+		for p: Vector2i in map.get("exits", {}):
+			if MapGen.walkable(MapGen.get_t(map, p.x, p.y - 1)) or MapGen.walkable(MapGen.get_t(map, p.x, p.y + 1)):
+				continue
+			var side := 1 if _walkable(p + Vector2i.RIGHT) else (-1 if _walkable(p + Vector2i.LEFT) else 0)
+			if side != 0:
+				var face_x := p.x + 0.5 + 0.4 * side
+				boxes.append([AABB(Vector3(face_x - 0.1, _lift(p), p.y + 0.1), Vector3(0.2, 1.6, 0.8)), p, "exit"])
 	for p in map.get("weapon_targets", {}):
 		boxes.append([AABB(tile_pos(p) + Vector3(-0.5, 0, -0.5), Vector3(1.0, 1.8, 1.0)), p, "weapon"])
 	for p in map["signs"]:
@@ -224,6 +234,9 @@ func _building_at(t: Vector2i) -> Dictionary:
 ## Walk next to `t` and use it (doors are walked into; wild beasts are bumped into).
 func _go_use(t: Vector2i, kind: String, run: bool) -> void:
 	t = npc_footprints.get(t, t)
+	if kind == "exit":
+		_walk_to([t], Vector2i(-999, -999), run)
+		return
 	# the kennel's pens are behind Pip's counter: tapping one goes to ask Pip
 	if interior and MapGen.get_t(map, t.x, t.y) == MapGen.KENNEL:
 		for p in npcs:

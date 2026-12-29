@@ -92,15 +92,16 @@ func _command_phase() -> Array:
 							mine["done"] = true
 							focus = _resume_row(rows)
 					"flute":
-						var played: bool = await _flute_flow()
+						var fact: Dictionary = await _flute_flow(rows, at)
 						if result != "":
 							return []
-						if played:
-							mine["act"] = {"type": "flute"}
+						if not fact.is_empty():
+							mine["act"] = fact
 							mine["done"] = true
 							mine["locked"] = true
-							# a song may have changed the field: the beasts' targets are chosen afresh
-							rows = _rows_after_auto(rows)
+							# a song heard at once may have changed the field: the beasts' targets are chosen afresh
+							if fact["type"] == "flute":
+								rows = _rows_after_auto(rows)
 							focus = _resume_row(rows)
 					"summon":
 						var sact := await _summon_flow()
@@ -1091,7 +1092,7 @@ func _auto_trainer_actions() -> Array:
 		summoned = true
 		GameState.shield -= 1
 		_update_shield()
-		out.append({"type": "summon", "el": String(cfg["auto_summon"]), "acc": 0.9, "prio": 11})
+		out.append({"type": "summon", "el": String(cfg["auto_summon"]), "acc": 0.9, "prio": 9 if count > 1 else 11})
 	if out.size() < count and round_no == 1 and GameState.knows_song("weaken") and not foes_alive.is_empty():
 		out.append({"type": "player_song", "song": "weaken", "acc": 0.75, "prio": 9})
 	if out.size() < count and _side_open("ally") and GameState.item_count("revival_seed") > 0:
@@ -1153,13 +1154,32 @@ func _choose_target(list: Array, title: String, el := ""):
 	return list[int(row.get("target_sel", 0))]
 
 
-func _flute_flow() -> bool:
+## Whether an action of yours that comes before row `at` can still wear a guardian down: an attack, a thrown item or a
+## summon. Its song may then be chosen while it is still too strong, since the song is heard in its turn.
+func _hit_queued_before(rows: Array, at: int) -> bool:
+	for i in mini(at, rows.size()):
+		var r: Dictionary = rows[i]
+		if not r.get("done", false):
+			continue
+		var act := _trainer_act(r)
+		match String(act.get("type", "")):
+			"weapon", "slingshot", "summon":
+				return true
+			"item":
+				if _item_target_kind(ItemDB.get_item(act["item"])) in ["enemy", "enemies"]:
+					return true
+	return false
+
+
+## Choosing Flute on row `at` of `rows`: pick a song and play it. Returns the row's action, or {} if you backed out:
+## {"type": "flute"} for a song heard at once (one action a turn), else the song's own action, heard in its turn.
+func _flute_flow(rows: Array = [], at := 0) -> Dictionary:
 	if flute_used:
 		await msg("You've already played your flute this turn.")
-		return false
+		return {}
 	if GameState.songs.is_empty():
 		await msg("You don't know any songs yet!")
-		return false
+		return {}
 	var ids := []
 	var items := []
 	for sid in SongDB.ordered(GameState.songs):
@@ -1167,47 +1187,54 @@ func _flute_flow() -> bool:
 			continue
 		var s := SongDB.get_song(sid)
 		var why := ""
+		var note := ""
 		if s["kind"] == "summon":
 			# only the guardian's own song, in its battle; the others are played with Summon
 			if sid != _guardian_song():
 				continue
 			if guardian_b.hp_ratio() > GUARDIAN_CAPTURE_HP:
-				why = "%s is still too strong to listen. Wear it down below 60%% of its HP first." % guardian_b.nickname
+				if _hit_queued_before(rows, at):
+					note = "Heard after your earlier actions: it needs %s below 60%% of its HP by then." % guardian_b.nickname
+				else:
+					why = "%s is still too strong to listen. Wear it down below 60%% of its HP first." % guardian_b.nickname
+					if _trainer_action_count() > 1:
+						why += " An attack chosen before the song lands first."
 		if tutorial:
 			# a lesson lists just the song it teaches
 			if not ids.is_empty() or sid != String(_tut_round().get("song", "")):
 				continue
 			why = ""
 		var stars := GameState.mastery_stars(sid)
-		var desc := (why + "\n" if why != "" else "") + SongDB.describe(sid) + "\nMastery " + "★".repeat(stars) + "☆".repeat(5 - stars)
+		var lead := why if why != "" else note
+		var desc := (lead + "\n" if lead != "" else "") + SongDB.describe(sid) + "\nMastery " + "★".repeat(stars) + "☆".repeat(5 - stars)
 		ids.append(sid)
 		items.append({"text": s["name"], "right": SongDB.tag(sid), "disabled": why != "", "desc": desc})
 	var c: int = await UI.choose("Play which song?", items, {"anchor": "bottom_right", "width": 460, "margin": Vector2(20, 20), "cancel": not tutorial,
 		"font_size": 28, "rows": 6})
 	if c < 0:
-		return false
+		return {}
 	var song: String = ids[c]
-	var played: bool
+	var act: Dictionary
 	if SongDB.is_summon(song):
-		played = await _guardian_song_flow(song)
+		act = await _guardian_song_flow(song)
 	else:
-		played = await _effect_song_flow(song)
+		act = await _effect_song_flow(song)
 	_set_acting(null)
-	return played
+	return act
 
 
-func _effect_song_flow(song: String) -> bool:
+func _effect_song_flow(song: String) -> Dictionary:
 	var s := SongDB.get_song(song)
 	var target = null
 	match s["target"]:
 		"enemy":
 			target = await _choose_target(_alive(foe_slots), "Target")
 			if target == null:
-				return false
+				return {}
 		"ally":
 			target = await _choose_target(_alive(ally_slots), "Which ally?")
 			if target == null:
-				return false
+				return {}
 	flute_used = true
 	_set_acting("trainer_self")
 	await msg("You raise your flute and play %s..." % s["name"], 0.6)
@@ -1216,8 +1243,11 @@ func _effect_song_flow(song: String) -> bool:
 	_battle_music()
 	if tutorial:
 		acc = maxf(acc, 0.6)
+	# with more than one action the song is heard in its turn, after the ones chosen before it (_resolve)
+	if _trainer_action_count() > 1:
+		return {"type": "player_song", "song": song, "acc": acc, "target": target, "prio": 9, "played": true}
 	await _apply_song(song, acc, "ally", target)
-	return true
+	return {"type": "flute"}
 
 
 ## Who an effect song played by `side` reaches: all foes or all allies, or one (`target`, if it can hear it, else one

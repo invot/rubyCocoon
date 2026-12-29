@@ -69,7 +69,7 @@ const SONGS := {
 	"song_tides": {"name": "Song of Tides", "kind": "summon", "summon": "water", "target": "enemies", "min_notes": 4,
 		"bpm": 84, "tier": 2, "root": 72, "from": "the singing stones of the Temple of Tides"},
 	"song_winds": {"name": "Song of Winds", "kind": "summon", "summon": "air", "target": "enemies", "min_notes": 5,
-		"bpm": 96, "tier": 4, "root": 76, "from": "the singing stones of Valkoog"},
+		"bpm": 96, "tier": 4, "root": 76, "from": "the carved pillars of Valkoog"},
 	"song_flame": {"name": "Song of Flame", "kind": "summon", "summon": "fire", "target": "enemies", "min_notes": 6,
 		"bpm": 104, "tier": 5, "root": 69, "from": "the singing stones of the Temple of Flame"},
 	"song_roots": {"name": "Song of Roots", "kind": "summon", "summon": "earth", "target": "enemies", "min_notes": 7,
