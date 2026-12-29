@@ -58,6 +58,8 @@ func _build_steps() -> Array[Callable]:
 		out.append(_adobe_decor)
 	if ancient:
 		out.append(_pilasters)
+	if room.has("air_emblems"):
+		out.append(_air_emblems)
 	out.append(_hotel_details)
 	out.append(_lights)
 	if room.has("wood"):

@@ -461,6 +461,9 @@ func _pilasters() -> void:
 func _pilaster_fits(wx: int, wy: int, along_i: Vector2i) -> bool:
 	if code(wx, wy) != MapGen.IWALL:
 		return false
+	# (the air mages' sign has its stretch of wall to itself)
+	if map.get("room", {}).has("air_emblems") and [wx, wy] in map["room"]["air_emblems"]:
+		return false
 	for o in [-1, 1]:
 		var q: Vector2i = Vector2i(wx, wy) + along_i * o
 		if code(q.x, q.y) in [MapGen.IDOOR, MapGen.LOCKED, MapGen.IWINDOW]:
@@ -632,12 +635,55 @@ func _stone_panel(x: int, y: int, horiz: bool) -> void:
 	door_leaves[Vector2i(x, y)] = {"node": leaf, "yaw": 0.0, "past": past, "lift": -DOOR_H - 0.1, "base": c.y}
 
 
+## An iron gate across the doorway at (x, y) ("barred_doors": [door symbols]), drawn while its exit is shut (the loader
+## gives an exit "locked_by" only until its flag is set). open_door(tile) sinks it into the floor, for a story that opens
+## it with the room already built.
+func _iron_gate(x: int, y: int, horiz: bool) -> void:
+	if not map.get("exits", {}).get(Vector2i(x, y), {}).has("locked_by"):
+		return
+	var along := Vector3.RIGHT if horiz else Vector3.BACK
+	var inside := _into_room_side(x, y, horiz)
+	var iron := surface("gate_iron", Color("#565a66"))
+	var band := surface("gate_band", Color("#8a6a38"))
+	var lm := Mesher.new()
+	var face := Vector3(inside.x, 0, inside.y) * (T / 2.0 + 0.06)
+	for i in 6:
+		lm.box("gate_iron", iron, face + along * (-0.34 + 0.136 * float(i)) + Vector3(0, DOOR_H / 2.0, 0),
+			_axes(along, 0.055, DOOR_H, 0.055, horiz))
+	for up in [0.28, DOOR_H * 0.55, DOOR_H - 0.16]:
+		lm.box("gate_band", band, face + Vector3(0, up, 0), _axes(along, 0.78, 0.08, 0.075, horiz))
+	var mi := MeshInstance3D.new()
+	mi.mesh = lm.mesh()
+	var gate := Node3D.new()
+	gate.name = "IronGate_%d_%d" % [x, y]
+	gate.position = Vector3(x + 0.5, Elev.surface(map, Vector2i(x, y)), y + 0.5)
+	gate.add_child(mi)
+	_attach(x, y, gate)
+	door_leaves[Vector2i(x, y)] = {"node": gate, "yaw": 0.0, "lift": -DOOR_H - 0.1, "base": gate.position.y}
+
+
+## The air mages' sign on the back walls a room lists ("air_emblems": [[x, y], ...]): the same two bronze rings and
+## four studs as in the church above.
+func _air_emblems() -> void:
+	for at in map.get("room", {}).get("air_emblems", []):
+		var x := int(at[0])
+		var y := int(at[1])
+		var emblem: Node3D = load("res://scripts/story/church_chapter.gd")._emblem_node()
+		emblem.position = Vector3(x + 0.5, Elev.surface(map, Vector2i(x, y)) + 1.55, y + 0.5 + T / 2.0 + 0.06)
+		_attach(x, y, emblem)
+
+
 ## A doorway: a wooden frame round the opening on both faces. An opening between parts of a room is just that; a door
 ## that leads out of the room (see map_loader.gd _interior) is painted blue, and a locked one red, so you can tell at a
 ## glance which doors open. The front door, out to the street, is glazed, with a bright window over it.
 func _doorway(x: int, y: int, horiz: bool, locked: bool) -> void:
 	if map.get("stone_doors", {}).has(Vector2i(x, y)):
 		_stone_door(x, y, horiz)
+		return
+	var room: Dictionary = map.get("room", {})
+	if room.has("barred_doors") and String(room["rows"][y])[x] in room["barred_doors"]:
+		_portal(x, y, horiz)
+		_iron_gate(x, y, horiz)
 		return
 	if (ancient or map.get("arch_doors", {}).has(Vector2i(x, y))) and not locked:
 		_portal(x, y, horiz)

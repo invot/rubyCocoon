@@ -698,7 +698,7 @@ func _build_room() -> void:
 	if temple:
 		env.ambient_light_color = Color("#7c88a8")
 		env.ambient_light_energy = 0.26 if not room.has("round") else 0.14
-	if key.begins_with("well_") or (key.begins_with("church_") and dark):
+	if key.begins_with("well_") or ((key.begins_with("church_") or key.begins_with("tunnel_")) and dark):
 		# the well's caves (and the church's dark undercroft) are lit by their wall torches (well_cave.gd _torches),
 		# with mist over the caves' floors; the whitewashed nave keeps the day's light
 		env.ambient_light_color = Color("#8e98aa")
@@ -979,6 +979,9 @@ func _build_room() -> void:
 						_paint(pil, room_walls.stone.lightened(0.08))
 					if pil != null and room_walls != null:
 						room_walls.add_prop([pil], Vector2i(x, y), Vector2.ONE)
+				MapGen.EXHIBIT when room.get("displays", {}).has(Vector2i(x, y)):
+					# (the castle museum's placards, statue and relics stand here instead of a beast)
+					add_child(preload("res://scripts/gfx/museum_displays.gd").build(room["displays"][Vector2i(x, y)], center))
 				MapGen.EXHIBIT:
 					# a short round stone plinth (the same pillar, cut down) with the beast on top
 					_room_model("stone_pillar_dark" if dark else "stone_pillar", center, Vector3(0.72, 0.7, 0.72))

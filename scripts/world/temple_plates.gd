@@ -3,7 +3,7 @@ extends RefCounted
 ## in the walls that gust the hero off a path, updrafts that carry them over, singing pillars and the great pinwheel.
 ## The rules are wind_puzzle.gd's (plate_*), the models wind_pieces.gd's, the twins twin_followers.gd's; air_temple.gd
 ## hands a room here when its "wind" is {"kind": "plates"}. A room starts afresh each time it's walked into, both twins
-## at the hero's side; only a turned pinwheel is remembered (its flag).
+## at the hero's side; only a turned pinwheel and a hall once crossed are remembered (their flags).
 
 const Wind = preload("res://scripts/world/wind_puzzle.gd")
 const Pieces = preload("res://scripts/gfx/wind_pieces.gd")
@@ -61,6 +61,25 @@ static func objects(map: Dictionary) -> Array:
 	return out
 
 
+## A hall once crossed stays still ("wind": {"done_at": the tile before its far door}), so the way back is open.
+static func quiet_flag(key: String) -> String:
+	return "wind_quiet_" + key
+
+
+## Stills the hall when the hero stands at, or beyond, its "done_at". True the one time it does.
+static func _crossed(world) -> bool:
+	var at: Variant = Wind.rules(world.map).get("done_at", null)
+	if at == null or st["turned"].has(Wind.QUIET):
+		return false
+	var p: Vector2i = st["hero"]
+	if p.y != at.y or p.x < at.x:
+		return false
+	GameState.set_flag(quiet_flag(room))
+	st["turned"] = (st["turned"] as Dictionary).duplicate()
+	st["turned"][Wind.QUIET] = true
+	return true
+
+
 static func _begin(map: Dictionary) -> void:
 	room = _key(map)
 	pcs = Wind.pieces(map)
@@ -68,6 +87,8 @@ static func _begin(map: Dictionary) -> void:
 	for id in pcs:
 		if String(pcs[id]["kind"]) == "pinwheel" and GameState.flag(pin_flag(id)):
 			turned[String(id)] = true
+	if GameState.flag(quiet_flag(room)):
+		turned[Wind.QUIET] = true
 	st = Wind.plate_state(Vector2i(-1, -1), turned)
 	_singing = {}
 	_down = {}
@@ -108,7 +129,7 @@ static func on_enter(world) -> void:
 	var gfx := _gfx(world)
 	gfx.build_chasm(world.map, func(p: Vector2i) -> bool: return Wind.chasm(world.map, p),
 		func(p: Vector2i) -> bool: return _floor(world.map, p),
-		func(p: Vector2i) -> float: return Elev.surface(world.map, p) if Elev.has(world.map) and _floor(world.map, p) else 0.0)
+		func(p: Vector2i) -> float: return _ledge(world.map, p))
 	for id in pcs:
 		var pc: Dictionary = pcs[id]
 		var node: Node3D = null
@@ -132,12 +153,23 @@ static func on_enter(world) -> void:
 		else:
 			f.sent.clear()
 			f.regroup()
-		UI.hud.add_child(SendHud.new().setup(world, order.bind(world), caption))
+		# (a room drawn for its drop alone, the stair hall, has no plate to send them to)
+		if not Wind.plate_ids(pcs).is_empty():
+			UI.hud.add_child(SendHud.new().setup(world, order.bind(world), caption))
+	_crossed(world)
 	_refresh(world, true)
 
 
 static func _floor(map: Dictionary, p: Vector2i) -> bool:
 	return not Wind.solid_tile(map, p) and not Wind.chasm(map, p)
+
+
+## Where a chasm's stone face beside tile p starts: its floor, or a flight's low end (the steps fill the rest).
+static func _ledge(map: Dictionary, p: Vector2i) -> float:
+	if not Elev.has(map) or not _floor(map, p):
+		return 0.0
+	var up := Elev.ramp_dir(map, p)
+	return Elev.surface(map, p) if up == Vector2i.ZERO else Elev.edge(map, p, -up)
 
 
 static func _gfx(world) -> Node3D:
@@ -222,11 +254,23 @@ static func on_step(world) -> bool:
 	var next := Wind.plate_settle(world.map, pcs, now, true)
 	var events: Array = next["events"]
 	st = next
+	var crossed := events.is_empty() and _crossed(world)
 	_refresh(world)
-	if events.is_empty():
-		return false
-	await _carry(world, events)
-	return true
+	if not events.is_empty():
+		await _carry(world, events)
+		if not is_instance_valid(world):
+			return true
+		# (a gust can set the hero down past "done_at", one step from the door)
+		crossed = _crossed(world)
+		if crossed:
+			_refresh(world)
+	# (gaps only the gusts got you over are spanned from now on: the room is built again with its "bridges")
+	if crossed and world.map.get("room", {}).has("bridges"):
+		world._clear_path()
+		await Story.say(["The mouths in the walls fall still. Stone grinds, and spans slide out across the gaps behind you."])
+		GameState.main.reload_map()
+		return true
+	return not events.is_empty()
 
 
 ## Shoved along streams and lifted over on updrafts, as `events` (plate_settle) has it.
@@ -337,10 +381,14 @@ static func _turn_pinwheel(world, id: String) -> void:
 		await Story.say(["The great pinwheel wheels round and round, humming."])
 		return
 	var needs := String(pc.get("needs_flag", ""))
-	if not GameState.learned_spell("gust") or (needs != "" and not GameState.flag(needs)):
+	# ("stone": the wind stone turns it; the great hall's, met before anyone has taught Gust)
+	var stone: bool = pc.get("stone", false)
+	if (needs != "" and not GameState.flag(needs)) or not (stone or GameState.learned_spell("gust")):
 		await Story.say(["A great pinwheel, taller than you. No breeze here is strong enough to turn it."])
 		return
-	if not await Story.field_cast(world, "gust", "Cast Gust at the great pinwheel?"):
+	if stone:
+		await Story.say(["You hold the wind stone up to the great pinwheel. It creaks, and begins to turn."])
+	elif not await Story.field_cast(world, "gust", "Cast Gust at the great pinwheel?"):
 		return
 	if not _here(world):
 		return

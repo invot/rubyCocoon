@@ -453,9 +453,13 @@ static func _any_on(ids: Array, down: Dictionary, st: Dictionary) -> bool:
 	return false
 
 
+## Among a state's "turned": the hall has been crossed and its holes stay shut (temple_plates.gd).
+const QUIET := "quiet"
+
+
 ## Whether a hole is blowing.
 static func blowing(pc: Dictionary, down: Dictionary, st: Dictionary) -> bool:
-	if _any_on(pc.get("stop", []), down, st):
+	if st["turned"].has(QUIET) or _any_on(pc.get("stop", []), down, st):
 		return false
 	return not pc.has("open") or _any_on(pc["open"], down, st)
 

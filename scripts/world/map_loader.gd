@@ -1010,9 +1010,10 @@ static func _interior(id: String, flags: Dictionary) -> Dictionary:
 	if parent == "shellhaven" and key in ["cafe", "apothecary"]:
 		room = room.duplicate(true)
 		room["floor_tex"] = {"shop": "floor_marble"}
-	if pm.get("style", "") == "adobe" and not b["shop"] in ["center", "arena", "skytower", "kennel", "hideout", "temple"]:
+	# ("no_adobe": a room of its own stone under an adobe house, the old dungeons under the castle museum)
+	if pm.get("style", "") == "adobe" and not room.get("no_adobe", false) and not b["shop"] in ["center", "arena", "skytower", "kennel", "hideout", "temple"]:
 		room = _adobe_room(room)
-	if parent == "sundown":
+	if parent == "sundown" and not room.get("no_adobe", false):
 		room = room.duplicate()
 		room["scaraba_textiles"] = true
 	# a rope bridge (the Dustwell Well's "bridges": symbol -> flag) is a gap until mended, then plain floor: a flood
@@ -1088,6 +1089,8 @@ static func _interior(id: String, flags: Dictionary) -> Dictionary:
 	m["floors"] = rooms.size() if not m["stage"] else 1
 	m["biome"] = pm["biome"]
 	m["anchors"] = room.get("anchor_tiles", {}).duplicate()
+	# (words on a room's own pieces, tile -> text: the castle museum's placards)
+	m["signs"].merge(room.get("signs", {}), true)
 	# (a ladder lying fallen until its flag is set: the Dustwell Well's, down to the great chamber's floor 4)
 	m["fallen_ladders"] = [m["anchors"]["fallen_ladder"]] if room.has("ladder_flag") and not flags.get(room["ladder_flag"], false) else []
 	# (the Dustwell Well's ravines run with water once Dale has taught Water: well_cave.gd _ravine_water)

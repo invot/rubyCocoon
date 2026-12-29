@@ -706,6 +706,11 @@ func can_use_exit(world, ex: Dictionary) -> bool:
 		return false
 	# a door kept shut until its flag is set (map_loader.gd "locked_doors"): Dibble's, in the well, takes Nub's key
 	if ex.has("locked_by") and not GameState.flag(String(ex["locked_by"])):
+		# (a room's own words for its shut door, "locked_lines" {room beyond: lines}: the church tunnels' gates)
+		var lines: Array = world.map.get("room", {}).get("locked_lines", {}).get(String(ex.get("room", "")), [])
+		if not lines.is_empty():
+			await say(lines)
+			return false
 		return await _well_door()
 	if world.map_id == "dustwell_channel" and ex["to"] == "route4" and not GameState.flag("river_restored"):
 		await say(["The lake is still dry. Restore the spring so Captain Reed can take you to the Mesa Trail."])
