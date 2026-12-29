@@ -585,6 +585,8 @@ func shape_key() -> String:
 		hash(base_lo), hash(base_hi), hash(ramp), hash(elev_map.get("shoreline", []))]
 	if elev_map.has("cliff_openings"):
 		parts.append(elev_map["cliff_openings"])
+	if elev_map.has("water_drop"):
+		parts.append(elev_map["water_drop"])
 	return str(parts)
 
 
@@ -724,6 +726,11 @@ func _prepare_water_bed() -> void:
 						weight += 1.0
 				blended[i] = total / weight
 		water_bed = blended
+	# a harbour's low water takes its bed down with it (shoreline.gd drop)
+	if elev_map.has("water_drop"):
+		for i: int in _cells():
+			if liquid[i] == 1 and height[i] < -0.05:
+				water_bed[i] -= Shoreline.drop(elev_map, i % w + 0.5, i / w + 0.5)
 
 
 ## Whether dry tile (x, z) stands over water as a cliff: every water tile beside it is half a level or more below it.
@@ -1522,6 +1529,10 @@ func _liquid_mesh(kind: int) -> ArrayMesh:
 						normals.append(Vector3.UP)
 						uvs.append(Vector2(2, 0))
 						uv2.append(crest_ends)
+	# a harbour's water stands low under its decks (shoreline.gd drop)
+	if kind == 1 and elev_map.has("water_drop"):
+		for n in verts.size():
+			verts[n].y -= Shoreline.drop(elev_map, verts[n].x, verts[n].z)
 	return _triangles(verts, normals, PackedColorArray(), uvs, uv2)
 
 

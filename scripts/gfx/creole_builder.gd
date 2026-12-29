@@ -22,6 +22,7 @@ const VP = preload("res://scripts/gfx/voxel_props.gd")
 const Finish = preload("res://scripts/gfx/town_finish.gd")
 const BeastModel = preload("res://scripts/gfx/beast_model.gd")
 const RaceDB = preload("res://scripts/data/race_db.gd")
+const Trim = preload("res://scripts/gfx/creole_details.gd")
 
 ## stucco paints: warm, soft pastels, so a street of them reads as one place
 const STUCCO := ["#eaa58e", "#f0cc7a", "#acd4be", "#cbb4da", "#a2c8e2", "#f2bfbd", "#f3e6cc", "#e9b89c", "#d8e6a8"]
@@ -140,15 +141,15 @@ static func _townhouse(node: Node3D, b: Dictionary, w: float, d: float, door_lx:
 			hb.place(door, Vector2i(0, 1), door_lx, dw, y, mat)
 			_door_frame(k, door_lx, dw, y, zf, shutter)
 			if commercial:
-				_shop_window(hb, k, x0, door_lx - dw / 2.0, y, zf, mat, brand)
-				_shop_window(hb, k, door_lx + dw / 2.0, x1, y, zf, mat, brand)
+				Trim.shopfront(hb, k, x0, door_lx - dw / 2.0, x0, door_lx - 0.56, y, zf, mat, brand, shop, rng)
+				Trim.shopfront(hb, k, door_lx + dw / 2.0, x1, door_lx + 0.56, x1, y, zf, mat, brand, shop, rng)
 			else:
-				_bays(hb, k, x0, door_lx - dw / 2.0, y, zf, mat, shutter, TALL_WINDOWS)
-				_bays(hb, k, door_lx + dw / 2.0, x1, y, zf, mat, shutter, TALL_WINDOWS)
+				_bays(hb, k, x0, door_lx - dw / 2.0, y, zf, mat, shutter, TALL_WINDOWS, rng)
+				_bays(hb, k, door_lx + dw / 2.0, x1, y, zf, mat, shutter, TALL_WINDOWS, rng)
 			if locked:
 				VBld._door_lock(k, Vector3(door_lx, y + 1.0, zf + 0.02), 0.8, 1.9)
 		else:
-			_bays(hb, k, x0, x1, y, zf, mat, shutter, TALL_WINDOWS)
+			_bays(hb, k, x0, x1, y, zf, mat, shutter, TALL_WINDOWS, null, brand if commercial else shutter)
 			decks.append(y)
 		# the back and the sides: plain (the neighbours' walls would meet them)
 		hb.place("wall_2", Vector2i(0, -1), 0.0, x1 - x0, y, mat)
@@ -164,34 +165,67 @@ static func _townhouse(node: Node3D, b: Dictionary, w: float, d: float, door_lx:
 			y += 0.12
 	var top := y
 	# the gallery or balcony on every upper floor, under the roof's eave
+	var front := zf + GALLERY - 0.05
+	var posts := _post_spots(w, door_lx)
 	for i in decks.size():
 		var dy: float = decks[i]
 		_deck(k, w, zf, dy - 0.12, kind == "gallery")
-		_railing(k, Vector3(-w / 2.0 + 0.03, dy, zf + GALLERY - 0.05), Vector3(w / 2.0 - 0.03, dy, zf + GALLERY - 0.05), 0.92)
+		_railing(k, Vector3(-w / 2.0 + 0.03, dy, front), Vector3(w / 2.0 - 0.03, dy, front), 0.92)
 		for sx in [-1.0, 1.0]:
-			_railing(k, Vector3(sx * (w / 2.0 - 0.03), dy, zf + 0.05), Vector3(sx * (w / 2.0 - 0.03), dy, zf + GALLERY - 0.05), 0.92)
+			_railing(k, Vector3(sx * (w / 2.0 - 0.03), dy, zf + 0.05), Vector3(sx * (w / 2.0 - 0.03), dy, front), 0.92)
 		if kind == "balcony":
-			# iron brackets under it
+			# curled iron brackets under it
 			var bx := -w / 2.0 + 0.4
 			while bx < w / 2.0 - 0.3:
-				VBld._beam(k, "color", Vector3(bx, dy - 0.75, zf + 0.02), Vector3(bx, dy - 0.15, zf + GALLERY - 0.15), 0.05, IRON)
+				if absf(bx - door_lx) > 0.75:
+					VBld._beam(k, "color", Vector3(bx, dy - 0.75, zf + 0.02), Vector3(bx, dy - 0.15, zf + GALLERY - 0.15), 0.05, IRON)
+					VBld._beam(k, "color", Vector3(bx, dy - 0.75, zf + 0.02), Vector3(bx, dy - 0.15, zf + 0.02), 0.05, IRON)
+					k.ring("color", Vector3(bx + 0.03, dy - 0.36, zf + 0.22), 0.12, 0.018, [IRON], 10)
 				bx += 1.2
-		# hanging ferns between the posts
-		var fx := -w / 2.0 + 1.0
-		while fx < w / 2.0 - 0.5:
-			_fern(k, Vector3(fx, dy + S - (0.65 if i == decks.size() - 1 else 0.45), zf + GALLERY - 0.3))
-			fx += 2.0
+	# the lace under each deck and the roof, hanging baskets in the bays, and flowers or bunting on the rails
+	var heads := []
+	for i in decks.size():
+		heads.append([decks[i] - 0.23, true])
+	heads.append([top - 0.31, false])
+	for i in heads.size():
+		var hy: float = heads[i][0]
+		for j in posts.size() - 1:
+			var a: float = posts[j]
+			var b2: float = posts[j + 1]
+			var mid := (a + b2) / 2.0
+			var door_bay := absf(mid - door_lx) < 0.5
+			if kind == "gallery" and not (commercial and door_bay and i == 0):
+				Trim.lace(k, a + 0.04, b2 - 0.04, hy, front, IRON)
+			if not (door_bay and i == 0) and (kind == "gallery" or i > 0) and (j + i) % 2 == 0:
+				Trim.basket(k, Vector3(mid, hy - 0.42, front - 0.2), IRON, rng)
+	for i in decks.size():
+		var dy: float = decks[i]
+		if (commercial or rng.randf() < 0.25) and i == 0 and shop != "electronics":
+			Trim.bunting(k, -w / 2.0 + 0.1, w / 2.0 - 0.1, dy + 0.9, front + 0.06, MARDI_GRAS)
+		else:
+			var spots := maxi(1, int(w / 1.5))
+			for j in spots:
+				if (j + i) % 2 == 0 or spots == 1:
+					Trim.planter(k, Vector3(-w / 2.0 + w * (j + 0.5) / spots, dy + 0.86, front + 0.07), 0.62, shutter.lightened(0.15), rng)
 	if kind == "gallery":
-		# iron posts within the recessed frontage, and a light roof over the top floor
-		for t in int(round(w)) + 1:
-			var px := -w / 2.0 + float(t) + (0.05 if t == 0 else (-0.05 if t == int(round(w)) else 0.0))
-			_iron_post(k, Vector3(px, 0.0, zf + GALLERY - 0.05), top + 0.02)
-		_gallery_roof(k, w, zf, top)
-	else:
-		# a balcony on the top floor wears a little canopy of its own
-		_gallery_roof(k, w, zf, top)
-	# a cornice along the top of the front
+		for px: float in posts:
+			Trim.post(k, px, front, top - 0.26, IRON)
+	_gallery_roof(k, w, zf, top)
+	# a cornice along the top of the front, with its row of little blocks
 	k.box("plaster", Vector3(0, top + 0.1, zf - 0.02), Vector3(w + 0.02, 0.2, 0.22), TRIM)
+	k.box("plaster", Vector3(0, top + 0.215, zf + 0.0), Vector3(w + 0.08, 0.05, 0.28), TRIM)
+	var dx0 := -w / 2.0 + 0.12
+	while dx0 < w / 2.0 - 0.08:
+		k.box("color", Vector3(dx0, top + 0.14, zf + 0.11), Vector3(0.08, 0.09, 0.05), TRIM.darkened(0.06))
+		dx0 += 0.2
+	if brick or rng.randf() < 0.45:
+		for sx in [-1.0, 1.0]:
+			Trim.quoins(k, sx * (w / 2.0 - 0.02), sx, PLINTH, top, zf, Color("#e8dcc8") if brick else TRIM)
+	# the street under the gallery
+	_street_things(k, shop, commercial, w, door_lx, zf, posts, brand, shutter, outskirt, rng)
+	if not commercial and rng.randf() < (0.55 if not outskirt else 0.25) or (commercial and rng.randf() < 0.3):
+		var way := 1.0 if rng.randf() < 0.5 else -1.0
+		Trim.bougainvillea(k, -way * (w / 2.0 - 0.2), front + 0.05, decks[decks.size() - 1] + 0.95, way, rng)
 	var ridge := top
 	match roof:
 		"hip":
@@ -209,7 +243,17 @@ static func _townhouse(node: Node3D, b: Dictionary, w: float, d: float, door_lx:
 			k.box("plaster", Vector3(0, top + 0.45, zf - 0.08), Vector3(w, 0.5, 0.16), wall_col.lightened(0.08))
 			k.box("plaster", Vector3(0, top + 0.72, zf - 0.08), Vector3(w + 0.06, 0.08, 0.24), TRIM)
 			k.poly("plaster", [Vector3(door_lx - 0.8, top + 0.76, zf - 0.02), Vector3(door_lx + 0.8, top + 0.76, zf - 0.02), Vector3(door_lx, top + 1.2, zf - 0.02)], Vector3.BACK, TRIM)
+			k.ring("color", Vector3(door_lx, top + 0.93, zf + 0.02), 0.12, 0.03, [brand if commercial else shutter], 14)
+			# panels along the parapet, and an urn on each corner
+			var pn := maxi(2, int(w / 1.1))
+			for i in pn:
+				var px := -w / 2.0 + w * (i + 0.5) / pn
+				k.box("plaster", Vector3(px, top + 0.45, zf + 0.012), Vector3(w / pn - 0.3, 0.24, 0.03), wall_col.lightened(0.2))
 			for sx in [-1.0, 1.0]:
+				var urn := Vector3(sx * (w / 2.0 - 0.14), top + 0.83, zf - 0.08)
+				k.box("plaster", urn, Vector3(0.14, 0.14, 0.14), TRIM)
+				k.blob("color", urn + Vector3(0, 0.17, 0), Vector3(0.12, 0.13, 0.12), TRIM, 10, 6)
+				k.blob("color", urn + Vector3(0, 0.33, 0), Vector3(0.04, 0.06, 0.04), TRIM, 6, 4)
 				k.box("plaster", Vector3(sx * (w / 2.0 - 0.08), top + 0.45, 0.0), Vector3(0.16, 0.5, d - 0.3), wall_col)
 			k.box("plaster", Vector3(0, top + 0.45, -d / 2.0 + 0.2), Vector3(w, 0.5, 0.16), wall_col)
 			_chimney(k, Vector3(w / 2.0 - 0.6, top, -d / 2.0 + 0.6), top + 1.3)
@@ -223,10 +267,6 @@ static func _townhouse(node: Node3D, b: Dictionary, w: float, d: float, door_lx:
 		flute.position.z = zf + GALLERY + 0.02
 	if shop == "electronics":
 		_blade_sign(node, k, Vector3(w / 2.0 - 0.15, decks[0] + 0.35, zf + GALLERY + 0.05))
-	if not outskirt and not commercial:
-		# a lantern by the door
-		k.box("color", Vector3(door_lx + 0.95, PLINTH + 2.05, zf + 0.06), Vector3(0.08, 0.08, 0.12), IRON)
-		k.box("glow", Vector3(door_lx + 0.95, PLINTH + 1.9, zf + 0.14), Vector3(0.16, 0.24, 0.16), Color("#ffd890"))
 	hb.finish()
 	_finish(k)
 	var km := MeshInstance3D.new()
@@ -240,9 +280,61 @@ static func _finish(k: VBld.Kit) -> void:
 	k.material_overrides["slate"] = Finish.shingles(SLATE)
 
 
+## Where the gallery's posts stand: the two corners, one either side of the door, and more where a span is wide.
+static func _post_spots(w: float, door_lx: float) -> Array:
+	var lo := -w / 2.0 + 0.09
+	var hi := w / 2.0 - 0.09
+	var fixed := [lo]
+	for p: float in [door_lx - 0.82, door_lx + 0.82]:
+		if p - float(fixed[fixed.size() - 1]) > 0.6 and hi - p > 0.6:
+			fixed.append(p)
+	fixed.append(hi)
+	var out := [lo]
+	for i in fixed.size() - 1:
+		var a: float = fixed[i]
+		var b: float = fixed[i + 1]
+		var n := 1 if absf((a + b) / 2.0 - door_lx) < 0.5 else maxi(1, int(ceil((b - a) / 2.1)))
+		for j in range(1, n + 1):
+			out.append(a + (b - a) * j / n)
+	return out
+
+
+## What stands on the flags in front of a townhouse, under its gallery: pots and a lantern by the door, a shop's
+## chalkboard or the cafe's little table, and now and then a cat.
+static func _street_things(k: VBld.Kit, shop: String, commercial: bool, w: float, door_lx: float, zf: float, posts: Array, brand: Color, shutter: Color, outskirt: bool, rng: RandomNumberGenerator) -> void:
+	var bays := []
+	for j in posts.size() - 1:
+		var mid: float = (posts[j] + posts[j + 1]) / 2.0
+		if absf(mid - door_lx) > 1.1 and posts[j + 1] - posts[j] > 0.75:
+			bays.append([mid, posts[j + 1] - posts[j]])
+	var pot_kind := rng.randi_range(0, 2)
+	for side: float in [-1.0, 1.0]:
+		var px := door_lx + side * 0.82
+		if absf(px) < w / 2.0 - 0.2 and (not commercial or side < 0.0):
+			Trim.pot(k, Vector3(px, 0.0, zf + 0.34), pot_kind, rng)
+	if commercial:
+		var board_x: float = door_lx + 0.9
+		if not bays.is_empty():
+			board_x = bays[bays.size() - 1][0]
+		Trim.chalkboard(k, Vector3(clampf(board_x, -w / 2.0 + 0.35, w / 2.0 - 0.35), 0.0, zf + 0.68), brand)
+		if shop == "cafe" and not bays.is_empty() and float(bays[0][1]) > 1.0:
+			Trim.bistro(k, Vector3(bays[0][0], 0.0, zf + 0.55), IRON, rng)
+		return
+	if not outskirt:
+		Trim.lantern(k, Vector3(door_lx + 0.66, PLINTH + 1.78, zf + 0.04), IRON)
+	for bay: Array in bays:
+		var roll := rng.randf()
+		if roll < 0.2 and float(bay[1]) > 1.1:
+			Trim.bistro(k, Vector3(bay[0], 0.0, zf + 0.55), shutter.darkened(0.2), rng)
+		elif roll < 0.55:
+			Trim.pot(k, Vector3(bay[0], 0.0, zf + 0.36), rng.randi_range(0, 2), rng)
+		elif roll < 0.7:
+			Trim.cat(k, Vector3(bay[0], 0.0, zf + 0.62), 1.0 if rng.randf() < 0.5 else -1.0, Trim.pick(Trim.CATS, rng))
+
+
 ## A span of a storey's front laid out in bays, a tall window in each with its shutters open against the wall (or
 ## plain wall where it's too narrow).
-static func _bays(hb, k: VBld.Kit, a: float, b: float, y: float, zf: float, mat: Material, shutter: Color, pieces: Array) -> void:
+static func _bays(hb, k: VBld.Kit, a: float, b: float, y: float, zf: float, mat: Material, shutter: Color, pieces: Array, flowers: RandomNumberGenerator = null, hood := Color(0, 0, 0, 0)) -> void:
 	var span := b - a
 	if span < 0.05:
 		return
@@ -255,6 +347,10 @@ static func _bays(hb, k: VBld.Kit, a: float, b: float, y: float, zf: float, mat:
 		var c := a + share * (i + 0.5)
 		hb.place(pieces[i % pieces.size()], Vector2i(0, 1), c, share, y, mat)
 		_shutters(k, c, share * 0.5, y, zf, shutter)
+		if flowers != null:
+			Trim.planter(k, Vector3(c, y + 0.25, zf + 0.17), share * 0.5 + 0.1, shutter.lightened(0.2), flowers)
+		if hood.a > 0.0:
+			Trim.hood(k, c, share * 0.5, y, zf, hood)
 
 
 ## Louvred shutters open flat against the wall either side of an opening `ow` wide, and a little sill under it.
@@ -273,24 +369,14 @@ static func _shutters(k: VBld.Kit, c: float, ow: float, y: float, zf: float, col
 
 
 ## A front door's surround: pilasters and a fanlight-style lintel in the trim colour, the door's colour on its panel.
-static func _door_frame(k: VBld.Kit, x: float, dw: float, y: float, zf: float, col: Color) -> void:
+static func _door_frame(k: VBld.Kit, x: float, dw: float, y: float, zf: float, col: Color, fan := true) -> void:
 	var ow := dw * 0.5
 	for sx in [-1.0, 1.0]:
 		k.box("plaster", Vector3(x + sx * (ow / 2.0 + 0.08), y + 1.1, zf + 0.04), Vector3(0.12, 2.2, 0.08), TRIM)
 	k.box("plaster", Vector3(x, y + 2.18, zf + 0.05), Vector3(ow + 0.36, 0.14, 0.1), TRIM)
-	k.box("glow", Vector3(x, y + 2.36, zf + 0.03), Vector3(ow - 0.05, 0.2, 0.04), Color("#ffe6a8"))
-
-
-## A shop's display window across a span, with a painted stall riser in the shop's colour under it.
-static func _shop_window(hb, k: VBld.Kit, a: float, b: float, y: float, zf: float, mat: Material, brand: Color) -> void:
-	var span := b - a
-	if span < 0.05:
-		return
-	if span < 1.2:
-		hb.place("wall_1", Vector2i(0, 1), (a + b) / 2.0, span, y, mat)
-		return
-	hb.place("win_double_2", Vector2i(0, 1), (a + b) / 2.0, span, y, mat)
-	k.box("color", Vector3((a + b) / 2.0, y + 0.2, zf + 0.04), Vector3(span * 0.7, 0.34, 0.06), brand.darkened(0.2))
+	k.box("color", Vector3(x, y + 2.18, zf + 0.11), Vector3(0.16, 0.19, 0.04), col.lightened(0.15))
+	if fan:
+		Trim.fanlight(k, x, ow, y + 2.25, zf)
 
 
 ## The floor of a recessed gallery or balcony: boards on a beam, with a fascia along the front.
@@ -316,21 +402,22 @@ static func _railing(k: VBld.Kit, p0: Vector3, p1: Vector3, h: float) -> void:
 		var c := Vector3(p.x, y, p.z)
 		k.box("color", c + Vector3(0, 0.19, 0), Vector3(0.025, 0.22, 0.025), IRON)
 		k.box("color", c + Vector3(0, (0.62 + h) / 2.0, 0), Vector3(0.025, h - 0.62, 0.025), IRON)
-	# the lattice: crossing diagonals between the band's rails
-	var m := maxi(1, int(len / 0.3))
+	# the lace band: rings along a front, crossing diagonals down the sides
+	var front := absf(dir.x) > 0.9
+	var m := maxi(1, int(len / (0.33 if front else 0.3)))
 	for i in m:
 		var a := p0 + dir * len * float(i) / float(m)
 		var b := p0 + dir * len * float(i + 1) / float(m)
-		VBld._beam(k, "color", Vector3(a.x, y + 0.3, a.z), Vector3(b.x, y + 0.62, b.z), 0.022, IRON)
-		VBld._beam(k, "color", Vector3(a.x, y + 0.62, a.z), Vector3(b.x, y + 0.3, b.z), 0.022, IRON)
-
-
-## A slender cast-iron post with a little capital and a scrolled bracket at its top, from the ground up to `top`.
-static func _iron_post(k: VBld.Kit, p: Vector3, top: float) -> void:
-	k.box("color", Vector3(p.x, p.y + top / 2.0, p.z), Vector3(0.07, top, 0.07), IRON)
-	k.box("color", Vector3(p.x, p.y + 0.06, p.z), Vector3(0.13, 0.12, 0.13), IRON)
-	k.box("color", Vector3(p.x, p.y + top - 0.08, p.z), Vector3(0.12, 0.1, 0.12), IRON)
-	VBld._beam(k, "color", Vector3(p.x, p.y + top - 0.55, p.z), Vector3(p.x, p.y + top - 0.12, p.z - 0.4), 0.03, IRON)
+		if front:
+			var c := (a + b) / 2.0
+			k.ring("color", Vector3(c.x, y + 0.46, c.z), 0.125, 0.012, [IRON], 10)
+			for turn: float in [-1.0, 1.0]:
+				VBld._beam(k, "color", Vector3(c.x - 0.09, y + 0.46 - 0.09 * turn, c.z), Vector3(c.x + 0.09, y + 0.46 + 0.09 * turn, c.z), 0.018, IRON)
+			if i % 3 == 1:
+				k.blob("color", Vector3(c.x, y + h + 0.04, c.z), Vector3(0.035, 0.05, 0.035), IRON, 6, 4)
+		else:
+			VBld._beam(k, "color", Vector3(a.x, y + 0.3, a.z), Vector3(b.x, y + 0.62, b.z), 0.022, IRON)
+			VBld._beam(k, "color", Vector3(a.x, y + 0.62, a.z), Vector3(b.x, y + 0.3, b.z), 0.022, IRON)
 
 
 ## The light tin roof over the top floor's gallery, from the wall's top out over the railing, and a frilled fascia.
@@ -341,23 +428,7 @@ static func _gallery_roof(k: VBld.Kit, w: float, zf: float, top: float) -> void:
 	VBld._slope(k, "tin", [Vector3(-w / 2.0 - 0.04, y0, zf), Vector3(w / 2.0 + 0.04, y0, zf), Vector3(w / 2.0 + 0.04, y1, ze), Vector3(-w / 2.0 - 0.04, y1, ze)], Color("#9aa4a0"), Vector3.RIGHT)
 	k.poly("tin", [Vector3(-w / 2.0 - 0.04, y0 - 0.03, zf), Vector3(w / 2.0 + 0.04, y0 - 0.03, zf), Vector3(w / 2.0 + 0.04, y1 - 0.03, ze), Vector3(-w / 2.0 - 0.04, y1 - 0.03, ze)], Vector3.DOWN, Color("#6a706c"))
 	k.box("color", Vector3(0, y1 - 0.08, ze), Vector3(w + 0.1, 0.14, 0.04), IRON)
-	var x := -w / 2.0 + 0.1
-	while x < w / 2.0 - 0.05:
-		k.box("color", Vector3(x, y1 - 0.2, ze), Vector3(0.05, 0.1, 0.03), IRON)
-		x += 0.18
-
-
-## A fern in a hanging basket.
-static func _fern(k: VBld.Kit, p: Vector3) -> void:
-	k.box("color", p + Vector3(0, 0.3, 0), Vector3(0.015, 0.3, 0.015), IRON)
-	k.blob("color", p + Vector3(0, 0.08, 0), Vector3(0.13, 0.08, 0.13), Color("#a8623c"))
-	# a full head of leaves, spilling over the basket
-	for i in 7:
-		var a := TAU * i / 7.0
-		k.blob("leaf", p + Vector3(cos(a) * 0.16, 0.08 - 0.05 * (i % 2), sin(a) * 0.12), Vector3(0.11, 0.07, 0.1), FERN.darkened(0.06 * (i % 3)), 7, 4)
-		if i % 2 == 0:
-			k.blob("leaf", p + Vector3(cos(a) * 0.19, -0.08, sin(a) * 0.14), Vector3(0.05, 0.11, 0.05), FERN.darkened(0.16), 6, 4)
-	k.blob("leaf", p + Vector3(0, 0.19, 0), Vector3(0.15, 0.09, 0.13), FERN.lightened(0.08))
+	Trim.scallops(k, -w / 2.0 - 0.04, w / 2.0 + 0.04, y1 - 0.14, ze + 0.025, 0.09, [TRIM])
 
 
 static func _chimney(k: VBld.Kit, p: Vector3, top: float) -> void:
@@ -403,7 +474,7 @@ static func _shop_sign(node: Node3D, k: VBld.Kit, shop: String, w: float, door_l
 		k.box("color", Vector3(door_lx + sx, deck_y - 0.12, sz), Vector3(0.03, 0.2, 0.03), IRON)
 	_hang_board(node, k, shop, Vector3(door_lx, sy, sz), brand)
 	# the awning, from the wall under the deck sloping out (its lower edge well above everyone's heads)
-	_awning(k, -w / 2.0 + 0.1, w / 2.0 - 0.1, deck_y - 0.25, zf, 0.62, brand)
+	Trim.awning(k, -w / 2.0 + 0.1, w / 2.0 - 0.1, deck_y - 0.25, zf, 0.62, brand)
 
 
 ## The shop's painted board centred at `at` (its back), or a plain board with the pixel icon where none is painted.
@@ -420,18 +491,6 @@ static func _hang_board(node: Node3D, k: VBld.Kit, shop: String, at: Vector3, br
 	icon.position = at + Vector3(0, -0.02, 0)
 	icon.position.z = VBld._on_face(icon.mesh, at.z + 0.05)
 	node.add_child(icon)
-
-
-## A striped awning from x0 to x1, sloping from (zf, y) out `depth`, with a valance along its front.
-static func _awning(k: VBld.Kit, x0: float, x1: float, y: float, zf: float, depth: float, brand: Color) -> void:
-	var x := x0
-	var i := 0
-	while x < x1 - 0.01:
-		var x2 := minf(x + 0.42, x1)
-		k.poly("color", [Vector3(x, y, zf), Vector3(x2, y, zf), Vector3(x2, y - 0.2, zf + depth), Vector3(x, y - 0.2, zf + depth)], Vector3(0, 0.95, 0.3), brand if i % 2 == 0 else Color("#f4f0e4"))
-		x = x2
-		i += 1
-	k.box("color", Vector3((x0 + x1) / 2.0, y - 0.27, zf + depth + 0.01), Vector3(x1 - x0, 0.14, 0.03), brand.darkened(0.15))
 
 
 ## Sparkwire's blade sign: a tall blue board with the lightning bolt standing out from the gallery's corner.
@@ -507,8 +566,19 @@ static func _market(node: Node3D, w: float, d: float) -> void:
 			k.poly("color", [Vector3(x, PLINTH + 2.0, -0.3), Vector3(x2, PLINTH + 2.0, -0.3), Vector3(x2, PLINTH + 1.75, 0.5), Vector3(x, PLINTH + 1.75, 0.5)], Vector3(0, 0.95, 0.3), stripe if n % 2 == 0 else Color("#f4f0e4"))
 			x = x2
 			n += 1
+		Trim.scallops(k, cx - 0.65, cx + 0.65, PLINTH + 1.75, 0.51, 0.09, [stripe, Color("#f4f0e4")])
 		for px in [-0.6, 0.6]:
 			k.box("color", Vector3(cx + px, PLINTH + 0.95, 0.48), Vector3(0.04, 1.6, 0.04), IRON)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 1718
+	Trim.bunting(k, -w / 2.0 + 0.3, w / 2.0 - 0.3, top - 0.08, zf + 0.24, MARDI_GRAS)
+	for i in bays:
+		var mid := -w / 2.0 + 0.25 + (float(i) + 0.5) * bw
+		if i % 2 == 1:
+			Trim.basket(k, Vector3(mid, PLINTH + h - 0.55, zf), IRON, rng)
+	for i in bays + 1:
+		var x := -w / 2.0 + 0.25 + float(i) * bw
+		Trim.planter(k, Vector3(x, PLINTH + 0.07, zf + 0.25), 0.42, Color("#2f6048"), rng)
 	_finish(k)
 	var km := MeshInstance3D.new()
 	km.mesh = k.mesh()
@@ -554,13 +624,14 @@ static func _cottage(node: Node3D, b: Dictionary, w: float, d: float, door_lx: f
 	var dw := 1.5
 	var door: String = "door_1" if locked else DOORS[rng.randi_range(0, DOORS.size() - 1)]
 	hb.place(door, Vector2i(0, 1), door_lx, dw, lift, mat)
-	_door_frame(k, door_lx, dw, lift, wz + shift, shutter)
+	_door_frame(k, door_lx, dw, lift, wz + shift, shutter, not commercial)
 	if commercial:
-		_shop_window(hb, k, x0, door_lx - dw / 2.0, lift, wz + shift, mat, brand)
-		_shop_window(hb, k, door_lx + dw / 2.0, x1, lift, wz + shift, mat, brand)
+		# the holder's walls stand `shift` back, and so does what's drawn over them
+		Trim.shopfront(hb, k, x0, door_lx - dw / 2.0, x0, door_lx - 0.56, lift, wz + shift, mat, brand, shop, rng)
+		Trim.shopfront(hb, k, door_lx + dw / 2.0, x1, door_lx + 0.56, x1, lift, wz + shift, mat, brand, shop, rng)
 	else:
-		_bays(hb, k, x0, door_lx - dw / 2.0, lift, wz + shift, mat, shutter, TALL_WINDOWS)
-		_bays(hb, k, door_lx + dw / 2.0, x1, lift, wz + shift, mat, shutter, TALL_WINDOWS)
+		_bays(hb, k, x0, door_lx - dw / 2.0, lift, wz + shift, mat, shutter, TALL_WINDOWS, rng)
+		_bays(hb, k, door_lx + dw / 2.0, x1, lift, wz + shift, mat, shutter, TALL_WINDOWS, rng)
 	if locked:
 		VBld._door_lock(k, Vector3(door_lx, lift + 1.0, wz + shift + 0.02), 0.8, 1.9)
 	hb.place("wall_2", Vector2i(0, -1), 0.0, x1 - x0, lift, mat)
@@ -584,12 +655,18 @@ static func _cottage(node: Node3D, b: Dictionary, w: float, d: float, door_lx: f
 			var px: float = sx * (w / 2.0 - 0.12)
 			k.box("color", Vector3(px, lift + (top - lift) / 2.0, pz1 - 0.06), Vector3(0.12, top - lift, 0.12), TRIM)
 			VBld._beam(k, "color", Vector3(px, top - 0.55, pz1 - 0.06), Vector3(px - sx * 0.45, top - 0.06, pz1 - 0.06), 0.05, TRIM)
-		# gingerbread: a frieze of little brackets along the porch's beam
+		# gingerbread: white fretwork along the porch's beam, either side of the door
 		k.box("color", Vector3(0, top - 0.12, pz1 - 0.06), Vector3(w - 0.1, 0.14, 0.1), TRIM)
-		var gx := -w / 2.0 + 0.4
-		while gx < w / 2.0 - 0.35:
-			k.box("color", Vector3(gx, top - 0.26, pz1 - 0.06), Vector3(0.06, 0.16, 0.04), TRIM)
-			gx += 0.22
+		var spans := [[-w / 2.0 + 0.18, door_lx - 0.6], [door_lx - 0.6, door_lx + 0.6], [door_lx + 0.6, w / 2.0 - 0.18]]
+		for span: Array in spans:
+			Trim.lace(k, span[0], span[1], top - 0.2, pz1 - 0.06, TRIM)
+		for side: float in [-1.0, 1.0]:
+			var hx := door_lx + side * 1.05
+			if absf(hx) < w / 2.0 - 0.3:
+				Trim.basket(k, Vector3(hx, top - 0.72, pz1 - 0.2), IRON, rng)
+				Trim.pot(k, Vector3(hx, lift, pz0 + 0.3), rng.randi_range(0, 2), rng)
+		if rng.randf() < 0.6:
+			Trim.cat(k, Vector3(clampf(door_lx - 1.15, -w / 2.0 + 0.45, w / 2.0 - 0.45), lift, pz1 - 0.34), 1.0, Trim.pick(Trim.CATS, rng))
 	else:
 		# the Creole cottage's steep side gable, its front reaching out as an eave over the step, with dormers
 		var slate := rng.randf() < 0.6
@@ -598,14 +675,22 @@ static func _cottage(node: Node3D, b: Dictionary, w: float, d: float, door_lx: f
 			for dx in _dormer_spots(w, door_lx):
 				_dormer(k, dx, top + 0.04, (d - 0.1) / 2.0 + 0.45, 1.05, paint, shutter)
 		_chimney(k, Vector3(w / 2.0 - 0.45, top, -0.2), ridge + 0.4)
+	# bougainvillea up one corner, over the eave
+	if rng.randf() < 0.5 and not commercial:
+		var way := 1.0 if rng.randf() < 0.5 else -1.0
+		Trim.bougainvillea(k, -way * (w / 2.0 - 0.2), d / 2.0 - 0.14 if shotgun else wz + shift + 0.14, top - 0.2, way, rng)
 	if commercial:
-		_awning(k, -w / 2.0 + 0.15, w / 2.0 - 0.15, lift + 2.42, wz + shift, 0.75, brand)
-		# the sign board on the wall above the awning
-		var sy := lift + 2.7
-		_hang_board(node, k, shop, Vector3(door_lx, sy, wz + shift + 0.05), brand)
+		Trim.chalkboard(k, Vector3(clampf(door_lx + 1.15, -w / 2.0 + 0.35, w / 2.0 - 0.35), 0.0, d / 2.0 - 0.02), brand)
+		Trim.pot(k, Vector3(clampf(door_lx - 0.82, -w / 2.0 + 0.2, w / 2.0 - 0.2), 0.0, d / 2.0 + 0.02), rng.randi_range(0, 1), rng)
+		Trim.awning(k, -w / 2.0 + 0.15, w / 2.0 - 0.15, lift + 2.42, wz + shift, 0.75, brand)
+		# the sign board hangs in front of the eave, over the awning, where the roof doesn't hide it
+		var sy := lift + 2.68
+		var sz := wz + shift + 0.56
+		for sx: float in [-0.62, 0.62]:
+			VBld._beam(k, "color", Vector3(door_lx + sx, sy + 0.24, sz), Vector3(door_lx + sx, lift + 3.0, wz + shift + 0.3), 0.03, IRON)
+		_hang_board(node, k, shop, Vector3(door_lx, sy, sz), brand)
 	else:
-		k.box("color", Vector3(door_lx + 0.9, lift + 2.0, wz + shift + 0.06), Vector3(0.08, 0.08, 0.12), IRON)
-		k.box("glow", Vector3(door_lx + 0.9, lift + 1.85, wz + shift + 0.14), Vector3(0.16, 0.24, 0.16), Color("#ffd890"))
+		Trim.lantern(k, Vector3(door_lx + 0.66, lift + 1.8, wz + shift + 0.04), IRON)
 	hb.finish()
 	_finish(k)
 	var km := MeshInstance3D.new()

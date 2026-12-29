@@ -204,7 +204,7 @@ func _build_terrain() -> void:
 		terrain_map = map.duplicate()
 		terrain_map["elev"] = map["terrain_elevation"]
 	t.setup(w, h, map_id.hash(), terrain_map)
-	var planks := []
+	var planks := {}
 	var walls := []
 	var puzzle_rocks := []
 	var log_tiles := {}
@@ -254,7 +254,7 @@ func _build_terrain() -> void:
 					kind = "bed"
 					liquid = 1
 					if c == MapGen.BRIDGE and not log_tiles.has(Vector2i(x, y)):
-						planks.append(_xf(center + Vector3(0, 0.03, 0)))
+						planks[Vector2i(x, y)] = center.y
 				MapGen.LAVA:
 					top = -0.3
 					kind = "lava_bed"
@@ -378,10 +378,8 @@ func _build_terrain() -> void:
 	for c in puzzle_rocks:
 		rx.append(_xf(c, _voxel_rot(rng)))
 	_multimesh(rk.mesh(), rx)
-	var pb := BoxMesh.new()
-	pb.size = Vector3(1.0, 0.1, 1.0)
-	# docks and plank bridges in the wood family's deck boards, sun-bleached a shade lighter (voxel_textures.gd)
-	_multimesh(pb, planks, VT.wood_material("wood_deck", 0.1, VT.WOOD_DRIFT), true)
+	# docks and plank bridges: boards on pilings, and the harbours' posts, ropes and lamps (dock_builder.gd)
+	add_child(DockBuilder.build(map, planks, _lift))
 	if biome.get("style", "") == "pirate_cove":
 		add_child(CoveBuildings.docks(map))
 	_build_bridges()
@@ -670,7 +668,7 @@ func _build_open_sea(bed_mat: Material) -> void:
 		if int(levels[lv]) > best:
 			best = levels[lv]
 			level = lv
-	var surface_y := level + Shoreline.WATER_Y
+	var surface_y := level + Shoreline.WATER_Y - float(map.get("water_drop", 0.0))
 	var edge_beds: Array = beds.get(level, [Shoreline.DEEP_FLOOR])
 	edge_beds.sort()
 	var bed_y := level + float(edge_beds[edge_beds.size() / 2])

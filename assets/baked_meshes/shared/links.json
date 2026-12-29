@@ -5,10 +5,10 @@
 	"res://assets/baked_meshes/shared/standard_material_3d_10.res": {
 		"albedo_texture": "soft"
 	},
-	"res://assets/baked_meshes/shared/standard_material_3d_21.res": {
+	"res://assets/baked_meshes/shared/standard_material_3d_14.res": {
 		"albedo_texture": "res:res://assets/exteriors/cove_house_2.res::ImageTexture_kc02e"
 	},
-	"res://assets/baked_meshes/shared/standard_material_3d_26.res": {
+	"res://assets/baked_meshes/shared/standard_material_3d_21.res": {
 		"albedo_texture": "res:res://assets/exteriors/cove_house_3.res::ImageTexture_3yyuj"
 	},
 	"res://assets/baked_meshes/shared/standard_material_3d_42.res": {

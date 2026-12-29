@@ -996,7 +996,7 @@ func _place_ducks(pads: Array) -> void:
 		duck.floating = true
 		duck.wander = true
 		duck.size = 1.6
-		duck.position = Vector3(p.x + 0.5, Elev.surface(map, p) + Shoreline.WATER_Y, p.y + 0.5)
+		duck.position = Vector3(p.x + 0.5, Elev.surface(map, p) + Shoreline.WATER_Y - Shoreline.drop(map, p.x + 0.5, p.y + 0.5), p.y + 0.5)
 		duck.rotation.y = float(posmod(p.x * 7 + p.y * 13, 12)) * TAU / 12.0
 		add_child(duck)
 		ducks[p] = duck
@@ -1035,7 +1035,7 @@ func _build_ripples() -> void:
 				var mi := MeshInstance3D.new()
 				mi.mesh = torus
 				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-				mi.position = Vector3(at.x, _lift(q) - 0.1, at.y)
+				mi.position = Vector3(at.x, _lift(q) - 0.1 - Shoreline.drop(map, at.x, at.y), at.y)
 				add_child(mi)
 				rings.append(mi)
 			ripples.append([rings, rng.randf(), rng.randf_range(0.55, 1.7)])
@@ -1057,13 +1057,27 @@ func _build_boats() -> void:
 		var at := Vector2i(floori(float(bt[0])), floori(float(bt[1])))
 		var beached := map.has("beached_hull")
 		holder.name = "Boat"
-		holder.position = Vector3(float(bt[0]), _lift(at) - (0.0 if beached else 0.12), float(bt[1]))
+		holder.position = Vector3(float(bt[0]), _lift(at) - (0.0 if beached else 0.12 + Shoreline.drop(map, bt[0], bt[1])), float(bt[1]))
 		holder.rotation.y = deg_to_rad(float(bt[2]))
 		# (the harbour's own boats are drawn with their waterline at 0)
 		mi.position.y = 0.0 if own else -float(BOAT_DEPTH.get(name, 0.0)) - bb.position.y * s
 		holder.add_child(mi)
 		add_child(holder)
 		boat_nodes.append(holder)
+		if beached:
+			# heeled over and slewed where the water left her, her stern settled, in heaps of dried mud (the river film rights her:
+			# Story._lake_fill_scene)
+			holder.rotation.x = BEACHED_PITCH
+			holder.rotation.z = BEACHED_ROLL
+			holder.rotation.y += BEACHED_SKEW
+		if beached and own:
+			var mud := MeshInstance3D.new()
+			mud.name = "BoatMud"
+			mud.mesh = HarborBoats.beached_mud()
+			mud.scale = mi.scale
+			mud.position = holder.position
+			mud.rotation.y = holder.rotation.y
+			add_child(mud)
 		if not beached:
 			bobbers.append([holder, holder.position.y, 1.3 + float(bt[0]) * 0.01, BOAT_BOB])
 

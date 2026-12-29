@@ -79,6 +79,8 @@ const ITEMS := {
 	"verdant_crown": {"name": "Verdant Crown", "kind": "gear", "price": 5200, "tier": 10, "mods": {"hp": 0.15, "def": 0.15, "spr": 0.15}, "desc": "Jungle relic. +15% HP, Defense and Spirit."},
 	"sunfang_amulet": {"name": "Sunfang Amulet", "kind": "gear", "price": 5200, "tier": 10, "mods": {"atk": 0.2, "spd": 0.1}, "desc": "Jungle relic. +20% Attack, +10% Speed."},
 	"storm_gauntlet": {"name": "Storm Gauntlet", "kind": "gear", "price": 2200, "tier": 7, "grants": "thunderclap", "desc": "Grants the move Thunderclap."},
+	# Odd Orson's last gift (story.gd ORSON_GIFTS): the only one there is
+	"ruby_chrysalis": {"name": "Ruby Chrysalis", "kind": "gear", "price": 0, "tier": 99, "found": true, "mods": {"hp": 0.25, "atk": 0.25, "def": 0.25, "spr": 0.25, "spd": 0.25}, "fx": {"phoenix": true, "xp": 0.25}, "desc": "A warm red jewel that hums. +25% to every stat and experience. Revives once per battle at 25% HP."},
 
 	# ---------------- trainer gear ----------------
 	# key items for the road puzzles

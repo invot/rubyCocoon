@@ -45,6 +45,7 @@ const Phone = preload("res://scripts/world/phone.gd")
 const HouseModels = preload("res://scripts/gfx/house_models.gd")
 const CoveBuildings = preload("res://scripts/gfx/cove_buildings.gd")
 const CoveDetails = preload("res://scripts/gfx/cove_details.gd")
+const DockBuilder = preload("res://scripts/gfx/dock_builder.gd")
 const Creole = preload("res://scripts/gfx/creole_builder.gd")
 const Frontier = preload("res://scripts/gfx/frontier_builder.gd")
 const AdobeTown = preload("res://scripts/gfx/adobe_town.gd")
@@ -428,6 +429,11 @@ var _climb := {}
 const BOAT_DEPTH := {"ferry": 0.2}
 ## how far a boat rises and falls on the swell (little: a rowboat dipping any lower would take on water)
 const BOAT_BOB := 0.03
+## How a stranded boat lies (map "beached_hull"): heeled over on her side, her stern dug in, and slewed a little off the
+## line she floats on.
+const BEACHED_ROLL := -0.27
+const BEACHED_PITCH := -0.085
+const BEACHED_SKEW := 0.26
 
 
 ## How tall the chairs people sit on at tables are (to the top of the back): the KayKit chair at its room size.

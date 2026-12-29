@@ -56,11 +56,15 @@ const UPPER_STOREY := 2.45
 ## its doorway in front of the wall (within DOOR_CUT across, up to a little over the doorway) is cut away, so the
 ## full-size door build() puts there lies on the wall like every other town's, over the kit's sealed infill.
 const DOOR_CUT := Vector3(0.9,0.4,0.6)
+const Cottage = preload("res://scripts/gfx/fisher_cottage.gd")
+const Docks = preload("res://scripts/gfx/dock_builder.gd")
 static var _meshes := {}
 static var _board_materials := {}
 static var _trim_materials := {}
 
 static func plan(b: Dictionary) -> Dictionary:
+	if b.has("cottage"):
+		return _cottage_plan(b)
 	var key: String = b.get("cove_model","house_2")
 	if not _meshes.has(key):
 		_meshes[key] = load(DIR+key+".res")
@@ -87,6 +91,16 @@ static func plan(b: Dictionary) -> Dictionary:
 		out["porch"] = {"rect":deck,"top":2.7,"y":0.02}
 		out["rect"] = (out["rect"] as Rect2).merge(deck)
 	return out
+
+
+## A home that is the painted cottage (fisher_cottage.gd) instead of one of the kit's houses: it fills its plot.
+static func _cottage_plan(b: Dictionary) -> Dictionary:
+	var w := float(b["w"])
+	var d := float(b["d"])
+	var dx := float(b["door"].x) + 0.5 - float(b["x"]) - w / 2.0
+	var home: bool = b["cottage"] == "home"
+	return {"rect": Rect2(-w / 2.0, -d / 2.0, w, d), "height": Cottage.HOME_RIDGE if home else Cottage.RIDGE,
+		"door_at": Vector3(dx, 0.95, d / 2.0 - 0.4), "door_size": Vector2(0.96, 1.9)}
 
 
 ## Name the kit's plain clay roof material before anything draws it: surface_finish.gd gives every untextured material
@@ -311,6 +325,8 @@ static func _without_door(arr: Array, door: Vector3) -> Array:
 
 
 static func build(b: Dictionary) -> Node3D:
+	if b.has("cottage"):
+		return Cottage.build(b, _cottage_plan(b)["door_at"].x, b["cottage"])
 	var node := Node3D.new()
 	var p: Dictionary = b.get("cove_plan",{})
 	if p.is_empty():
@@ -496,7 +512,9 @@ static func docks(map: Dictionary) -> Node3D:
 					continue
 				var edge := Vector3(x+0.5+delta.x*0.48,0.52,y+0.5+delta.y*0.48)
 				var size := Vector3(0.07,0.07,1.02) if delta.x != 0 else Vector3(1.02,0.07,0.07)
-				kit.box("wood_beam",edge,size,VT.WOOD_DRIFT.lightened(0.14))
+				# the rail stands open where a ladder comes up (the posts either side stay)
+				if not (delta == Vector2i.DOWN and Docks.ladder_at(map, x, y)):
+					kit.box("wood_beam",edge,size,VT.WOOD_DRIFT.lightened(0.14))
 				if delta.x != 0:
 					var px := x+(1 if delta.x>0 else 0)
 					posts[Vector2i(px,y)] = true

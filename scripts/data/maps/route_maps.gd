@@ -369,7 +369,7 @@ const MAPS := {
 		# south rim, no notch into it).
 		"floods": {"!": {"flag": "river_restored", "dry": "_", "wet": "~", "rises": true}},
 		"boats": [[24.0, 18.5, 90.0, "steamboat", 5.8]],
-		"beached_hull": Rect2i(21, 18, 6, 1),
+		"beached_hull": Rect2i(21, 17, 6, 3),
 		"anchor_tiles": {"river_lip": Vector2i(15, 26), "riverboat_captain": Vector2i(27, 18),
 			"landing_east": Vector2i(27, 19), "landing_west": Vector2i(4, 18)},
 		# The far (west) shore: a low landing whose road leaves by the west edge, the Mesa Trail's south end

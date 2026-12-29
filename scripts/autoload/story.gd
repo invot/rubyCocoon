@@ -62,6 +62,11 @@ var _dialogue_npc: Dictionary = {}
 
 const ELDER_LOOK := {"skin": "#e8c0a0", "hair": "#e8e8e8", "shirt": "#6a4a8a", "pants": "#3a2a4a", "outfit": "robe"}
 const GUARD_LOOK := {"skin": "#d8a880", "hair": "#3a2a1a", "shirt": "#4a7a4a", "pants": "#3a3a2a", "hat": "#6a5a3a"}
+## Odd Orson, the strangely dressed man at the north end of Cocoon Cove: a duck on his head, a kilt and a sack of
+## oddments. One gift before the first crest and one for every crest since, each better than the last; the last is his
+## own and nowhere else (flags "orson_gift_<n>": n is the number of crests it asks for).
+const ORSON_LOOK := {"model": "tf29", "skin": "#e0ac84", "hair": "#3a8a6a", "shirt": "#7a4aa8", "pants": "#d8b030", "shoes": "#b93646", "hat": "#d8b030", "hat_style": 8, "pack": 1, "pack_colour": "#d8702a"}
+const ORSON_GIFTS := ["cloth_band", "hiking_boots", "lucky_clover", "silver_flute", "wind_sandals", "phoenix_plume", "golden_flute", "verdant_crown", "ruby_chrysalis"]
 const CAPTAIN_LOOK := {"skin": "#d8a880", "hair": "#e8e8e8", "shirt": "#2a3a6a", "pants": "#2a2a3a", "hat": "#1a1a2a", "outfit": "coat"}
 const CHIEF_SHELL_LOOK := {"skin": "#c89070", "hair": "#2a1a10", "shirt": "#e0a040", "pants": "#6a4a2a", "outfit": "robe"}
 const CHIEF_KELP_LOOK := {"skin": "#a87050", "hair": "#d8d8d8", "shirt": "#30a0a0", "pants": "#2a4a4a", "outfit": "robe", "hair_style": 1}
@@ -308,6 +313,7 @@ func extra_npcs(map: Dictionary) -> Array:
 			elif lanes.size() == 2:
 				bram["pos"] = lanes[1] + Vector2i(0, 1)
 			out.append(bram)
+			out.append({"kind": "story", "id": "orson", "name": "Odd Orson", "pos": Vector2i(45, 7), "look": ORSON_LOOK, "facing": Vector2i(0, 1), "story": true, "still": true})
 			# a little thank-you to the voxel artist StickyBizcuit, tucked away in the north-west corner
 			if MapGen.walkable(MapGen.get_t(map, 3, 2)):
 				out.append({"kind": "story", "id": "bizcuit", "name": "Bizcuit", "pos": Vector2i(3, 2), "facing": Vector2i(0, 1),
@@ -467,6 +473,8 @@ func npc_has_news(n: Dictionary) -> bool:
 			return not GameState.flag(TUCK_DEFEATED)
 		"elder":
 			return not GameState.flag("got_egg")
+		"orson":
+			return orson_gift() >= 0
 		"inspector", "warden", "sentinel":
 			return true
 		"uncle":
@@ -1398,6 +1406,44 @@ func _give(gift: Dictionary) -> void:
 		UI.pickup(item, k, "pickup")
 
 
+## The gift Odd Orson has waiting (its place in ORSON_GIFTS), or -1: none until you win another crest.
+func orson_gift() -> int:
+	for i in ORSON_GIFTS.size():
+		if not GameState.flag("orson_gift_%d" % i):
+			return i if GameState.crest_count() >= i else -1
+	return -1
+
+
+## One gift a visit; a trainer who stayed away can ask again for the ones they've earned since.
+func _orson(who: String) -> void:
+	var i := orson_gift()
+	if i < 0:
+		if GameState.flag("orson_gift_%d" % (ORSON_GIFTS.size() - 1)):
+			await say(["My sack's got nothing left that's better than what I gave you. I checked twice. There was half a sandwich."], who)
+		else:
+			await say(["Nothing for you today. My left sock says you haven't won a new crest.",
+				"Win one from an arena and come see me. I'll dig out something nicer."], who)
+		return
+	var item: String = ORSON_GIFTS[i]
+	if i == 0:
+		await say(["You're staring at the duck. Everyone stares at the duck. He's the brains of the business.",
+			"I'm Orson. I collect things, and then I give them to the right people. Here, start with this."], who)
+	elif i == ORSON_GIFTS.size() - 1:
+		await say(["All eight crests. The duck owes me a shilling.",
+			"I've carried one thing since before this cove had a pier. It's warm, it hums, and it isn't for selling.",
+			"I was waiting to see who'd come back eight times. Put it on a beast you love."], who)
+	else:
+		await say([["A new crest! It suits you. Hold on, it's in the sack somewhere.",
+				"I felt that crest from here. Well, the duck did. Rummage, rummage... aha.",
+				"Another crest! Then the last thing I gave you simply won't do."][i % 3]], who)
+	GameState.set_flag("orson_gift_%d" % i)
+	_give({item: 1})
+	if orson_gift() >= 0:
+		await say(["And I still owe you for another crest. Ask me again, one thing at a time."], who)
+	elif i < ORSON_GIFTS.size() - 1:
+		await say(["Come back with your next crest. There's better further down the sack."], who)
+
+
 ## A town's mascot: it teaches its town's signature move (WorldDB.TOWNS "signature", MoveDB.SIGNATURE) to a beast of
 ## its own line at Lv 40 or more, and only to one of those; anyone else just gets its antics.
 func _mascot(world, n: Dictionary) -> void:
@@ -1636,6 +1682,8 @@ func _talk_story(world, n: Dictionary) -> void:
 			await Places.kennel(world, world.kennel_town())
 		"thunderhawk":
 			await Places.skytower(n["building"])
+		"orson":
+			await _orson(n["name"])
 		"bizcuit":
 			await say(["Oh! You found my hiding spot. I'm Bizcuit. Sticky Bizcuit, if you're being formal.",
 				"I carve little worlds out of cubes: trees, fences, lamp posts, the odd market stall...",
@@ -3391,6 +3439,7 @@ func _lake_fill_scene(world, n: Dictionary) -> Dictionary:
 	var t := 0.0
 	var chimed := false
 	var poured := false
+	var righted := -1.0
 	var surface := lake_y
 	var length := 14.0
 	while t < length and is_instance_valid(world) and is_instance_valid(hero):
@@ -3423,16 +3472,23 @@ func _lake_fill_scene(world, n: Dictionary) -> Dictionary:
 		fall.scale.y = maxf(0.05, top - bottom)
 		# (just off the shelf's face, not inside it: the rock's edge is the tile's boundary)
 		fall.position = Vector3(lip.x + out.x * 0.72, (top + bottom) / 2.0, lip.z + out.y * 0.72)
-		# the riverboat lifting off the mud as the water reaches her, then rocking on it
+		# the riverboat lifting off the mud as the water reaches her, coming upright as it deepens, then rocking on it
 		for b in boats:
 			var holder: Node3D = b[0]
 			if not is_instance_valid(holder):
 				continue
 			var dry: float = b[1]
 			var afloat := surface > dry
-			var phase := (b[2] as Vector3).y
-			holder.position.y = maxf(dry, surface) + (0.03 * sin(t * 1.6 + phase) if afloat else 0.0)
-			holder.rotation.x = 0.014 * sin(t * 1.15 + phase) if afloat else 0.0
+			var rest: Vector3 = b[2]
+			var up := smoothstep(dry + 0.32, dry + 0.82, surface)
+			if up >= 1.0 and righted < 0.0:
+				righted = t
+			# (she swings a little past upright and settles)
+			var sway := 0.0 if righted < 0.0 else 0.06 * sin((t - righted) * 3.4) * exp(-(t - righted) * 1.1)
+			holder.position.y = maxf(dry, surface) + (0.03 * sin(t * 1.6 + rest.y) if afloat else 0.0)
+			holder.rotation.x = lerpf(rest.x, 0.014 * sin(t * 1.15 + rest.y), up)
+			holder.rotation.y = rest.y - world.BEACHED_SKEW * up
+			holder.rotation.z = rest.z * (1.0 - up) + sway
 		# the film, in four long takes
 		var fwd := Vector3(world.facing.x, 0.0, world.facing.y)
 		var side := Vector3(-fwd.z, 0.0, fwd.x)

@@ -228,6 +228,17 @@ static func bottom(m: Dictionary, x: float, z: float) -> float:
 		return WADE_FLOOR * smoothstep(float(r[1]) + curve, wade_end, z)
 	return lerpf(WADE_FLOOR, DEEP_FLOOR, smoothstep(wade_end, float(r[3]), z))
 
+## A harbour's water stands this far below WATER_Y at (x, z) ("water_drop" on the map), so its decks have pilings and
+## air under them. Round a wading beach it climbs back to WATER_Y.
+static func drop(m: Dictionary, x: float, z: float) -> float:
+	var deep := float(m.get("water_drop", 0.0))
+	if deep == 0.0 or not m.has("shoreline"):
+		return deep
+	var r: Array = m["shoreline"]
+	var away := Vector2(maxf(0.0, maxf(float(r[0]) - x, x - float(r[2]))), maxf(0.0, maxf(float(r[1]) - z, z - float(r[3])))).length()
+	return deep * smoothstep(0.0, 5.0, away)
+
+
 static func step_sound(m: Dictionary, tile: Vector2i) -> String:
 	var depth := WATER_Y - bottom(m, tile.x + 0.5, tile.y + 0.5)
 	return "step_water" if contains(m, tile.x + 0.5, tile.y + 0.5) and depth > 0.005 and depth <= MAX_WADE_DEPTH + 0.001 else ""

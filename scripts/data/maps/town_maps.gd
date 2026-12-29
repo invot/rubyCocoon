@@ -30,6 +30,7 @@ extends RefCounted
 
 const MAPS := {
 	"caccoon": {
+		"water_drop": 0.45,
 		# Lantern Horseshoe: a compact town low in a cove of tall cliffs (the rim, level 6, on the north, west and east
 		# above the road out), one right-hand entrance to the docks. A gentle terrace (level 2) one step above the town
 		# (level 1) holds home and the two scenery homes; every ramp is three tiles. Interior indices are retained;
@@ -41,7 +42,8 @@ const MAPS := {
 		"building_order": [[29, 15], [5, 3], [44, 15], [35, 32], [7, 16], [19, 15], [26, 35]],
 		"building_looks": {
 			"0": {"cove_model": "house_1", "cove_stucco": "coral"},
-			"1": {"cove_model": "whole_house", "cove_stucco": "red", "cove_max_height": 6.2},
+			# home: the painted cottage, two storeys of it
+			"1": {"cottage": "home"},
 			"2": {"cove_model": "house_3", "cove_stucco": "sage"},
 			"3": {"cove_model": "hut_3", "over_water": true, "cove_max_height": 3.8, "door": Vector2i(39, 35), "rooms": ["cove_dock_shack"]},
 			"4": {"cove_model": "house_2", "cove_stucco": "rose", "cove_max_height": 3.8, "door": Vector2i(8, 18)},
@@ -51,7 +53,8 @@ const MAPS := {
 		},
 		"outskirt_houses": [],
 		"scenery_houses": [
-			{"name": "UpperNeighborWest", "knockable": true, "x": 24, "y": 3, "w": 5, "d": 3, "cove_model": "house_2", "cove_stucco": "lavender", "cove_door_dx": -1.0},
+			# the painted fisher family's cottage (fisher_cottage.gd), its door in the middle
+			{"name": "UpperNeighborWest", "knockable": true, "x": 24, "y": 3, "w": 5, "d": 3, "cottage": "fish"},
 			# a full-size stucco home on the widest plot the terrace allows, its door left of centre like its western neighbour's
 			{"name": "UpperNeighborEast", "knockable": true, "x": 35, "y": 3, "w": 7, "d": 4, "cove_model": "house_2", "cove_stucco": "sky", "cove_door_dx": -1.0, "cove_max_height": 5.4},
 		],
@@ -67,15 +70,15 @@ const MAPS := {
 			"TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT",
 			"TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT",
 			"TTTTTZZZZZZZZTTTTTTTTT.zTTTTTzTTTT.TTTTTTTTTTTTTTTTTTT",
-			"TTTTTZZZZZZZZ.zTTTTTT..zTTTTTz.TT..TTTTTTT.TTTTTTTTTTT",
-			"TTTTfZZZZZZZZ.z.TTT....zTTTTTz.....TTTTTTT...TTTTTTTTT",
-			"TTTT.ZZZZZZZZfz........zf,..fz.f...TTTTTTT...fTTTTTTTT",
-			"TTTT.ZZZZZZZZ.z........zz,zzzz.....f.,..f.......TTTTTT",
-			"TTTT.ZZZZZZZZ.,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,.....TTTTT",
-			"TTTTf...,P,,,,,,,TTTTTTTTTT,,............,,.......TTTT",
-			"TTT.........f.,,,TTTTTTTTTT,,............,,TTTTTTTTTTT",
-			"TTT..f...f....z,,TTTTTTTTTT,,TTTTTTT.....,,TTTTTTTTTTT",
-			"TTT....f......z,,TTTTTTTTTT,,TTTTTTT.....,,TTTTTTTTTTT",
+			"TTTTTZZZZZZZZtzTTTTTT..zTTTTTz.TT..TTTTTTT.TTTTTTTTTTT",
+			"TTTTtZZZZZZZZfz.TTT....zTTTTTz.....TTTTTTT...TTTTTTTTT",
+			"TTTTtZZZZZZZZtz........zf.,.fz.f...TTTTTTT...fTTTTTTTT",
+			"TTTTfZZZZZZZZfz........zzz,zzz.....f.,..f.......TTTTTT",
+			"TTTTtZZZZZZZZ.,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,.....TTTTT",
+			"TTTTff.f,P,,,,,,,TTTTTTTTTT,,............,,.......TTTT",
+			"TTTtf.f....fff,,,TTTTTTTTTT,,............,,TTTTTTTTTTT",
+			"TTTttf.f.f.f.tz,,TTTTTTTTTT,,TTTTTTT.....,,TTTTTTTTTTT",
+			"TTTtft.f.f.fftz,,TTTTTTTTTT,,TTTTTTT.....,,TTTTTTTTTTT",
 			"TTTTTTTTTTTTTTz,,TTTTTTTTTT,,TTTTTTT.....,,TTTTTTTTTTT",
 			"TTTTTTTTTTTTTTt,,TTTTTTTTTT,,TTTTTTT.....,,TTTTTTTTTTT",
 			"TTT..qqqqqqqqqq,,..KKKKKKK.,,CCCCCCC.....,,.AAAAAAAtTT",
@@ -155,7 +158,7 @@ const MAPS := {
 			"000000000000000000000000000000000000000000000000000000",
 		],
 		# Crates and barrels sit on spare edge tiles; these lanes stay clear of all furniture.
-		"prop_clearance": [[8, 21, 46, 2], [8, 9, 7, 1], [15, 8, 29, 1], [15, 9, 2, 12], [27, 9, 2, 12], [41, 9, 2, 12], [25, 6, 1, 2], [38, 6, 1, 2], [28, 22, 2, 7], [26, 27, 14, 2], [42, 23, 6, 2], [44, 25, 2, 14], [32, 37, 14, 2], [32, 35, 2, 7], [26, 39, 6, 2], [38, 36, 3, 2], [7, 21, 3, 2], [21, 20, 3, 2], [46, 21, 3, 2], [8, 19, 2, 2]],
+		"prop_clearance": [[8, 21, 46, 2], [8, 9, 7, 1], [15, 8, 29, 1], [15, 9, 2, 12], [27, 9, 2, 12], [41, 9, 2, 12], [26, 6, 1, 2], [38, 6, 1, 2], [28, 22, 2, 7], [26, 27, 14, 2], [42, 23, 6, 2], [44, 25, 2, 14], [32, 37, 14, 2], [32, 35, 2, 7], [26, 39, 6, 2], [38, 36, 3, 2], [7, 21, 3, 2], [21, 20, 3, 2], [46, 21, 3, 2], [8, 19, 2, 2]],
 		"street_props": [[34, 36, "cove_crate", 2], [36, 36, "cove_crate", 1], [41, 36, "cove_barrel", 1], [25, 40, "cove_crate", 1], [30, 41, "cove_barrel", 1], [15, 23, "cove_barrel", 1], [6, 21, "cove_crate", 1], [24, 25, "cove_crate", 1], [40, 26, "cove_barrel", 1], [17, 16, "cove_crate", 1], [43, 20, "cove_crate", 1], [43, 16, "cove_barrel", 1], [13, 4, "cove_barrel", 1],
 			# two-seat benches (two tiles wide) either side of the mascot's statue, west of the lane to the Beast Center, planters at the library's and Beast Center's fronts, a table at the pier's end
 			[26, 25, "bench", 1], [35, 25, "bench", 1], [19, 20, "planter", 1], [25, 20, "planter", 1], [29, 20, "planter", 1], [35, 20, "planter", 1], [27, 41, "cove_table", 1]],
@@ -166,6 +169,7 @@ const MAPS := {
 		],
 	},
 	"tidewater": {
+		"water_drop": 0.5,
 		# Bellerive, the French Quarter by the sea. The whole town stands on a raised stone quay above the harbour: cobbled
 		# streets (",") between flagstone sidewalks (":"), Creole townhouses with iron galleries along Rue Royale, the
 		# Place d'Armes (an open flower garden round the mascot's statue) before the Sky Tower's bell tower, walled
@@ -281,7 +285,7 @@ const MAPS := {
 			[17, 27, "crate", 2], [30, 27, "crate_open", 1], [31, 27, "crate", 1], [37, 27, "crate", 2],
 			[38, 27, "crate", 1], [49, 27, "crate", 2], [50, 27, "crate_open", 1],
 			[55, 27, "crate", 1], [64, 27, "crate", 2], [65, 27, "crate", 1], [70, 27, "crate_open", 1]],
-		"boats": [[2.6, 35.0, 8.0, "boat_dark", 2.4], [51.4, 33.5, 90.0, "steamboat", 8.6],
+		"boats": [[2.6, 35.0, 8.0, "skiff", 2.4], [51.4, 33.5, 90.0, "steamboat", 8.6],
 			[64.3, 33.6, 90.0, "trawler", 3.6], [75.9, 34.0, 90.0, "sloop", 2.8],
 			[83.0, 33.0, 80.0, "schooner", 4.6]],
 		# the park (Jardin des Bêtes) between the town and the arena: wild beasts live only inside its iron fence, in the long
@@ -300,6 +304,7 @@ const MAPS := {
 		"prop_clearance": [[50, 5, 4, 2], [55, 5, 4, 2], [28, 8, 2, 9], [25, 11, 9, 2], [45, 12, 2, 5]],
 		"outskirt_houses": [],
 		"shoreline": [23, 21, 60, 26],
+		"water_drop": 0.45,
 		# The hotel grew into a long plot behind the docks whose corner now comes first in reading order; keep the old order
 		# so saved interior ids and seeds stay put. Its entrance stays at the east end, on the forecourt.
 		"building_order": [[36, 1], [10, 2], [31, 3], [44, 3], [50, 2], [55, 2]],
