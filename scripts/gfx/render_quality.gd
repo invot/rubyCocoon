@@ -97,6 +97,8 @@ func _apply_node(node: Node) -> void:
 	if node is SubViewport:
 		node.msaa_3d = diag_msaa if diag_msaa >= 0 else {"min": Viewport.MSAA_DISABLED, "mid": Viewport.MSAA_2X, "max": Viewport.MSAA_4X}[_quality]
 		node.screen_space_aa = Viewport.SCREEN_SPACE_AA_DISABLED
+		# how many pixels a simpler level of a far mesh may be off by before the engine stops using it
+		node.mesh_lod_threshold = {"min": 4.0, "mid": 2.0, "max": 1.0}[_quality]
 	elif node is Light3D:
 		node.shadow_enabled = base["shadow"] and _quality != "min" and diag_shadows
 	elif node is Camera3D and node.attributes is CameraAttributesPractical:

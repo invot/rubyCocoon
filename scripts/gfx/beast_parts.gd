@@ -9,6 +9,7 @@ extends RefCounted
 
 const Looks = preload("res://scripts/data/beast_looks.gd")
 const Races = preload("res://scripts/data/race_db.gd")
+const MeshLods = preload("res://scripts/gfx/mesh_lods.gd")
 const DIR := "res://assets/beasts/"
 const PARTS := Looks.PARTS
 ## the parts a merge can take from the parent that doesn't give the frame
@@ -274,6 +275,8 @@ static func info(f: String) -> Dictionary:
 	var arrays := original.surface_get_arrays(0)
 	var authored := bool(original.get_meta("authored_materials", false))
 	var mesh := original if authored else preload("res://scripts/gfx/beast_eye_mesh.gd").attach(original, f, Looks.look(f).get("eyes", []))
+	# (a beast far off draws a fraction of its 14,000 triangles; a form is read once, about 8 ms)
+	mesh = MeshLods.of(mesh)
 	var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 	var cols: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
 	var lo := {}
@@ -619,7 +622,7 @@ static func pieces(recipe: Dictionary, frame_joints: Dictionary) -> Array:
 	var out := []
 	var mesh := cut(fi, keep, {})
 	if mesh != null:
-		out.append({"mesh": lifted_mesh(mesh, lift), "face": frame if keep.has("head") or not fi["clo"].has("head") else ""})
+		out.append({"mesh": MeshLods.of(lifted_mesh(mesh, lift)), "face": frame if keep.has("head") or not fi["clo"].has("head") else ""})
 	var donors := []
 	for p in given:
 		if not given[p][0] in donors:
@@ -633,7 +636,7 @@ static func pieces(recipe: Dictionary, frame_joints: Dictionary) -> Array:
 				frame_joints[p] = moves[p][2]
 		mesh = cut(di, {}, moves)
 		if mesh != null:
-			out.append({"mesh": mesh, "face": donor if moves.has("head") else ""})
+			out.append({"mesh": MeshLods.of(mesh), "face": donor if moves.has("head") else ""})
 	return out
 
 static func lifted_mesh(mesh: ArrayMesh, lift: float) -> ArrayMesh:
