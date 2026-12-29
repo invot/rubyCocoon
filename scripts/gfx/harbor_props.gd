@@ -101,22 +101,6 @@ static func anchor(k, foot: Vector3, h: float, col: Color) -> void:
 			k.poly("color", [tip + Vector3(0, h * 0.14, t), tip + Vector3(-h * 0.1, -h * 0.02, t), tip + Vector3(h * 0.1, -h * 0.02, t)], n, col)
 
 
-## Little flags strung under the eaves, either side of the door's gable.
-static func bunting(k, door_lx: float, hw: float, front: float) -> void:
-	for side in [-1.0, 1.0]:
-		var a := Vector3(door_lx + side * 0.9, 2.14, front + 0.3)
-		var b := Vector3(side * (hw + 0.1), 2.14, front + 0.3)
-		var last := a
-		for i in 8:
-			var t := (i + 1) / 8.0
-			var p := a.lerp(b, t) - Vector3(0, sin(t * PI) * 0.13, 0)
-			beam(k, last, p, 0.011, ROPE)
-			if i < 7:
-				for n in [Vector3.BACK, Vector3.FORWARD]:
-					k.poly("color", [p + Vector3(-0.065, -0.01, 0), p + Vector3(0.065, -0.01, 0), p + Vector3(0, -0.17, 0)], n, FLOATS[i % FLOATS.size()])
-			last = p
-
-
 ## Glass floats in rope slings, strung under the eaves.
 static func floats(k, door_lx: float, hw: float, front: float) -> void:
 	for side in [-1.0, 1.0]:

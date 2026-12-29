@@ -1,6 +1,6 @@
 extends RefCounted
 ## A painted clapboard cottage with a shingled roof, a little gable and round window over an arched door, shuttered
-## lamplit windows and flower boxes, in two looks: "fish" (butter yellow under coral, smoking chimney, bunting, a cat
+## lamplit windows and flower boxes, in two looks: "fish" (butter yellow under coral, smoking chimney, a cat
 ## asleep on a barrel) and "gear" (coral under sea-green, anchor, oars, glass floats). A home on land, never on the
 ## docks (those are fisherman's shacks): a map's scenery house takes it with "cottage": "fish" (Cocoon Cove).
 ## Origin at the footprint's centre on the ground, front facing +z; needs a 5x3 footprint.
@@ -47,7 +47,6 @@ static func build(b: Dictionary, door_lx: float, variant := "fish") -> Node3D:
 	var z := front + 0.24
 	if variant == "fish":
 		Props.sign_fish(k, Vector3(door_lx, 2.21, front + 0.13), look["accent"])
-		Props.bunting(k, door_lx, hw, front)
 		Props.barrel(k, Vector3(-hw + 0.22, 0.0, z), 0.2, 0.6)
 		Props.cat(k, Vector3(-hw + 0.22, 0.6, z))
 		Props.float_crate(k, Vector3(door_lx + 0.95, 0.0, z))
@@ -110,7 +109,6 @@ static func _build_home(b: Dictionary, door_lx: float) -> Node3D:
 	_balcony(k, front, look)
 	Props.lantern(k, Vector3(0.79, 1.9, front))
 	var z := front + 0.24
-	Props.bunting(k, 0.0, hw, front)
 	Props.barrel(k, Vector3(-hw + 0.22, 0.0, z), 0.2, 0.6)
 	Props.cat(k, Vector3(-hw + 0.22, 0.6, z))
 	Props.float_crate(k, Vector3(0.95, 0.0, z))

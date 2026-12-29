@@ -182,7 +182,7 @@ static func _townhouse(node: Node3D, b: Dictionary, w: float, d: float, door_lx:
 					VBld._beam(k, "color", Vector3(bx, dy - 0.75, zf + 0.02), Vector3(bx, dy - 0.15, zf + 0.02), 0.05, IRON)
 					k.ring("color", Vector3(bx + 0.03, dy - 0.36, zf + 0.22), 0.12, 0.018, [IRON], 10)
 				bx += 1.2
-	# the lace under each deck and the roof, hanging baskets in the bays, and flowers or bunting on the rails
+	# the lace under each deck and the roof, hanging baskets in the bays, and flowers on the rails
 	var heads := []
 	for i in decks.size():
 		heads.append([decks[i] - 0.23, true])
@@ -200,13 +200,10 @@ static func _townhouse(node: Node3D, b: Dictionary, w: float, d: float, door_lx:
 				Trim.basket(k, Vector3(mid, hy - 0.42, front - 0.2), IRON, rng)
 	for i in decks.size():
 		var dy: float = decks[i]
-		if (commercial or rng.randf() < 0.25) and i == 0 and shop != "electronics":
-			Trim.bunting(k, -w / 2.0 + 0.1, w / 2.0 - 0.1, dy + 0.9, front + 0.06, MARDI_GRAS)
-		else:
-			var spots := maxi(1, int(w / 1.5))
-			for j in spots:
-				if (j + i) % 2 == 0 or spots == 1:
-					Trim.planter(k, Vector3(-w / 2.0 + w * (j + 0.5) / spots, dy + 0.86, front + 0.07), 0.62, shutter.lightened(0.15), rng)
+		var spots := maxi(1, int(w / 1.5))
+		for j in spots:
+			if (j + i) % 2 == 0 or spots == 1:
+				Trim.planter(k, Vector3(-w / 2.0 + w * (j + 0.5) / spots, dy + 0.86, front + 0.07), 0.62, shutter.lightened(0.15), rng)
 	if kind == "gallery":
 		for px: float in posts:
 			Trim.post(k, px, front, top - 0.26, IRON)
@@ -571,7 +568,6 @@ static func _market(node: Node3D, w: float, d: float) -> void:
 			k.box("color", Vector3(cx + px, PLINTH + 0.95, 0.48), Vector3(0.04, 1.6, 0.04), IRON)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 1718
-	Trim.bunting(k, -w / 2.0 + 0.3, w / 2.0 - 0.3, top - 0.08, zf + 0.24, MARDI_GRAS)
 	for i in bays:
 		var mid := -w / 2.0 + 0.25 + (float(i) + 0.5) * bw
 		if i % 2 == 1:

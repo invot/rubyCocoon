@@ -216,25 +216,6 @@ static func bistro(k: VBld.Kit, c: Vector3, iron: Color, rng: RandomNumberGenera
 		k.box("color", s + Vector3(side * 0.11, 0.6, 0), Vector3(0.028, 0.05, 0.22), iron)
 
 
-## Pennants in three colours strung in a shallow sag from x0 to x1.
-static func bunting(k: VBld.Kit, x0: float, x1: float, y: float, z: float, colours: Array) -> void:
-	var swags := maxi(1, int(round((x1 - x0) / 1.4)))
-	var i := 0
-	for s in swags:
-		var a := x0 + (x1 - x0) * s / swags
-		var b := x0 + (x1 - x0) * (s + 1) / swags
-		var last := Vector3(a, y, z)
-		for j in range(1, 7):
-			var t := j / 6.0
-			var p := Vector3(lerpf(a, b, t), y - sin(PI * t) * 0.14, z)
-			VBld._beam(k, "color", last, p, 0.014, TRIM)
-			var mid := (last + p) / 2.0
-			var half := (p - last) * 0.36
-			k.poly("color", [mid - half, mid + half, mid + Vector3(0, -0.15, 0.005)], Vector3.BACK, colours[i % colours.size()])
-			i += 1
-			last = p
-
-
 ## Half-round scallops hanging from the line y, from x0 to x1.
 static func scallops(k: VBld.Kit, x0: float, x1: float, y: float, z: float, r: float, colours: Array) -> void:
 	var n := maxi(1, int(round((x1 - x0) / (r * 2.0))))
