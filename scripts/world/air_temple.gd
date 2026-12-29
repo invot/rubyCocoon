@@ -18,6 +18,9 @@ const VPer = preload("res://scripts/gfx/voxel_person.gd")
 const Elev = preload("res://scripts/world/elevation.gd")
 ## the wind temple's plate rooms share these hooks
 const TemplePlates = preload("res://scripts/world/temple_plates.gd")
+## the Scaraba chapter's song, dragon and wizards (great_hall, dragon_chamber, wizard_hideout)
+const ScarabaCastle = preload("res://scripts/story/scaraba_castle.gd")
+const TempleChapter = preload("res://scripts/story/temple_chapter.gd")
 
 const AIR_GLOW := Color("#7fe8d0")
 ## The keepers' halls in the order they climb (WorldDB.TEMPLES "air" ["rooms"]), then the chamber, the climb to the
@@ -53,7 +56,7 @@ static func keeper_look(i: int) -> Dictionary:
 
 
 static func in_temple(room_key: String) -> bool:
-	return ROOMS.has(room_key)
+	return ROOMS.has(room_key) or (ScarabaCastle.live and TempleChapter.CHAMBERS.has(room_key))
 
 
 ## Whether a room's wind puzzle is solved (a save from before the rework: its floor's star answered).
@@ -90,8 +93,13 @@ static func gale(map: Dictionary) -> bool:
 ## and the twins.
 static func objects(map: Dictionary) -> Array:
 	if Wind.plate_room(map):
-		return TemplePlates.objects(map)
+		var found := TemplePlates.objects(map)
+		if ScarabaCastle.live:
+			found.append_array(TempleChapter.npcs(map))
+		return found
 	var key := String(map.get("room_key", ""))
+	if ScarabaCastle.live and TempleChapter.CHAMBERS.has(key):
+		return TempleChapter.npcs(map)
 	if not ROOMS.has(key):
 		return []
 	var out := []
@@ -109,7 +117,8 @@ static func objects(map: Dictionary) -> Array:
 		if gate.x >= 0 and not solved(key) and Wind.gate_up(map, pcs, st):
 			out.append({"kind": "story", "id": "wind_curtain", "name": "", "pos": gate, "scene": Pieces.curtain(),
 				"facing": Vector2i.DOWN, "still": true, "blocking": true})
-	if key == KEEPERS_ROOM:
+	# (in the Scaraba chapter no wind wizard is seen before the dragon: they wait in the wizard_hideout)
+	if key == KEEPERS_ROOM and not ScarabaCastle.live:
 		for i in KEEPERS.size():
 			var an := "keeper_%d" % i
 			if anchors.has(an):
@@ -174,10 +183,17 @@ static func _piece_node(pc: Dictionary) -> Node3D:
 ## Walking into one of Valkoog's rooms (Story.on_map_enter): the wind drawn and the pieces turning, a chasm's sides, the
 ## keepers' star in the floor; the summit remembered (its door back to the keepers opens from there).
 static func on_enter(world) -> void:
+	# (only the great hall listens to its pillars: TempleChapter sets this again there)
+	TemplePlates.on_note = Callable()
 	if Wind.plate_room(world.map):
 		TemplePlates.on_enter(world)
+		if ScarabaCastle.live:
+			await TempleChapter.on_enter(world)
 		return
 	var key := String(world.map.get("room_key", ""))
+	if ScarabaCastle.live and TempleChapter.CHAMBERS.has(key):
+		await TempleChapter.on_enter(world)
+		return
 	if not ROOMS.has(key):
 		return
 	if key == SUMMIT and not GameState.flag("valkoog_summit_reached"):
@@ -239,6 +255,10 @@ const INTROS := {
 # ---------------------------------------------------------------- talking
 ## What a room's object does when spoken to (Story.talk).
 static func talk(world, n: Dictionary) -> void:
+	if ScarabaCastle.live and (String(n["id"]).begins_with("temple_")
+			or (String(n["id"]) == "twin_guest" and TempleChapter.CHAMBERS.has(String(world.map.get("room_key", ""))))):
+		await TempleChapter.talk(world, n)
+		return
 	if Wind.plate_room(world.map):
 		await TemplePlates.talk(world, n)
 		return
@@ -435,8 +455,12 @@ static func _reset(world) -> void:
 ## A step in one of Valkoog's gale rooms (Story.field_guide_on_step): onto a powered updraft, up to its ledge; into a
 ## gale, carried to where it ends. True when the step was taken over.
 static func on_step(world) -> bool:
+	if ScarabaCastle.live and TempleChapter.CHAMBERS.has(String(world.map.get("room_key", ""))):
+		return await TempleChapter.on_step(world)
 	if Wind.plate_room(world.map):
-		return await TemplePlates.on_step(world)
+		if await TemplePlates.on_step(world):
+			return true
+		return ScarabaCastle.live and await TempleChapter.on_step(world)
 	if room != String(world.map.get("room_key", "")) or not gale(world.map):
 		return false
 	var p: Vector2i = world.player_pos

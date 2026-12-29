@@ -136,7 +136,7 @@ const SCARABA_SABLE_MISSING := [
 	"The Jackals say wind wizards are holding Sable out in the desert. That's the Jackals talking, mind.",
 ]
 ## Once twins_found, until Sable's rescue: in place of the twins going home with their uncle.
-const SCARABA_TWINS_FOUND := "That Dustwell sheriff carries two suppers into the castle storeroom every night. I haven't seen a thing."
+const SCARABA_TWINS_FOUND := "Two little ones came out of the castle behind a young trainer, chattering about wind. I haven't seen a thing."
 ## The castle museum and the Allweavers, once the chapter is under way (leader_missing)...
 const SCARABA_CASTLE := [
 	"Have you been round the castle museum? Buy a ticket at the desk. Five rooms, one for each Allweaver.",

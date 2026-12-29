@@ -9,7 +9,10 @@ extends RefCounted
 ##     loose stone under the beds keeps the crew's stash (the optional aftermath).
 ##   - The gate wagon skips the desert: Scaraba's south gate to Reed's west landing (and back), with Reed's boat across
 ##     the lake from the landing. The trip is two legs on real maps, so a save at the landing comes back to it.
+## With ScarabaCastle.live there is no road ambush (the Jackals burst in on the wizards instead) and no cistern search;
+## only the gate wagon is left, running without Grubb, who is waiting to be rescued.
 const ScarabaTown = preload("res://scripts/story/scaraba_town.gd")
+const ScarabaCastle = preload("res://scripts/story/scaraba_castle.gd")
 
 ## Where Bart and two of his crew wait, just below the temple's stair (valkoog_road.gd ORIGIN is the sand below it).
 const AMBUSH_AT := [Vector2i(0, -1), Vector2i(-2, 0), Vector2i(2, 0)]
@@ -28,7 +31,7 @@ const WAGON_LOOK := {"skin": "#c8946a", "hair": "#3a2a1a", "shirt": "#b8823a", "
 
 ## The road's three Jackals (Bart first) while the ambush waits for them.
 static func ambush_ready() -> bool:
-	return GameState.flag("guardian_air") and not GameState.flag("jackals_ambush") and not GameState.flag("twins_home")
+	return not ScarabaCastle.live and GameState.flag("guardian_air") and not GameState.flag("jackals_ambush") and not GameState.flag("twins_home")
 
 
 static func npcs(map: Dictionary) -> Array:
@@ -48,7 +51,8 @@ static func npcs(map: Dictionary) -> Array:
 			out.append(_driver(LANDING_DRIVER, "to_town"))
 			out.append(_cart(LANDING_CART, "to_town"))
 	# the cistern, searched while the hero was in the temple: the handbills, then the crew's stash
-	if String(map.get("room_key", "")) == "twins_cistern" and GameState.flag("guardian_air") and not GameState.flag("cistern_cache"):
+	if not ScarabaCastle.live and String(map.get("room_key", "")) == "twins_cistern" and GameState.flag("guardian_air") \
+			and not GameState.flag("cistern_cache"):
 		out.append({"kind": "story", "id": "cistern_search", "name": "", "pos": CISTERN_SEARCH, "scene": _stone_node(),
 			"facing": Vector2i(0, 1), "still": true, "story": true})
 	return out
@@ -154,7 +158,8 @@ static func _cart(at: Vector2i, mode: String) -> Dictionary:
 
 ## From Scaraba's gate to Reed's landing, or back: the desert skipped, the lake still to cross.
 static func _wagon(mode: String) -> void:
-	if not GameState.flag("grubb_report"):
+	var live := ScarabaCastle.live
+	if not live and not GameState.flag("grubb_report"):
 		await Story.say(["The driver shakes his head. \"Inspector's not ready to go. Ask him first.\""], "Wagon Driver")
 		return
 	if mode == "to_town":
@@ -167,6 +172,9 @@ static func _wagon(mode: String) -> void:
 			# the cutaway home after the church (WP9): Sable's juniors ride back, and run for the arena
 			await Story.say(["You climb up behind the driver. Sable's three juniors are wedged in the back among the feed sacks, watching the church until the town wall hides it.",
 				"Ammon counts the milestones out loud. Isis-Rae tells him to stop. Djed sleeps. The wheels turn north, and the hardpan gives way to drumlins, the lake, and then the adobe walls."])
+		elif live:
+			await Story.say(["You climb up behind the driver.",
+				"The wheels turn north, and the hardpan gives way to drumlins, the lake, and then the adobe walls."])
 		else:
 			await Story.say(["You climb up behind the driver. Grubb is already aboard, his collar turned up against the sun.",
 				"The wheels turn north, and the hardpan gives way to drumlins, the lake, and then the adobe walls."])
@@ -174,7 +182,11 @@ static func _wagon(mode: String) -> void:
 		return
 	if not await Story.ask("Reed's landing first, then her boat across to Dustwell. Ride?", "Wagon Driver", "Ride", "Not yet"):
 		return
-	await Story.say(["Grubb sits up front with the driver and doesn't say much. Tam and Saffi are in the back, heels drumming on a sack of feed.",
+	var aboard := "Grubb sits up front with the driver and doesn't say much. Tam and Saffi are in the back, heels drumming on a sack of feed."
+	if live:
+		aboard = "Tam and Saffi are in the back, heels drumming on a sack of feed." if GameState.flag("met_twins") and not GameState.flag("twins_home") \
+			else "You settle in among the feed sacks."
+	await Story.say([aboard,
 		"The gate rolls open. Scaraba falls away behind the mesa's rim, and the wheels strike the camber of the old river road."])
 	# (Reed waits on the west shore when the hero comes in from that side: the boat must be moored there.)
 	GameState.set_flag("riverboat_west")

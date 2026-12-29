@@ -906,7 +906,16 @@ func _tab_trainer() -> void:
 		var ic := UIKit.icon(CREST_ICONS.get(a["crest"], "crest_empty") if won else "crest_empty")
 		ic.tooltip_text = a["crest"]
 		grid.add_child(ic)
-	left_box.add_child(grid)
+	# what the next crests give, beside the slots (clear of the touch pad, which lies over this page's lower left)
+	var crest_row := HBoxContainer.new()
+	crest_row.add_theme_constant_override("separation", 16)
+	crest_row.add_child(grid)
+	var reward := _t_label(Places.crest_reward_line(), UIKit.DIM)
+	reward.name = "CrestReward"
+	reward.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	reward.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	crest_row.add_child(reward)
+	left_box.add_child(crest_row)
 
 	_make_list(right_box, "Journal")
 	detail_box = VBoxContainer.new()
@@ -920,6 +929,12 @@ func _tab_trainer() -> void:
 	var hints: Array = Story.ChatterDB.hints(Story.next_goal(), GameState.flags, GameState.crests)
 	if not hints.is_empty():
 		_add_row({"text": "Next objective", "detail": func(c): c.add_child(_t_label(hints[0]))})
+	_add_row({"text": "Battle actions", "right": "%d a turn" % GameState.trainer_actions(), "right_width": 190,
+		"detail": func(c):
+			var step := GameState.CRESTS_PER_ACTION
+			c.add_child(_t_label("Arena crests give you more actions of your own in battle: 2 a turn from %d crests, %d from %d. No action can be used twice in one turn." % [
+				step, GameState.MAX_TRAINER_ACTIONS, step * (GameState.MAX_TRAINER_ACTIONS - 1)]))
+			c.add_child(_t_label(Places.crest_reward_line()))})
 	# the spells you know (spell_db.gd), each as your equipped weapon delivers it
 	for sid in GameState.known_spells:
 		_add_row({"text": "Spell", "right": SpellDB.spell_name(sid), "right_width": 190,

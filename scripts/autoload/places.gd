@@ -17,6 +17,7 @@ const MapGen = preload("res://scripts/world/map_gen.gd")
 const Elements = preload("res://scripts/data/elements.gd")
 const ChatterDB = preload("res://scripts/data/chatter_db.gd")
 const Phone = preload("res://scripts/world/phone.gd")
+const ScarabaCastle = preload("res://scripts/story/scaraba_castle.gd")
 
 const KENNEL_KEEPER := "Kennel Keeper Pip"
 const KEEPERS := {
@@ -808,7 +809,31 @@ func _level_for(cap: Callable, want: int) -> int:
 	return lv
 
 
+# ================================================================ what crests give
+## Crests still to win for one more action of your own each battle turn (0 once you have them all).
+func crests_to_next_action() -> int:
+	var now := GameState.trainer_actions()
+	return 0 if now >= GameState.MAX_TRAINER_ACTIONS else now * GameState.CRESTS_PER_ACTION - GameState.crest_count()
+
+
+## The next crest threshold in a line, for the crest page, the journal and the arena hosts.
+func crest_reward_line() -> String:
+	var left := crests_to_next_action()
+	if left == 0:
+		return "Your crests give you %d actions a turn, the most there is." % GameState.trainer_actions()
+	return "%d more crest%s: %d actions of your own each battle turn." % [left, "" if left == 1 else "s", GameState.trainer_actions() + 1]
+
+
 # ================================================================ arena
+## True while this town's arena master is held somewhere, so there is nobody to challenge (the castle chapter).
+func leader_away(town: String) -> bool:
+	return town == "sundown" and ScarabaCastle.arena_shut()
+
+
+func _no_leader(leader: String) -> void:
+	await Story.say(["%s is missing. There's nobody here to challenge until she's home." % leader], "Arena Host")
+
+
 func arena(b: Dictionary, town: String) -> void:
 	if not WorldDB.ARENAS.has(town):
 		await Story.say(["The arena is closed for repairs."])
@@ -820,8 +845,12 @@ func arena(b: Dictionary, town: String) -> void:
 		# Kelpwick's great hut is its arena and its Beast Center both
 		await Story.say(["Welcome to the great hut! I run the ladder of ring trainers. %s takes challengers by the ring." % leader,
 			"The healing crystal in the lobby is free for any trainer. We're not a resort: nobody here charges for a rest."], "Arena Host")
+	elif leader_away(town):
+		await Story.say(["Welcome to the %s! I run the ladder of ring trainers. %s is missing, so nobody takes challengers in the hall for now." % [b["name"], leader]], "Arena Host")
 	else:
 		await Story.say(["Welcome to the %s! I run the ladder of ring trainers. %s takes challengers in person, in the hall round the end of the wall." % [b["name"], leader]], "Arena Host")
+	if crests_to_next_action() > 0:
+		await Story.say(["Crests count in battle, too. %s" % crest_reward_line()], "Arena Host")
 	while true:
 		var items := [
 			{"text": "Arena ladder", "right": LadderDB.RANK_NAMES[_ladder_rank() - 1],
@@ -922,6 +951,9 @@ func arena_challenge(town: String) -> String:
 	var leader := "%s %s" % [a["title"], a["leader"]]
 	var beaten: bool = GameState.crests.has(a["crest"])
 	var song := SongDB.get_song(a["song"])
+	if leader_away(town):
+		await _no_leader(leader)
+		return "skip"
 	if town == "sundown" and not beaten and not GameState.flag("sable_trainers_home"):
 		# Sable won't fight while her three juniors are missing (scaraba_town.gd)
 		await ScarabaTown.sable_waits(leader)
@@ -979,11 +1011,17 @@ func leader_talk(b: Dictionary) -> void:
 	var a: Dictionary = WorldDB.ARENAS[town]
 	var leader := "%s %s" % [a["title"], a["leader"]]
 	var beaten: bool = GameState.crests.has(a["crest"])
+	if leader_away(town):
+		await _no_leader(leader)
+		return
 	if beaten:
 		await _miner_pass(town)
 	elif await _lessons_first(town, leader):
 		return
 	var q := "Ready for a rematch for %d gold?" % (int(a["gold"]) / 2) if beaten else "Win and you'll earn the %s, %s song and %d gold. Will you battle me?" % [a["crest"], SongDB.get_song(a["song"])["name"], int(a["gold"])]
+	if not beaten and crests_to_next_action() == 1:
+		# (this crest is the one that reaches the next threshold)
+		await Story.say(["Beat me and that crest gives you %d actions of your own each battle turn." % (GameState.trainer_actions() + 1)], leader)
 	if await Story.ask(q, leader):
 		await arena_challenge(town)
 	else:

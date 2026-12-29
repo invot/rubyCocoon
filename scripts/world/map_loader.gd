@@ -1080,7 +1080,8 @@ static func _interior(id: String, flags: Dictionary) -> Dictionary:
 		room = room.duplicate()
 		room["furniture_turns"] = turns
 	m["room"] = room
-	m["room_key"] = key
+	# (a previewed room can stand under its own name, "as_key", so story code tied to the room runs in a test)
+	m["room_key"] = String(room.get("as_key", key))
 	m["floor_num"] = fl
 	# a stage room is one room of a building, seen whole like a stage set (no front wall, the camera still): its
 	# set's other rooms are rooms, not floors
@@ -1190,6 +1191,10 @@ static func _interior(id: String, flags: Dictionary) -> Dictionary:
 				if npc.get("kind", "") == "leader":
 					# (an arena master the story has rescued looks themself again)
 					npc["look"] = WorldDB.arena_look(b["town"], flags, npc["look"])
+					# (and one who is held somewhere isn't in the hall at all)
+					# (loaded only once she is missed: it reads GameState, which the --script map checks lack)
+					if b["town"] == "sundown" and flags.get("leader_missing", false) and load("res://scripts/story/scaraba_castle.gd").arena_shut():
+						npc = {}
 				# (the first resident on a house's ground floor is the one it's named after)
 				if npc.get("kind", "") == "resident" and b.has("owner") and fl == 1 and not m.has("owner_placed"):
 					npc["name"] = b["owner"]

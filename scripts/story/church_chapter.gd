@@ -9,9 +9,21 @@ extends RefCounted
 ##     then fights for the strongbox key; beaten, he hands it over and the Jackals disband.
 ##   - Upstairs again, the strongbox gives the coded ledger and the freight manifest. On the square the searchers and
 ##     the freed trainers have their reunion (trainers_freed), and Clem says his farewell (clem_left).
+##
+## With ScarabaCastle.live the chapter is the castle plan's C12 to C14 instead (docs/scaraba-castle-plan.md):
+##   - C12: the Dustwell jail, after the wizards have taught Gust. The Jackals waiting there are beaten and give up the
+##     church key and the truth (jail_ambush, grubb_report, church_entered). Nobody waits at the church door.
+##   - C13: down through the church and the gate behind the trainers' old room into the tunnels (church_tunnel_maps.gd):
+##     four barred gates, four cells (tunnel_<group>_open, tunnel_<group>_freed), Hoss in the deepest one. With all four
+##     found: hoss_confessed, jackals_disbanded, sable_rescued.
+##   - C14: the reunion on the square (trainers_freed), Sable goes home, the sheriff keeps the twins (twins_home) and the
+##     wizards take up Scaraba's little temple (its Beast Center).
 const TempleProps = preload("res://scripts/gfx/temple_props.gd")
 const TrainerCell = preload("res://scripts/story/trainer_cell.gd")
 const ScarabaTown = preload("res://scripts/story/scaraba_town.gd")
+const ScarabaCastle = preload("res://scripts/story/scaraba_castle.gd")
+const AirTemple = preload("res://scripts/world/air_temple.gd")
+const WorldDB = preload("res://scripts/data/world_db.gd")
 
 const CHURCH := "dustwell#8"
 const NAVE := "church_nave"
@@ -45,15 +57,31 @@ const SENTRY_LOOKS := [{"skin": "#d8a880", "hair": "#3a2a1a", "shirt": "#7a3a2a"
 	{"skin": "#b07850", "hair": "#1a1210", "shirt": "#6a4a2a", "pants": "#3a2a1a", "hat": "#5a3a22"}]
 const BEAVERS := ["Pebble", "Nub", "Dibble", "Crumb", "Velvet"]
 
+## The live chapter's four cells (tunnel_<group>), in the order the goal text names them.
+const GROUPS := ["trainers", "wizards", "sheriff", "leader"]
+const SABLE := "Windcaller Sable"
+## The Jackals waiting in the Dustwell jail, the leader first.
+const JAIL_AT := [Vector2i(7, 4), Vector2i(5, 3), Vector2i(6, 5)]
+## Where the grown-ups stand on the square for the live reunion, and where the sheriff and the twins settle in his jail.
+const OUT_SABLE := Vector2i(35, 20)
+const OUT_SHERIFF := Vector2i(34, 19)
+const OUT_WIZARDS := [Vector2i(43, 19), Vector2i(43, 20)]
+const HOME_AT := {"sheriff": Vector2i(2, 3), "tam": Vector2i(6, 4), "saffi": Vector2i(7, 4)}
+## The wizards in Scaraba's little temple (the Beast Center).
+const TEMPLE_AT := [Vector2i(4, 4), Vector2i(8, 4), Vector2i(9, 5), Vector2i(3, 6), Vector2i(6, 6)]
+
 
 # ---------------------------------------------------------------- who is where
 static func npcs(map: Dictionary) -> Array:
 	var out := []
 	var id := String(map.get("id", ""))
 	var room := String(map.get("room_key", ""))
+	var live := ScarabaCastle.live
+	if live:
+		out.append_array(_live_npcs(map, room))
 	if id == "dustwell":
-		# Grubb waits by the door until it's open
-		if GameState.flag("grubb_report") and not GameState.flag("church_entered"):
+		# Grubb waits by the door until it's open (live, he is locked up below instead)
+		if not live and GameState.flag("grubb_report") and not GameState.flag("church_entered"):
 			out.append(_grubb(OUT_GRUBB, false))
 		if GameState.flag("hoss_confessed") and not GameState.flag("trainers_freed"):
 			for i in 3:
@@ -71,9 +99,10 @@ static func npcs(map: Dictionary) -> Array:
 					out.append(_strongbox())
 					out.append(_emblem())
 				if GameState.flag("church_entered") and not GameState.flag("hoss_confessed"):
-					out.append(_hoss(HOSS_AT, "nave"))
+					if not live:
+						out.append(_hoss(HOSS_AT, "nave"))
 					out.append(_clem(CLEM_AT, false))
-				if GameState.flag("church_entered") and not GameState.flag("trainers_freed"):
+				if not live and GameState.flag("church_entered") and not GameState.flag("trainers_freed"):
 					out.append(_grubb(GRUBB_AT, true))
 			CELLAR:
 				if not GameState.flag("undercroft_beavers"):
@@ -86,6 +115,9 @@ static func npcs(map: Dictionary) -> Array:
 				if not GameState.flag("church_sentry_2"):
 					out.append(_sentry(2))
 			ROOM:
+				# (live, the cots are empty: everyone has been moved on through the gate in the back wall)
+				if live:
+					return out
 				if GameState.flag("church_entered") and not GameState.flag("trainers_freed"):
 					out.append(_hoss(ROOM_HOSS, "room"))
 				for i in 3:
@@ -96,7 +128,20 @@ static func npcs(map: Dictionary) -> Array:
 
 
 static func talk(world, n: Dictionary) -> void:
+	# live: anyone in a cell still held starts (or picks up again) the fight for it
+	if n.has("cell"):
+		await _cell_scene(world, String(n["cell"]))
+		return
 	match String(n["id"]):
+		"church_guard":
+			if String(n.get("post", "")) == "jail":
+				await _jail_ambush(world)
+			else:
+				await _gate_fight(world, String(n.get("post", "")))
+		"church_home":
+			await _home_talk(String(n.get("who", "")))
+		"church_keeper":
+			await _keeper_talk(int(n.get("keeper", 0)))
 		"church_grubb":
 			await _unlock(world, n)
 		"church_strongbox":
@@ -124,12 +169,15 @@ static func talk(world, n: Dictionary) -> void:
 ## and the square has its reunion.
 static func on_enter(world) -> void:
 	var room := String(world.map.get("room_key", ""))
+	if ScarabaCastle.live:
+		if await _live_enter(world, room):
+			return
 	if room.begins_with("church_"):
 		if room in [CELLAR, GALLERY, BARRED] and GameState.flag("undercroft_beavers") and not GameState.flag("trainers_door"):
 			_followers(world)
 		if room == BARRED and GameState.flag("undercroft_beavers") and not GameState.flag("trainers_door"):
 			await _chew(world)
-		elif room == ROOM and GameState.flag("church_entered") and not GameState.flag("hoss_confessed"):
+		elif room == ROOM and not ScarabaCastle.live and GameState.flag("church_entered") and not GameState.flag("hoss_confessed"):
 			await _hoss_scene(world)
 	elif String(world.map_id) == "dustwell" and GameState.flag("hoss_confessed") and not GameState.flag("trainers_freed"):
 		await _reunion(world)
@@ -216,7 +264,7 @@ static func _strongbox_talk() -> void:
 	if GameState.item_count("coded_ledger") > 0:
 		await Story.say(["The strongbox is empty now."])
 		return
-	if not GameState.flag("hoss_confessed"):
+	if not GameState.flag("hoss_confessed") and not (ScarabaCastle.live and GameState.flag("tunnel_leader_freed")):
 		await Story.say(["Hoss's strongbox. Locked, and the key is on his belt."])
 		return
 	Sfx.play("buy")
@@ -234,8 +282,8 @@ static func _beaver(i: int) -> Dictionary:
 		"facing": Vector2i(0, 1), "still": true, "story": true}
 
 
-static func _sentry(i: int) -> Dictionary:
-	return {"kind": "story", "id": "church_sentry", "sentry": i, "name": "Jackal Sentry", "pos": SENTRY_AT[i], "look": SENTRY_LOOKS[i % 2],
+static func _sentry(i: int, at := Vector2i(-1, -1)) -> Dictionary:
+	return {"kind": "story", "id": "church_sentry", "sentry": i, "name": "Jackal Sentry", "pos": SENTRY_AT[i] if at.x < 0 else at, "look": SENTRY_LOOKS[i % 2],
 		"facing": Vector2i(0, 1), "still": true, "story": true}
 
 
@@ -281,8 +329,10 @@ static func _sentry_fight(world, n: Dictionary) -> void:
 		await Story.say(["The sentry won't meet your eye."], "Jackal Sentry")
 		return
 	await Story.say(["You're not supposed to be down here. Nobody's supposed to be down here."], "Jackal Sentry")
+	# (sentries 3 and 4 stand in the live tunnels, a little deeper and a little stronger)
+	var lv := 22 if i < 3 else 24
 	var res: String = await Story.trainer_battle({"name": "Jackal Sentry", "cls": "Jackal", "look": SENTRY_LOOKS[i % 2],
-		"team": [[6, 22, false], [33, 22, false]], "defeat": "All right! All right. I'm going."})
+		"team": [[6, lv, false], [33, lv, false]], "defeat": "All right! All right. I'm going."})
 	if res != "win":
 		return
 	GameState.set_flag("church_sentry_%d" % i)
@@ -355,7 +405,10 @@ static func _reunion(world) -> void:
 		"The posters come down. All of them, except one, for luck."])
 	GameState.set_flag("trainers_freed")
 	UI.toast("The missing trainers are home!")
-	await Story.say(["Ammon: We'll go back to Scaraba with you. All three of us. Sable can shout at us there."], "Ammon")
+	if ScarabaCastle.live:
+		await _homecoming(world)
+	else:
+		await Story.say(["Ammon: We'll go back to Scaraba with you. All three of us. Sable can shout at us there."], "Ammon")
 	await _clem_farewell()
 
 
@@ -370,6 +423,287 @@ static func _clem_farewell() -> void:
 		"\"The fire temple's the only one I've heard of. Up past Caldera Road. I'm going to ask it for a teacher.\""], "Clem")
 	await Story.say(["He puts the shard away, tips his hat, and walks off up the street without looking back."], "Clem")
 	UI.toast("Clem has left for the Caldera Road.")
+
+
+# ---------------------------------------------------------------- live: C12 to C14 (docs/scaraba-castle-plan.md)
+## How many of the four held groups the hero has found.
+static func found() -> int:
+	return GROUPS.filter(func(g): return GameState.flag("tunnel_%s_freed" % g)).size()
+
+
+## The journal's next step for these beats, "" outside them.
+static func next_goal() -> String:
+	if not ScarabaCastle.live or not GameState.flag("gust_learned"):
+		return ""
+	if _ambush_due():
+		return "The sheriff is locked in his own jail, and Sable with him. Ride the gate wagon to Dustwell and try the jail."
+	if GameState.flag("jail_ambush") and not GameState.flag("hoss_confessed"):
+		return "Everyone was moved to the caves under the Dustwell church. Find the trainers, the wizards, the sheriff and Sable (%d of 4 found)." % found()
+	if GameState.flag("hoss_confessed") and not GameState.flag("trainers_freed"):
+		return "Everyone is found. Go back up to Dustwell's square."
+	if GameState.flag("twins_home") and not GameState.crests.has(WorldDB.ARENAS["sundown"]["crest"]):
+		return "Sable is home in Scaraba. Challenge her at the arena for the Spur Crest."
+	return ""
+
+
+static func _ambush_due() -> bool:
+	return GameState.flag("gust_learned") and not GameState.flag("jail_ambush") and not GameState.flag("trainers_freed")
+
+
+static func _is_jail(map: Dictionary) -> bool:
+	return String(map.get("room_key", "")) == "jail" and String(map.get("parent", "")) == "dustwell"
+
+
+static func _person(id: String, person_name: String, at: Vector2i, look: Dictionary, extra := {}) -> Dictionary:
+	var n := {"kind": "story", "id": id, "name": person_name, "pos": at, "look": look, "facing": Vector2i(0, 1), "still": true, "story": true}
+	n.merge(extra, true)
+	return n
+
+
+static func _keeper(i: int, id: String, at: Vector2i, extra := {}) -> Dictionary:
+	var n := _person(id, String(AirTemple.KEEPERS[i]["name"]), at, AirTemple.keeper_look(i), extra)
+	n["keeper"] = i
+	return n
+
+
+static func _sable_look() -> Dictionary:
+	# the hat and hair were her disguise (world_db.gd "rescued_look")
+	return WorldDB.arena_look("sundown", {"sable_rescued": true})
+
+
+static func _twin(who: String, at: Vector2i) -> Dictionary:
+	return _person("church_home", who.capitalize(), at, ScarabaTown.TAM_LOOK if who == "tam" else ScarabaTown.SAFFI_LOOK,
+		{"who": who, "scale": 0.72, "story": false})
+
+
+## Everyone the live chapter adds: the jail ambush, the tunnels, the square, the sheriff's household and the temple.
+static func _live_npcs(map: Dictionary, room: String) -> Array:
+	var out := []
+	var id := String(map.get("id", ""))
+	if id == "dustwell" and GameState.flag("hoss_confessed") and not GameState.flag("trainers_freed"):
+		out.append(_person("church_home", SABLE, OUT_SABLE, _sable_look(), {"who": "sable"}))
+		out.append(_person("church_home", "Inspector Grubb", OUT_SHERIFF, ScarabaTown.GRUBB_LOOK, {"who": "sheriff"}))
+		for i in OUT_WIZARDS.size():
+			out.append(_keeper(i, "church_keeper", OUT_WIZARDS[i]))
+	elif _is_jail(map):
+		if _ambush_due():
+			for i in JAIL_AT.size():
+				out.append(_person("church_guard", "Jackal", JAIL_AT[i], SENTRY_LOOKS[i % 2], {"post": "jail", "facing": Vector2i(1, 0)}))
+		elif GameState.flag("twins_home"):
+			out.append(_person("church_home", "Inspector Grubb", HOME_AT["sheriff"], ScarabaTown.GRUBB_LOOK, {"who": "sheriff", "story": false}))
+			out.append(_twin("tam", HOME_AT["tam"]))
+			out.append(_twin("saffi", HOME_AT["saffi"]))
+	elif room == "center" and String(map.get("parent", "")) == "sundown" and GameState.flag("twins_home"):
+		for i in TEMPLE_AT.size():
+			out.append(_keeper(i, "church_keeper", TEMPLE_AT[i], {"story": false}))
+	elif room.begins_with("tunnel_"):
+		out.append_array(_tunnel_npcs(map, room))
+	return out
+
+
+static func _tunnel_npcs(map: Dictionary, room: String) -> Array:
+	var out := []
+	if GameState.flag("hoss_confessed"):
+		return out
+	var at: Dictionary = map.get("anchors", {})
+	if room == "tunnel_hall" or room == "tunnel_deep":
+		for gate in (["trainers", "wizards"] if room == "tunnel_hall" else ["sheriff", "leader"]):
+			if GameState.flag("tunnel_%s_open" % gate):
+				continue
+			for k in 2:
+				var beside := "guard_%s_%d" % [gate, k]
+				if at.has(beside):
+					out.append(_person("church_guard", "Jackal Guard", at[beside], SENTRY_LOOKS[k], {"post": gate}))
+		var i := 3 if room == "tunnel_hall" else 4
+		var sentry := "sentry_hall" if room == "tunnel_hall" else "sentry_deep"
+		if at.has(sentry) and not GameState.flag("church_sentry_%d" % i):
+			out.append(_sentry(i, at[sentry]))
+		return out
+	var group := room.trim_prefix("tunnel_")
+	if not group in GROUPS or GameState.flag("tunnel_%s_freed" % group):
+		return out
+	var cell := {"cell": group}
+	match group:
+		"trainers":
+			for i in 3:
+				var trainer := _trainer(i, at.get(["captive_lio", "captive_bea", "captive_orin"][i], Vector2i(4 + i * 2, 3)))
+				var junior := _junior(i, at.get("captive_junior_%d" % i, Vector2i(5 + i * 2, 5)))
+				for n in [trainer, junior]:
+					n["cell"] = group
+					n["story"] = true
+					out.append(n)
+		"wizards":
+			for i in 5:
+				out.append(_keeper(i, "church_captive", at.get("captive_wizard_%d" % i, Vector2i(4 + i, 3)), cell))
+		"sheriff":
+			out.append(_person("church_captive", "Inspector Grubb", at.get("captive_sheriff", Vector2i(4, 3)), ScarabaTown.GRUBB_LOOK, cell))
+		"leader":
+			out.append(_person("church_captive", SABLE, at.get("captive_leader", Vector2i(8, 3)), _sable_look(), cell))
+			var hoss := _hoss(at.get("boss_leader", Vector2i(8, 6)), "tunnel")
+			hoss["cell"] = group
+			out.append(hoss)
+			for k in 2:
+				var post := "guard_leader_in_%d" % k
+				out.append(_person("church_guard", "Jackal Guard", at.get(post, Vector2i(6 + k * 4, 3)), SENTRY_LOOKS[k], cell))
+	if group != "leader":
+		var post := "guard_%s_in" % group
+		if at.has(post):
+			out.append(_person("church_guard", "Jackal Guard", at[post], SENTRY_LOOKS[GROUPS.find(group) % 2], cell))
+	return out
+
+
+## Live arrivals. True when a scene has played and there is nothing left for the old chapter to do here.
+static func _live_enter(world, room: String) -> bool:
+	var id := String(world.map_id)
+	# the twins walk with the hero in Dustwell until the sheriff takes them in (scaraba_town.gd waits for Grubb's report)
+	if (id == "dustwell" or id.begins_with("dustwell#")) and GameState.flag("gust_learned") and GameState.flag("met_twins") \
+			and not GameState.flag("twins_home"):
+		ScarabaTown._spawn_followers(world)
+	if _is_jail(world.map):
+		if _ambush_due():
+			await _jail_ambush(world)
+		return true
+	if room.begins_with("tunnel_"):
+		var group := room.trim_prefix("tunnel_")
+		if group in GROUPS:
+			await _cell_scene(world, group)
+		return true
+	return false
+
+
+static func _jail_ambush(world) -> void:
+	if not _ambush_due():
+		return
+	await Story.say(["Took your time. Looking for a sheriff? A windcaller?",
+		"Cells are empty, sandwalker. And the door's behind you now."], "Jackal")
+	var res: String = await Story.trainer_battle(jail_def())
+	if res != "win":
+		return
+	GameState.set_flag("jail_ambush")
+	# (the old church gates read these: the door's bandits leave, and the church is open)
+	GameState.set_flag("grubb_report")
+	GameState.set_flag("church_entered")
+	await Story.say(["All right! The caves. Under the church. Everyone got moved down there.",
+		"Trainers, wizards, your sheriff, the lady with no hat. Here, the church key. I never saw you."], "Jackal")
+	await Story.say(["They marched the sheriff out the back. I was told to look at the wall, and I looked at it very hard."], "Deputy Rusk")
+	_remove(world, func(n): return n.get("id", "") == "church_guard")
+	UI.toast("The Dustwell church is open.")
+
+
+static func jail_def() -> Dictionary:
+	return {"name": "Jackal", "cls": "Jackal", "look": SENTRY_LOOKS[0], "team": [[9, 24, false], [6, 24, false], [33, 25, false]],
+		"shield": 1, "defeat": "Stop, stop! I'll talk."}
+
+
+## Two guards at a barred gate, one fight: the gate sinks into the floor behind them.
+static func _gate_fight(world, group: String) -> void:
+	if not group in GROUPS or GameState.flag("tunnel_%s_open" % group):
+		return
+	await Story.say(["Nobody opens this one. Hoss's orders."], "Jackal Guard")
+	var res: String = await Story.trainer_battle({"name": "Jackal Guard", "cls": "Jackal", "look": SENTRY_LOOKS[0],
+		"team": [[6, 23, false], [33, 23, false]], "defeat": "Take the key. Take it!"})
+	if res != "win":
+		return
+	GameState.set_flag("tunnel_%s_open" % group)
+	Sfx.play("door")
+	# (the gate's doorway is the wall tile behind its "gate_<group>" anchor)
+	var anchors: Dictionary = world.map.get("anchors", {}) if is_instance_valid(world) else {}
+	if anchors.has("gate_%s" % group) and world.room_walls != null:
+		world.room_walls.open_door(anchors["gate_%s" % group] + Vector2i.UP, 1.6)
+	_remove(world, func(n): return n.get("id", "") == "church_guard" and n.get("post", "") == group)
+	UI.toast("The gate is open.")
+
+
+## The fight for one cell, and whoever was in it walking free.
+static func _cell_scene(world, group: String) -> void:
+	if not group in GROUPS or GameState.flag("tunnel_%s_freed" % group) or GameState.flag("hoss_confessed"):
+		return
+	var res: String
+	if group == "leader":
+		await Story.say(["You again. Every door I shut, there you are.",
+			"Trainers go to the city as freight. Wizards fetch double. And her? Arena masters don't come cheap."], "Bandit Hoss")
+		res = await Story.trainer_battle(hoss_def())
+	else:
+		await Story.say(["Back up the ladder. There's nothing for you in here."], "Jackal Guard")
+		var teams := {"trainers": [[12, 24, false], [21, 24, false]], "wizards": [[9, 24, false], [33, 24, false]],
+			"sheriff": [[6, 24, false], [12, 25, false]]}
+		res = await Story.trainer_battle({"name": "Jackal Guard", "cls": "Jackal", "look": SENTRY_LOOKS[GROUPS.find(group) % 2],
+			"team": teams[group], "defeat": "I only hold the keys!"})
+	if res != "win":
+		return
+	GameState.set_flag("tunnel_%s_freed" % group)
+	match group:
+		"trainers":
+			await Story.say(["You came down here for us? Tell me there's still sun up there."], "Lio")
+			await Story.say(["Sable's going to be furious, and I can't wait."], "Ammon")
+		"wizards":
+			await Story.say(["They tied our hands, not our eyes. The girl with the windcaller was taken deeper.",
+				"We will find our own way up."], String(AirTemple.KEEPERS[0]["name"]))
+		"sheriff":
+			await Story.say(["Locked in my own jail, then dragged down a hole. None of that goes in a report."], "Inspector Grubb")
+		"leader":
+			await Story.say(["Fine! Strongbox, up in the nave. Take the key and get out."], "Bandit Hoss")
+			await Story.say(["Yes, I'm a wizard. The hat was doing a lot of work.", "Thank you. Now let's get the others."], SABLE)
+	_remove(world, func(n): return n.get("cell", "") == group)
+	UI.toast("Found %d of 4." % found())
+	if found() == GROUPS.size():
+		await _all_found()
+
+
+static func _all_found() -> void:
+	GameState.set_flag("hoss_confessed")
+	GameState.set_flag("jackals_disbanded")
+	GameState.set_flag("sable_rescued")
+	await Story.say(["That's everyone. The Dustwell gang pulls off its sashes and scatters: home, or up the freight road to the city.",
+		"Time to go up into the daylight."])
+	UI.toast("The Jackals of Dustwell have disbanded.")
+
+
+## C14, on the square after the reunion: Sable goes home, the sheriff keeps the twins, the wizards take the temple.
+static func _homecoming(world) -> void:
+	await Story.say(["My arena has been dark long enough. I'm going home to Scaraba, and the three of you are coming.",
+		"You. When you're ready, come and earn that crest."], SABLE)
+	if GameState.flag("met_twins"):
+		await Story.say(["The twins stay here with me. A sheriff's roof beats a storeroom."], "Inspector Grubb")
+		await Story.say(["Come back and see us. Promise?"], "Saffi")
+	GameState.set_flag("twins_home")
+	if is_instance_valid(world):
+		var followers: Node = world.get_node_or_null("TwinFollowers")
+		if followers != null:
+			followers.name = "TwinFollowersGone"
+			followers.queue_free()
+	await Story.say(["Scaraba's little temple has stood empty too long. We will take it up, and watch over the town."],
+		String(AirTemple.KEEPERS[0]["name"]))
+	_remove(world, func(n): return n.get("id", "") in ["church_keeper", "church_junior"] or n.get("who", "") in ["sable", "sheriff"])
+	UI.toast("Sable has gone home. Scaraba's arena is open.")
+
+
+static func _remove(world, which: Callable) -> void:
+	if not is_instance_valid(world):
+		return
+	for n in world.npcs.values().filter(which):
+		world.remove_npc(n)
+
+
+static func _home_talk(who: String) -> void:
+	match who:
+		"sable":
+			await Story.say(["Scaraba first. Then we'll see what you've got."], SABLE)
+		"sheriff":
+			await Story.say(["Quiet town. I intend to keep it that way, and those two in it."], "Inspector Grubb")
+		"tam":
+			await Story.say(["He lets us polish the badge. Only polish."], "Tam")
+		"saffi":
+			await Story.say(["I can lift his hat with a gust. He pretends not to notice."], "Saffi")
+
+
+static func _keeper_talk(i: int) -> void:
+	var lines := ["The wind is clean over Scaraba again. Rest your beasts whenever you pass.",
+		"Practise your Gust. Softly at first.",
+		"Three stones, and you still ask directions. Good. Allweavers who don't are trouble.",
+		"The nurse has shown us where the kettle is. We are content.",
+		"Sable laughs about the hat. We told her it was a terrible hat."]
+	await Story.say([lines[i % lines.size()]], String(AirTemple.KEEPERS[i % AirTemple.KEEPERS.size()]["name"]))
 
 
 # ---------------------------------------------------------------- the nave's fittings
