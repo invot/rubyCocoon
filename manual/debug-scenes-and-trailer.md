@@ -215,6 +215,7 @@ python tools/trailer/make_trailer.py --audio   # mix the sound again and lay it 
 **Pending-request update, 17 November 2026:**
 
 - New Game covers character-creator loading with a multicolour spiral until the bedroom and mirror are ready. Its progress bar reports completed phases.
+- Confirm winds the spiral back over the creator. The Entering Rubisa bar tracks the opening set build before the prologue starts. Use `--scene=creator --confirm=1` to check Start through skipping to the bedroom. Add `--touch` to tap Confirm instead.
 - A fresh A/B press can dismiss an egg-drop film immediately; hatching and level-up retain their reveal and continue flow.
 - Aquatic egg shells no longer carry fins.
 - See [revised development plan](../docs/development-plan.md) for the remaining story and exploration work.

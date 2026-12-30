@@ -2073,6 +2073,12 @@ func _opening_ui_check(film: Node3D) -> int:
 	await get_tree().process_frame
 	await get_tree().process_frame
 	var bad := 0
+	if film._scene == "tower" and film.elapsed < film.LIFT_SHUT:
+		for key in ["gear", "mara", "staff0", "staff1"]:
+			var seated: bool = film.Person.pose_of(film.people[key]) == "sit"
+			if seated != (key != "gear" and film.elapsed < film.STAFF_GO):
+				bad += 1
+				print("FAIL office seating for ", key, " at ", film.elapsed)
 	var visible := get_viewport().get_visible_rect().grow(1.0)
 	var controls: Array = []
 	if UI.is_touch():

@@ -502,6 +502,9 @@ func _draw_readouts() -> void:
 		var guest_gauge := Rect2(_snap(Vector2(guest_inner.position.x + guest_w + LABEL_GAP, guest_row + (line_h - MINI_HP_H) * 0.5)), Vector2(MINI_W, MINI_HP_H))
 		_well(guest_gauge, guest_ratio, _battle_hp_color(guest_ratio))
 	_shield_plate("trainer_self", int(GameState.shield), int(GameState.max_shield), taken)
+	if GameState.grand_shield:
+		# its one gold orb, hollow once it has been used; kept off your own face
+		_shield_plate("trainer_self", int(battle.grand_ready), 1, taken + [model_rect("trainer_self")], "GRAND SHIELD", battle.GRAND_COLOR)
 	if not battle.wild:
 		_shield_plate("foe_trainer", int(battle.foe_shield), int(battle.foe_max_shield), taken)
 	_action_plate()
@@ -555,13 +558,13 @@ func _action_plate() -> void:
 
 ## A trainer's shield points: a bold label ("AIR SHIELD" with its count in Valkoog), then an orb for each point
 ## (hollow once spent). The Air Shield's label warns in amber while only one point holds. It keeps off `taken`.
-func _shield_plate(ref, left: int, most: int, taken: Array) -> void:
+func _shield_plate(ref, left: int, most: int, taken: Array, title := "", color := SHIELD_COLOR) -> void:
 	if most <= 0 or battle._ref_pos(ref) == null:
 		return
 	var font := UIKit.font_bold()
 	var px := UIKit.body_px(LABEL_PX)
-	var air: bool = ref == "trainer_self" and battle.air_shield
-	var label: String = battle.shield_label() if ref == "trainer_self" else "SHIELD"
+	var air: bool = title == "" and ref == "trainer_self" and battle.air_shield
+	var label: String = title if title != "" else (battle.shield_label() if ref == "trainer_self" else "SHIELD")
 	if air:
 		label += " %d/%d" % [left, most]
 	var label_w := font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
@@ -575,8 +578,8 @@ func _shield_plate(ref, left: int, most: int, taken: Array) -> void:
 	for i in most:
 		var c := Vector2(inner.position.x + label_w + LABEL_GAP + ORB_R + i * (ORB_R * 2.0 + ORB_GAP), mid_y)
 		if i < left:
-			draw_circle(c, ORB_R, SHIELD_COLOR.darkened(0.25))
-			draw_circle(c, ORB_R - 1.5, SHIELD_COLOR)
+			draw_circle(c, ORB_R, color.darkened(0.25))
+			draw_circle(c, ORB_R - 1.5, color)
 			draw_circle(c + Vector2(-ORB_R * 0.3, -ORB_R * 0.35), ORB_R * 0.3, Color(1, 1, 1, 0.85))
 		else:
 			draw_arc(c, ORB_R - 1.0, 0.0, TAU, 20, Color(1, 1, 1, 0.45), 1.5, true)

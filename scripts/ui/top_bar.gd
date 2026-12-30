@@ -278,6 +278,15 @@ func end_battle() -> void:
 		_next()
 
 
+## Ends the battle's message at once, with no slide: used when a reward film takes the screen with its own notice,
+## so the battle's last line is not left showing on the quiet stage when the film closes.
+func end_battle_now() -> void:
+	if not battle:
+		return
+	battle = false
+	_next()
+
+
 ## A battle message: `icon` (who it's about) stands on the right for your side (`ours`), on the left for the other.
 ## `max_w`: the widest the bar may be (UI units; 0 keeps the last), so it stays clear of the foe's grid.
 func say_battle(text: String, icon: Texture2D, ours: bool, max_w := 0.0) -> void:

@@ -173,6 +173,8 @@ Most rooms are `stage` rooms with a fixed camera, an open front, and the blue en
 
 ## Towns
 
+`"exit_woods": {"north": [from, to], ...}` stands tall trees across a side's road out past the map edge, at that depth range, so a road's far end is hidden (Bellerive's Dune Road approach); they are exempt from the road-clear backdrop check.
+
 Towns follow one plan: a main row of buildings with their backs to the tree line, a boulevard along their doors that the town's entrances lead straight onto, and a plaza with the statue in the middle. Shops sit around the plaza and houses at the ends. Big towns have a second row well to the south, behind deep back gardens (six rows behind two-storey shops).
 
 **A town's own look:** `"style"` builds a town's buildings in a style of its own, whatever its biome's (Dustwell's `"frontier"`, `frontier_builder.gd`; Scaraba's `"adobe"`, `adobe_town.gd`).

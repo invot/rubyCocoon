@@ -142,7 +142,7 @@ A beast of two elements splits its elemental slots evenly between them (the odd 
 - Some trainer gear adds a little: the Worn Cap +1%, Explorer Hat +3%, Lure Charm +2%, and the Silver, Golden and Jade Flutes +2%, +4% and +6%.
 - Trainers' beasts, robots and guardians never drop eggs. Ghost beasts drop Shadow Eggs only after you reach Gravenmoor.
 - Beast Centers hatch eggs into level 1 beasts, the first form of the egg's line.
-- Each egg found plays a short film after the battle, like a level-up's (`beast_cinematic.gd` "egg"): the egg drops into the light on the quiet growth stage and turns, with its name and who left it in the shared top-centre HUD. The egg drop has no button.
+- Each egg found plays a short film after the battle, like a level-up's (`beast_cinematic.gd` "egg"): the egg drops into the light on the quiet growth stage and turns, with its name and who left it in the shared top-centre HUD. The egg drop has no button. The film names the egg once, with its shell in view, and the battle's top bar does not repeat the find after the film.
 - The first post-battle reward film retires the battle view. Closing egg, level-up or evolution films returns to the world, including between multiple rewards; the arena never reappears afterward.
 - Eggs name the beast inside (for example **Sizzlo Egg**), with the element beside the starter choices. Every species has its own shell colours, markings and silhouette; Shadow and Radiant variants keep the species' design.
 - **Hatching** plays a cinematic in the same dark, misty roundel chamber as the merge film, with a stepped plinth in the middle:
@@ -254,7 +254,7 @@ The castle museum in Scaraba tells of the Allweavers, one every thousand years. 
 Every trainer stands in the middle of a ring of 8 slots (as in Jade Cocoon 2, `scripts/core/ring.gd`).
 
 - The ring has a side per element, in this order round it: **Fire, Air, Water, Earth**. A side's middle slot holds a beast of that element; the **corner** between two sides holds a beast of either element, or a dual beast of both.
-- You carry as many beasts as you have **beast slots** wired up: 3 to start, up to 8. New beasts take a free slot they may stand in, joining the side most of your team stands on.
+- You carry as many beasts as you have **beast slots**: 3 to start, and every arena crest opens one more, up to 8. New beasts take a free slot they may stand in, joining the side most of your team stands on.
 - **You carry only the beasts on your ring.** Which beasts you carry changes only at a Beast Center (Nurse Clover, or the storage reliquary) or a kennel barn (Kennel Keeper Pip):
   - **Drop off a beast** puts one you carry in your storage.
   - **Pick up beast** opens beast storage, where stored beasts go onto your ring.
@@ -345,7 +345,7 @@ One side of each ring faces the foe, and only its three beasts fight, using **th
 **HP and shield plates** while you choose your own action (and aim it):
 
 - Every standing beast without a bar of its own shows its HP over its MP in a small square plate above its head ("HP 63" over "MP 31" on the left, each beside its gauge). The HP gauge is green above 50%, and both the gauge and label turn yellow at 50% HP and red below 25%.
-- Each trainer (you, and a rival trainer) shows their shield points in the same kind of plate: a "SHIELD" label, then an orb per point.
+- Each trainer (you, and a rival trainer) shows their shield points in the same kind of plate: a "SHIELD" label, then an orb per point. A grand shield has its own "GRAND SHIELD" plate with one gold orb, hollow once used.
 - The plates use the top-centre bar's dark fill with no frame, fading out towards both sides, and a thin white line along the bottom that fades the same way.
 - None of these show while a beast is choosing. **During actions** no bars or readouts appear at all: HP changes show only as damage numbers. Shield orbs appear beside a trainer only while targeted or for about a second after a hit, and bars keep clear of them.
 
@@ -422,13 +422,14 @@ A scroll teaches its spell. The battle menu shows the required stone if you try 
 - If the beast in the middle of the side facing the foe is down (or that slot is empty), its trainer can be **attacked directly**: each hit breaks one shield point. Turn your ring to a side whose middle still stands to cover yourself, or have a corner beast Move into the fallen one's place.
 - A trainer battle ends only when a trainer is hit with no shield left, or someone forfeits. Wild beasts have no trainer: beat them all to win. If you're the one hit with no shield left, you wake up at the nearest Beast Center you've visited.
 - You start with 1 shield point (Sparkwire sells more); trainers on the roads have 0 to 3, depending on their strength. The shield recharges after every battle.
+- The **grand shield** covers your beasts, not you. The first foe attack that lands on them in a battle (a move, a rival's weapon or claws) is blocked for every beast it hits: no damage and nothing else it carries. It triggers by itself, once a battle, and recharges afterwards. It is separate from your own shield: hits on you and summons don't use it, and it doesn't cover guests. Songs and moves that only weaken or afflict aren't attacks.
 
 ### Trainer level and Sparkwire
 
 - Beating trainers earns trainer XP, and clearing a rank of the **arena ladder** raises your trainer level to at least that rank + 1.
 - The ladder (`ladder_db.gd`) is the same at every arena: twelve ranks of four ring trainers each; beat them all to open the next rank. Sovereign and Mythic follow Champion. Each rank cleared earns a crystal shard; beaten trainers can be fought again.
 - The host stays on the left and the ladder menu on the right. Unlocked ranks appear as tabs: left/right or a tap changes rank, with all four trainers visible without vertical scrolling.
-- **Sparkwire Electronics** (Volt, Bellerive) sells **shield points** (5 crystal shards each, up to 4) and **beast slots** (3 shards each, up to 8). How many Volt can fit depends on your trainer level: one more slot per level, one more shield point every other level.
+- **Sparkwire Electronics** (Volt, Bellerive) sells **shield points** (5 crystal shards each, up to 4). How many Volt can fit depends on your trainer level: one more every other level. Once you have all 4, Volt also sells the **grand shield** (20 shards). Beast slots aren't sold: arena crests open them.
 
 ## Songs and the flute
 

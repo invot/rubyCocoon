@@ -219,6 +219,10 @@ var player_rig: Node3D
 var rival_rig: Node3D
 var _acting_ref = null
 var shield_bubble: MeshInstance3D
+## the grand shield (GameState.grand_shield): still unused this battle, and covering your beasts for the action now
+var grand_ready := false
+var _grand_up := false
+const GRAND_COLOR := Color("#ffd86b")
 
 var hud: Control
 ## Anchored choices and brief health changes; battle messages use UI.top_bar.

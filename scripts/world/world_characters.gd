@@ -316,6 +316,33 @@ func _build_camera() -> void:
 	cam.current = true
 
 
+## The gap kept between the follow camera's view and the outer rim of the edge band (tiles).
+const EDGE_CLEAR := 14.0
+
+
+## How far the follow camera's view reaches over level ground from its look point: north (x), south (y, behind the
+## look point towards the camera) and to either side (z, widest at the top corners, by the screen's shape), in tiles.
+## The camera stands CAM_OFFSET above the ground and looks down at the point CAM_LOOK_Y above it, through the 36
+## degree follow lens (_aim_camera).
+func _follow_reach() -> Vector3:
+	var half := deg_to_rad(18.0)
+	var pitch := atan2(CAM_OFFSET.y - CAM_LOOK_Y, CAM_OFFSET.z)
+	var sp := sin(pitch)
+	var cp := cos(pitch)
+	var t := tan(half)
+	var far := CAM_OFFSET.y * (cp + t * sp) / (sp - t * cp)
+	var near := CAM_OFFSET.y * (cp - t * sp) / (sp + t * cp)
+	var size := get_viewport().get_visible_rect().size
+	var aspect := size.x / maxf(size.y, 1.0)
+	return Vector3(far - CAM_OFFSET.z, CAM_OFFSET.z - near, t * aspect * CAM_OFFSET.y / (sp - t * cp))
+
+
+## How far in from one end of an axis the camera must stop: enough that its view stays inside the edge band (and at
+## least 7 tiles), but never past the middle of a map too small to hold it.
+func _follow_clamp(need: float, length: float) -> float:
+	return minf(maxf(7.0, need), length * 0.5)
+
+
 func _place_camera(instant := false) -> void:
 	# a battle can take the world out of the tree halfway through a frame
 	if cam_free or not cam.is_inside_tree():
@@ -330,7 +357,7 @@ func _place_camera(instant := false) -> void:
 		return
 	if interior:
 		# a stage room stands still, all of it in view; elsewhere the camera follows the player round the room, but
-		# stops short of showing much beyond its walls
+		# stops short of showing much beyond its walls (outdoors, world_characters.gd _follow_reach, _follow_clamp)
 		var still_w := 13.0 if map.get("stage", false) else 11.0
 		var still_h := 8.0 if map.get("stage", false) else 7.0
 		t.x = w / 2.0 if w <= still_w else clampf(t.x, 5.5, w - 5.5)
@@ -340,8 +367,14 @@ func _place_camera(instant := false) -> void:
 			off *= _stage_pull(w, h, t)
 		_aim_camera(t + off, off, 0.15, instant)
 		return
-	t.x = clampf(t.x, 7.0, maxf(7.0, w - 7.0))
-	t.z = clampf(t.z, 4.0, maxf(4.0, h - 2.5))
+	# The camera stops short of the edge band's outer rim: its view stays within EDGE_CLEAR tiles past the map on every
+	# side, whatever the screen's shape, so the band (world_landscape.gd RING, terrain_mesh.gd MARGIN) always fills
+	# the screen. Near an edge the player walks off-centre (even off the screen) instead of the view passing the band.
+	var reach := _follow_reach()
+	var side := _follow_clamp(reach.z - EDGE_CLEAR, w)
+	var ahead := _follow_clamp(reach.x - EDGE_CLEAR, h)
+	t.x = clampf(t.x, side, w - side)
+	t.z = clampf(t.z, ahead, maxf(h - 2.5, h * 0.5))
 	_aim_camera(t + CAM_OFFSET, CAM_OFFSET, 0.12, instant)
 	# Track the hero's view-space depth even when the follow camera stops at a map boundary.
 	var subject := player.position if is_instance_valid(player) else cam_target
@@ -408,7 +441,7 @@ func begin_phone_call() -> void:
 	var body: Node3D = player.get_node("Body")
 	var local_phone := body.to_local(_phone_base.global_position)
 	var side := "l" if local_phone.x >= 0.0 else "r"
-	phone_receiver = VPer.begin_phone(player, side, _phone_base.global_position)
+	phone_receiver = VPer.begin_phone(player, side, _phone_base.global_position, _phone_base.get_node_or_null("Handset"))
 	phone_call_active = true
 	if is_instance_valid(phone_receiver):
 		shot_subject = phone_receiver
@@ -423,6 +456,7 @@ func end_phone_call() -> void:
 	await get_tree().create_timer(0.45).timeout
 	if not is_instance_valid(self):
 		return
+	VPer.finish_phone(player)
 	phone_call_active = false
 	var receiver := phone_receiver
 	phone_receiver = null

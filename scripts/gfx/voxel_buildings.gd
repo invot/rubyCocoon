@@ -320,7 +320,7 @@ static func build(b: Dictionary, style_name: String) -> Node3D:
 		return node
 	# the Temple of Tides: a domed sea temple on a stepped platform, its grand stair climbing from the door tile
 	if shop == "temple" and b.get("temple", "") == "water":
-		_tide_temple(node, w, d, door_lx)
+		load("res://scripts/gfx/tide_temple.gd").build(node, w, d, door_lx)
 		return node
 	# Valkoog: a sandstone sanctuary on the summit of its pyramid, its doors on the stair (valkoog_pyramid.gd)
 	if shop == "temple" and b.get("temple", "") == "air":
@@ -683,21 +683,11 @@ static func _shop_front(node: Node3D, plan: Dictionary, shop: String, st: Dictio
 		# (Cocoon Cove's fronts, the ones with their own canvas colours, leave room on the wall)
 		sign_y = ay - drop + SIGN_SIZE.y / 2.0
 		sign_z = front + depth - 0.06
-	# a town with painted boards (Cocoon Cove, cove_buildings.gd) hangs one instead of the pixel icon
-	var painted := "res://assets/exteriors/cove_detail/sign_%s.png" % shop
-	if ResourceLoader.exists(painted):
+	var face := TownFinish.board(shop, SIGN_SIZE)
+	if face != null:
 		var awning := MeshInstance3D.new()
 		awning.mesh = k.mesh()
 		node.add_child(awning)
-		var board := QuadMesh.new()
-		board.size = SIGN_SIZE
-		var mat := StandardMaterial3D.new()
-		mat.albedo_texture = load(painted)
-		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
-		mat.roughness = 0.85
-		board.material = mat
-		var face := MeshInstance3D.new()
-		face.mesh = board
 		face.position = Vector3(door.x, sign_y, sign_z + 0.06)
 		node.add_child(face)
 		return
@@ -737,6 +727,9 @@ static func _disc(k: Kit, mat: String, c: Vector3, rx: float, ry: float, sides: 
 ## The Beast Center's pawprint, carved and painted red on a pale roundel in a gold ring, `r` across its radius, lying
 ## on a wall face at `c` and facing +z.
 static func shrine_emblem(k: Kit, c: Vector3, r: float) -> void:
+	k.ring("planks", c + Vector3.BACK * 0.014, r * 1.08, r * 0.075, [TownFinish.GOLD])
+	for side in [-1.0, 1.0]:
+		k.blob("planks", c + Vector3(side * r * 1.08, 0, 0.033), Vector3(0.036, 0.036, 0.024), TownFinish.IVORY, 8, 3)
 	_disc(k, "color", c + Vector3(0, 0, 0.006), r * 1.16, r * 1.16, 20, SHRINE_GOLD.darkened(0.2))
 	_disc(k, "color", c + Vector3(0, 0, 0.014), r, r, 20, Color("#f8f1de"))
 	var p := c + Vector3(0, -r * 0.06, 0.022)
@@ -1120,10 +1113,9 @@ static func _pack_arena(node: Node3D, style_name: String, w: float, d: float, do
 		_column(k, "stone", Vector3(door_lx + sx * 1.15, 0.0, gz1 + 0.45), 0.09, 0.9, 6, dark)
 		_column(k, "brass", Vector3(door_lx + sx * 1.15, 0.9, gz1 + 0.45), 0.18, 0.14, 6, Color("#6a4a2a"))
 		k.box("glow", Vector3(door_lx + sx * 1.15, 1.12, gz1 + 0.45), Vector3(0.18, 0.2, 0.18), Color("#ff8a3a"))
-	var icon := MeshInstance3D.new()
-	icon.mesh = VP.icon("arena")
-	icon.position = Vector3(door_lx, y0 + 2.55, _on_face(icon.mesh, gz1))
-	node.add_child(icon)
+	var board := TownFinish.board("arena", SIGN_SIZE)
+	board.position = Vector3(door_lx, y0 + 2.6, gz1 + 0.08)
+	node.add_child(board)
 	# the turrets either side of the gatehouse
 	for gx in [gx0, gx1]:
 		var tc := Vector3(gx, 0.0, gz1 - 0.55)
@@ -1515,9 +1507,6 @@ static func _pack_ceo_tower(node: Node3D, w: float, d: float, door_lx: float, lo
 	node.add_child(km)
 
 
-## The Temple of Tides from the water temple pack (tools/import_psx_tide_temple.gd), fitted to its plot and standing
-## on the ground with its grand stair centred on the door, and the jungle growing over it all.
-const TIDE_TEMPLE := "res://assets/houses/tide_temple.res"
 const RUIN_SHADER := "res://scripts/gfx/ruin_stone.gdshader"
 static var _ruin_mats := {}
 
@@ -1538,63 +1527,6 @@ static func ruin_stone(tex: String, tint: Color, moss: float, vines: float, foot
 	m.set_shader_parameter("foot", foot)
 	_ruin_mats[key] = m
 	return m
-
-
-static func _tide_temple(node: Node3D, w: float, d: float, door_lx: float) -> void:
-	var mesh: Mesh = load(TIDE_TEMPLE)
-	if mesh == null:
-		return
-	var bb := mesh.get_aabb()
-	var s := minf(w / bb.size.x, d / bb.size.z)
-	var mi := MeshInstance3D.new()
-	mi.mesh = mesh
-	mi.scale = Vector3.ONE * s
-	mi.position.x = door_lx
-	node.add_child(mi)
-	# the dark inside the doorway at the top of the stair (the pack's door stands at z 1.7, from 2.9 to 4.1 up, and
-	# 3.6 wide; its front step is the model's front, z 9.04, and its ground 0.2 below the pack's zero), so the
-	# empty sanctuary behind it never shows
-	var dz := 1.45 - 9.04 + bb.end.z
-	var dk := Kit.new()
-	dk.soft = true
-	dk.box("color", Vector3(0, 3.75, dz), Vector3(3.9, 1.9, 0.05), Color("#050608"))
-	var dark := MeshInstance3D.new()
-	dark.mesh = dk.mesh()
-	mi.add_child(dark)
-	var growth := Node3D.new()
-	growth.position.x = door_lx
-	node.add_child(growth)
-	_tide_growth(growth, s, (d / 2.0) / s)
-
-
-## The jungle taking the Temple of Tides back: trees crowding its sides, shrubs round its foot and on its terraces,
-## palms leaning over its back corners, and grass on its steps. `s` is the model's scale; places are in the model's units.
-static func _tide_growth(node: Node3D, s: float, fz: float) -> void:
-	# [model, height (game units), x, y, z (model units)]; the terrace stands 1.7 up, its front step 1.2
-	var plants := [
-		["bush_1", 0.9, -3.4, 0.0, fz - 0.5],
-		["tree_big", 5.0, -6.9, 0.0, 6.6], ["tree_oak", 5.4, 6.9, 0.0, 6.4],
-		["palm_bent", 5.2, -6.6, 0.0, 2.6], ["tree_big", 5.2, 7.0, 0.0, 2.4],
-		["bush_3", 0.8, -5.4, 0.0, fz - 0.4], ["bush_2", 0.9, 5.5, 0.0, fz - 0.6],
-		["shrub_1", 0.9, -7.6, 0.0, -5.0], ["tree_oak", 5.6, 7.4, 0.0, -6.0],
-		["tree_big", 5.4, -7.4, 0.0, -7.8],
-		["shrub_4", 0.7, -4.0, 1.7, 5.4], ["bush_2", 0.6, 4.0, 1.7, 4.8],
-		["bush_1", 0.7, 4.2, 1.7, -5.8],
-		["shrub_1", 0.6, -6.2, 1.5, -2.6], ["shrub_3", 0.6, 6.3, 1.5, -1.2],
-		["palm_bent", 6.0, -5.0, 0.0, -8.4], ["palm", 6.4, 5.4, 0.0, -8.6],
-	]
-	var grass := [[-3.4, 1.2, 7.9], [3.2, 1.2, 8.0], [-3.8, 1.7, 1.0], [3.9, 1.7, 2.6], [-2.6, 1.7, -6.8], [2.4, 1.7, -7.0]]
-	for i in grass.size():
-		var g: Array = grass[i]
-		plants.append(["grass_leaf_%d" % (i % 3), 0.45, g[0], g[1], g[2]])
-	for i in plants.size():
-		var p: Array = plants[i]
-		if not VA.has(p[0]):
-			continue
-		var plant := VA.instance(p[0], p[1])
-		plant.position += Vector3(float(p[2]) * s, float(p[3]) * s, float(p[4]) * s)
-		plant.rotation.y = float(i) * 2.3
-		node.add_child(plant)
 
 
 ## Gravenmoor Cathedral: a dark stone nave of the house pack's walls (two storeys of tall windows down its sides, the
@@ -2087,7 +2019,8 @@ static func _rafe_flute_sign(node: Node3D, b: Dictionary, height: float) -> void
 	var k := Kit.new()
 	k.soft = true
 	var gold := Color("#ffd15c")
-	k.box("color", Vector3.ZERO, Vector3(2.3, 0.86, 0.14), Color("#b88a38"), true)
+	k.box("planks", Vector3.ZERO, Vector3(2.3, 0.86, 0.14), Color("#b88a38"), true)
+	TownFinish.frame(k, Vector3(0, 0, 0.07), Vector2(2.3, 0.86))
 	k.box("color", Vector3(0, 0, 0.08), Vector3(2.14, 0.7, 0.06), Color("#245e66"), true)
 	# A straight reed flute, with a mouthpiece, binding rings and six dark finger holes.
 	k.box("color", Vector3(0, 0, 0.17), Vector3(1.82, 0.22, 0.16), gold, true)

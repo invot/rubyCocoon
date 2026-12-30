@@ -2,7 +2,7 @@ shader_type spatial;
 render_mode cull_disabled;
 // Weathered temple stone taken over by the jungle: a painted stone texture laid on in world space (no UVs needed),
 // tinted, with soft moss on every upward face, a green tide mark round the foot and vines hanging down the walls.
-// Used by the Temple of Tides (tools/import_psx_tide_temple.gd) and its gatehouse.
+// Used for the pale stone of the Temple of Tides and its bridge (tide_temple.gd, temple_props.gd) and Rubywave's ruins.
 uniform sampler2D stone_tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D moss_tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform vec4 tint : source_color = vec4(0.84, 0.78, 0.64, 1.0);

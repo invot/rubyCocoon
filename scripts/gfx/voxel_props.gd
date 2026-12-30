@@ -347,10 +347,40 @@ static func signpost() -> ArrayMesh:
 		return mesh)
 
 
-## The town's red payphone on its post (world.gd _build_payphone): a rounded booth box under a domed hood, the
-## handset hung on its side. Origin on the ground, facing +z.
+## The rotary model's last connected component (72 triangles) is the handset.
+## Keep the original vertices, UVs and material, splitting only the index buffer.
+static var _rotary_parts: Array[ArrayMesh] = []
+
+
+static func fit_phone(base: MeshInstance3D, street := false) -> void:
+	var handset := MeshInstance3D.new()
+	handset.name = "Handset"
+	if street:
+		base.mesh = payphone()
+		handset.mesh = payphone_receiver()
+		base.set_meta("grip", Vector3(-0.27, 1.18, 0.05))
+	else:
+		if _rotary_parts.is_empty():
+			var arrays := base.mesh.surface_get_arrays(0)
+			var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+			var split := indices.size() - 72 * 3
+			for section in [indices.slice(0, split), indices.slice(split)]:
+				var part := ArrayMesh.new()
+				arrays[Mesh.ARRAY_INDEX] = section
+				part.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+				part.surface_set_material(0, base.mesh.surface_get_material(0))
+				_rotary_parts.append(part)
+		base.mesh = _rotary_parts[0]
+		handset.mesh = _rotary_parts[1]
+		base.set_meta("grip", Vector3(0, 0.237, -0.04))
+	handset.set_meta("horizontal", not street)
+	base.add_child(handset)
+	base.add_to_group("phones")
+
+
+## Payphone body under a domed hood. fit_phone hangs its handset on the side.
 static func payphone() -> ArrayMesh:
-	return _cached("payphone", func():
+	return _cached("payphone_base", func():
 		var VBld = load("res://scripts/gfx/voxel_buildings.gd")
 		var k = VBld.Kit.new()
 		k.soft = true
@@ -365,6 +395,15 @@ static func payphone() -> ArrayMesh:
 		for row in 3:
 			for col in 3:
 				k.blob("color", Vector3(-0.02 + col * 0.07, 1.075 - row * 0.055, 0.172), Vector3.ONE * 0.019, Color("#f4ecd8"), 8, 5)
+		return k.mesh())
+
+
+static func payphone_receiver() -> ArrayMesh:
+	return _cached("payphone_receiver", func():
+		var VBld = load("res://scripts/gfx/voxel_buildings.gd")
+		var k = VBld.Kit.new()
+		k.soft = true
+		var dark := Color("#2e2a32")
 		VBld._column(k, "color", Vector3(-0.27, 1.02, 0.05), 0.032, 0.3, 10, dark)
 		for y in [1.02, 1.34]:
 			k.blob("color", Vector3(-0.27, y, 0.08), Vector3(0.06, 0.055, 0.07), dark, 10, 6)
@@ -547,22 +586,29 @@ static func plaque_path(shop: String) -> String:
 
 ## A shop's sign: its painted round plaque, centred on its middle, the painted face towards +z.
 static func icon(shop: String) -> ArrayMesh:
-	return _cached("icon:" + shop, func(): return _plaque(load(plaque_path(shop))))
+	return _cached("timber_icon:" + shop, func(): return _plaque(load(plaque_path(shop))))
 
 
-## A shop's painted plaque: a flat round board just in front of what it hangs on.
+## Round signs on specialist buildings keep their mounting origin and painted face.
 static func _plaque(texture: Texture2D) -> ArrayMesh:
-	var s := 14 * 0.042 / 2.0
-	var quad := QuadMesh.new()
-	quad.size = Vector2(s, s) * 2.0
-	quad.center_offset = Vector3(0, 0, 0.066)
-	var mesh := ArrayMesh.new()
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, quad.get_mesh_arrays())
-	var m := StandardMaterial3D.new()
-	m.albedo_texture = texture
-	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
-	m.roughness = 0.85
-	mesh.surface_set_material(0, m)
+	var finish = load("res://scripts/gfx/town_finish.gd")
+	var kit = load("res://scripts/gfx/voxel_buildings.gd").Kit.new()
+	kit.soft = true
+	var back := Vector3(0, 0, -0.057)
+	for i in 24:
+		var a := TAU * i / 24.0
+		var b := TAU * (i + 1) / 24.0
+		var p := Vector3(cos(a), sin(a), 0) * 0.29
+		var q := Vector3(cos(b), sin(b), 0) * 0.29
+		var depth := Vector3.BACK * 0.12
+		kit.poly("planks", [back, back + p, back + q], Vector3.FORWARD, Color("#a56839"))
+		kit.poly("planks", [back + p, back + q, back + q + depth, back + p + depth], p + q, Color("#a56839"))
+		kit.poly("planks", [back + depth, back + p + depth, back + q + depth], Vector3.BACK, Color("#86451f"))
+	kit.ring("planks", Vector3(0, 0, 0.066), 0.266, 0.021, [finish.GOLD])
+	for side in [-1.0, 1.0]:
+		kit.blob("planks", Vector3(side * 0.266, 0, 0.081), Vector3(0.034, 0.034, 0.023), finish.IVORY, 8, 3)
+	var mesh: ArrayMesh = kit.mesh()
+	finish.paint(mesh, texture, Vector2.ONE * 0.588, 0.066)
 	return mesh
 
 

@@ -209,19 +209,35 @@ static func contains(m: Dictionary, x: float, z: float) -> bool:
 	if not m.has("shoreline"):
 		return false
 	var r: Array = m["shoreline"]
+	if r.size() == 5:
+		return x >= r[0] - 3.0 and x <= r[2] + 3.0 and z >= r[1] - 3.0 and z <= r[3] + 3.0
 	return x >= float(r[0]) and x <= float(r[2]) and z >= float(r[1])
 
-static func bottom(m: Dictionary, x: float, z: float) -> float:
+## Distance out from a rounded island's rim. The same profile drives the wash in water.gdshader.
+static func island_distance(r: Array, x: float, z: float) -> float:
+	var radius := float(r[4])
+	var dx := maxf(r[0] - x, x - r[2])
+	var dz := maxf(r[1] - z, z - r[3])
+	return Vector2(maxf(dx + radius, 0.0), maxf(dz + radius, 0.0)).length() - radius
+
+static func bottom(m: Dictionary, x: float, z: float, seabed := false) -> float:
 	if not contains(m, x, z):
 		return 0.0
+	var r: Array = m["shoreline"]
 	# The profile lowers sand and water, never the grassy verge or a rock headland inside its rectangle.
 	# Keeping dry ground at its own height preserves the same raised turf edge used beside paths.
-	if m.has("grid"):
+	# A bridge's feet stay on the deck, while the beach continues under the arch.
+	if m.has("grid") and not (seabed and r.size() == 5):
 		var tx := clampi(floori(x), 0, int(m["w"]) - 1)
 		var tz := clampi(floori(z), 0, int(m["h"]) - 1)
 		if MapGen.get_t(m, tx, tz) not in [MapGen.SAND, MapGen.SHALLOWS, MapGen.WATER]:
 			return 0.0
-	var r: Array = m["shoreline"]
+	if r.size() == 5:
+		var d := island_distance(r, x, z)
+		var ripple := 0.16 * sin(x * 0.93 + z * 0.71)
+		if d <= 0.6:
+			return WADE_FLOOR * smoothstep(-1.0 + ripple, 0.6, d)
+		return lerpf(WADE_FLOOR, DEEP_FLOOR, smoothstep(0.6, 3.0, d))
 	var wade_end := float(r[3]) - 2.5
 	if z <= wade_end:
 		var curve := (sin(x * 0.42) + sin(x * 0.93) * 0.35) * 0.3

@@ -212,16 +212,16 @@ static func _round_rect(size: Vector2, corner: float, steps := 5) -> Array:
 
 
 ## The same outline as a loop of points at height c.y (a rail's foot).
-static func rounded_path(c: Vector3, size: Vector2, corner: float) -> Array:
-	return _round_rect(size, corner, 3).map(func(e): return c + Vector3(e[0].x, 0, e[0].y))
+static func rounded_path(c: Vector3, size: Vector2, corner: float, steps := 3) -> Array:
+	return _round_rect(size, corner, steps).map(func(e): return c + Vector3(e[0].x, 0, e[0].y))
 
 
 ## Rings of a rounded rectangle joined into a surface: `levels` are [inset, height, normal's lean up (0..1)].
-static func _rings(k: VBld.Kit, mat: String, c: Vector3, size: Vector2, corner: float, levels: Array, col: Color) -> void:
+static func _rings(k: VBld.Kit, mat: String, c: Vector3, size: Vector2, corner: float, levels: Array, col: Color, steps := 5) -> void:
 	var ringed := []
 	for lv in levels:
 		var inset: float = lv[0]
-		var out := _round_rect(size - Vector2.ONE * inset * 2.0, maxf(0.01, corner - inset))
+		var out := _round_rect(size - Vector2.ONE * inset * 2.0, maxf(0.01, corner - inset), steps)
 		var lean: float = lv[2]
 		ringed.append(out.map(func(e): return [c + Vector3(e[0].x, lv[1], e[0].y),
 			Vector3(e[1].x * cos(lean * PI / 2.0), sin(lean * PI / 2.0), e[1].y * cos(lean * PI / 2.0))]))
@@ -251,15 +251,17 @@ static func _rings(k: VBld.Kit, mat: String, c: Vector3, size: Vector2, corner: 
 		tri(k, mat, [mid, a, b], [Vector3.UP, Vector3.UP, Vector3.UP], [Vector2(mid.x, mid.z), Vector2(a.x, a.z), Vector2(b.x, b.z)], col)
 
 
-## A block with round corners standing on `c`, `h` tall, its top edge rounded by `bevel`.
-static func slab(k: VBld.Kit, mat: String, c: Vector3, size: Vector2, h: float, corner: float, bevel: float, col: Color) -> void:
+## A block with round corners standing on `c`, `h` tall, its top edge rounded by `bevel`. Fewer `steps` round the
+## corners less finely, and under 5 the top edge is a single chamfer.
+static func slab(k: VBld.Kit, mat: String, c: Vector3, size: Vector2, h: float, corner: float, bevel: float, col: Color, steps := 5) -> void:
 	var b := minf(bevel, h * 0.9)
 	var levels := [[0.0, 0.0, 0.0], [0.0, h - b, 0.0]]
 	if b > 0.0:
-		for i in range(1, 4):
-			var a := PI / 2.0 * float(i) / 3.0
-			levels.append([b * (1.0 - cos(a)), h - b + b * sin(a), float(i) / 3.0])
-	_rings(k, mat, c, size, corner, levels, col)
+		var turns := 3 if steps >= 5 else 1
+		for i in range(1, turns + 1):
+			var a := PI / 2.0 * float(i) / turns
+			levels.append([b * (1.0 - cos(a)), h - b + b * sin(a), float(i) / turns])
+	_rings(k, mat, c, size, corner, levels, col, steps)
 
 
 ## A pillowy roof rising `h` from the rounded rectangle at `c`.

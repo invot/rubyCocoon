@@ -19,7 +19,8 @@ extends Node
 ##   guardian_water/air/fire/earth                 - temple guardians beaten (legendary eggs)
 ##   ghost_merge, got_requiem, nyx_defeated, game_cleared   - Gravenmoor and the Umbral Legion
 ##   The Scaraba castle chapter (docs/scaraba-castle-plan.md §2; _castle_goal walks them in order):
-##   leader_missing (Sable is held and her arena shut), museum_seen, jackal_job, castle_dungeon, twins_found,
+##   leader_missing (Sable is held and her arena shut), museum_seen, sheriff_asked, sheriff_seen, castle_passage,
+##   castle_dungeon, twins_found,
 ##   wind_stone_1, wind_stone_2, dragon_stone, fifth_sage_known, gust_learned, jail_ambush, sable_rescued
 
 const Beasts = preload("res://scripts/core/beasts.gd")
@@ -502,7 +503,7 @@ func npc_has_news(n: Dictionary) -> bool:
 			return not GameState.flag("met_twins")
 		"scaraba_tamsin":
 			return not GameState.flag("tamsin_lead")
-		"scaraba_jackal", "museum_clerk", "museum_blank", "museum_jackal":
+		"scaraba_jackal", "scaraba_warden", "storage_shelves", "museum_clerk", "museum_guide", "museum_blank":
 			return ScarabaTown.has_news(n)
 		"castle_porter", "castle_grubb", "castle_twin", "castle_bever", "castle_stone", "castle_tally", "castle_memory":
 			return CastleChapter.has_news(n)
@@ -1241,11 +1242,10 @@ func _castle_goal() -> String:
 			return step[1]
 	if GameState.flag("wind_stone_1") and GameState.flag("wind_stone_2"):
 		return "castle_temple"
-	# (a save from before the chapter has the twins already met, with the museum and the job still to do)
-	if GameState.flag("twins_found") and GameState.flag("jackal_job"):
+	if GameState.flag("twins_found"):
 		return "castle_stones"
-	for step in [["jackal_job", "castle_dungeon"], ["museum_seen", "castle_job"],
-			["leader_missing", "castle_museum"], ["met_jackals", "castle_arena"]]:
+	# (jackal_job: a save from before the sheriff thread, already past the staff door)
+	for step in [["sheriff_seen", "castle_dungeon"], ["jackal_job", "castle_dungeon"], ["sheriff_asked", "castle_sheriff"]]:
 		if GameState.flag(step[0]):
 			return step[1]
 	return "castle_gate"
@@ -1586,7 +1586,7 @@ func _talk_story(world, n: Dictionary) -> void:
 		"air_point", "air_trap", "twin_guest", "wind_piece", "wind_curtain", "temple_mural", "temple_dragon", "temple_wizard", "temple_jackal":
 			await AirTemple.talk(world, n)
 		"scaraba_jackal", "grubb", "jackal_den", "twin", "junior_place", "junior", "scaraba_accuser", "scaraba_warden", "scaraba_driver", "scaraba_tamsin", \
-				"museum_clerk", "museum_guide", "museum_jackal", "museum_blank":
+				"museum_clerk", "museum_guide", "storage_shelves", "museum_blank":
 			await ScarabaTown.talk(world, n)
 		"jackal_road", "cistern_search", "gate_wagon":
 			await AfterValkoog.talk(world, n)
@@ -1771,7 +1771,7 @@ func _elder(_world, _n: Dictionary) -> void:
 		"Remember: air is weak to fire, fire to water, water to earth, and earth to air.",
 		"You have %d of 8 arena crests. Each arena master teaches a new flute song." % GameState.crest_count(),
 		"Your beasts' elemental powers work outside battle too. Vines burn, sand washes away, boulders shatter!",
-		"Crystal shards glitter in hidden corners. Volt in Bellerive turns them into shield points and beast slots.",
+		"Crystal shards glitter in hidden corners. Volt in Bellerive turns them into shield points.",
 		"Merge two beasts at their level limit at a Beast Center, and the child gets stronger.",
 	]
 	await say([tips[randi() % tips.size()]], "Elder Rowan")

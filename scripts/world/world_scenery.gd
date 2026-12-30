@@ -1,6 +1,7 @@
 extends "res://scripts/world/world_landscape.gd"
 
 const GroundDetails = preload("res://scripts/world/ground_details.gd")
+const DetailedWood = preload("res://scripts/gfx/detailed_wood.gd")
 ## Part of world.gd: the grass, trees, rocks and props, and the buildings and bridges.
 
 
@@ -191,11 +192,12 @@ func _shore_rocks(by_asset: Dictionary) -> void:
 	if not map.has("shoreline"):
 		return
 	var r: Array = map["shoreline"]
+	var offshore := float(r[3]) + (3.0 if r.size() == 5 else 0.0)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = map_id.hash() + 815
 	var x := float(r[0]) + 4.0
 	while x < float(r[2]) - 3.0:
-		var z := float(r[3]) - rng.randf_range(0.6, 1.7)
+		var z := offshore - rng.randf_range(0.6, 1.7)
 		var p := Vector2i(floori(x), floori(z))
 		if MapGen.get_t(map, p.x, p.y) == MapGen.WATER:
 			var name := "beach_rock" if rng.randf() > 0.4 else "rock_small"
@@ -203,7 +205,7 @@ func _shore_rocks(by_asset: Dictionary) -> void:
 			var yaw := rng.randf() * TAU
 			var size := VA.aabb(name).size * sc
 			var half_depth := (absf(sin(yaw)) * size.x + absf(cos(yaw)) * size.z) * 0.5
-			z = maxf(z, ceilf(float(r[3]) - 2.5) + half_depth + 0.08)
+			z = maxf(z, ceilf(offshore - 2.5) + half_depth + 0.08)
 			var y := _lift(Vector2i(floori(x), floori(z))) + Shoreline.bottom(map, x, z)
 			_add_asset(by_asset, name + SHADOWLESS, _xf(Vector3(x, y - 0.04, z), yaw, sc))
 		x += rng.randf_range(3.5, 5.5)
@@ -1002,7 +1004,7 @@ func _street_mesh(name: String) -> Mesh:
 	if name == "bench":
 		# a two-seat bench: KayKit's stool stretched along its seat (tools/import/import_kaykit.gd), else the old one
 		if ResourceLoader.exists(STREET_DIR + "kaykit_stool_bench.res"):
-			return load(STREET_DIR + "kaykit_stool_bench.res")
+			return DetailedWood.street_bench(STREET_DIR + "kaykit_stool_bench.res")
 		return VP.bench()
 	if name == "planter":
 		return load("res://assets/interiors/plant_tall.res") if ResourceLoader.exists("res://assets/interiors/plant_tall.res") else null
@@ -1176,7 +1178,7 @@ func _build_street_props() -> void:
 		if style == "pirate_cove" and e[2] == "cove_crate":
 			mesh = CoveDetails.crate_mesh()
 		elif style == "pirate_cove" and e[2] == "bench":
-			mesh = CoveDetails.bench_mesh()
+			mesh = DetailedWood.cove_bench(CoveDetails.bench_mesh())
 		if mesh == null:
 			continue
 		var mi := MeshInstance3D.new()
@@ -1357,7 +1359,7 @@ func _build_payphone() -> void:
 	if not map.has("payphone"):
 		return
 	var mi := MeshInstance3D.new()
-	mi.mesh = VP.payphone()
+	VP.fit_phone(mi, true)
 	mi.position = tile_pos(map["payphone"])
 	add_child(mi)
 

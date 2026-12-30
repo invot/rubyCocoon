@@ -347,31 +347,39 @@ func snapshot() -> Image:
 ## Picks one of the ten slots: the list on the left page, the selected save's snapshot and details on the right, and
 ## "A: Select" / "B: Cancel" hanging under the book's middle. Returns -1 if cancelled.
 func pick_slot(title: String, only_filled := false, preview := true, start := 0) -> int:
-	var items := _slot_items(only_filled)
+	var slots: Array[int] = []
+	var items := _slot_items(only_filled, slots)
+	if items.is_empty():
+		return -1
 	if preview:
 		# (the right-hand page already says where and when)
 		for it in items:
 			it.erase("desc")
-	var opts := _slot_menu_opts({"width": 420, "rows": 10, "start": start}, preview)
+	var start_row := maxi(0, slots.find(start))
+	var opts := _slot_menu_opts({"width": 420, "rows": 10, "start": start_row}, preview)
 	if preview:
-		_show_slot_preview(start)
-		opts["on_focus"] = func(k): _show_slot_preview(k)
+		_show_slot_preview(slots[start_row])
+		opts["on_focus"] = func(k): _show_slot_preview(slots[k])
 	var c: int = await UI.choose(title, items, opts)
 	_hide_slot_preview()
-	return c
+	return slots[c] if c >= 0 and c < slots.size() else -1
 
 
-## The ten slots as menu rows: name and play time, with where and when in the description.
-func _slot_items(only_filled: bool) -> Array:
+## The slots as menu rows: name and play time, with where and when in the description.
+## only_filled skips empty slots; `slots` gets the real slot number of each row.
+func _slot_items(only_filled: bool, slots: Array[int] = []) -> Array:
 	var items := []
 	for i in GameState.SLOT_COUNT:
 		var info := GameState.slot_info(i)
 		if info.is_empty():
-			items.append({"text": "Slot %d" % (i + 1), "right": "empty", "disabled": only_filled, "desc": "An empty slot."})
+			if only_filled:
+				continue
+			items.append({"text": "Slot %d" % (i + 1), "right": "empty", "desc": "An empty slot."})
 		else:
 			items.append({"text": "Slot %d   %s" % [i + 1, info["name"]], "right": GameState.time_text(info["play_time"]),
 				"desc": "%s  ·  saved %s
 %s" % [info["place"], info["date"], ", ".join((info["party"] as Array).slice(0, 3)) if not (info["party"] as Array).is_empty() else "No beasts yet"]})
+		slots.append(i)
 	return items
 
 

@@ -25,7 +25,7 @@ const GROUPS := {
 	"houses": ["res://scripts/gfx/house_builder.gd", "res://scripts/gfx/cartoon_windows.gd",
 		"res://scripts/gfx/window_glass.gd", "res://assets/exteriors/door_*.res", "res://assets/exteriors/win_*.res"],
 	"fences": ["res://scripts/gfx/fence_models.gd", "res://scripts/gfx/voxel_assets.gd",
-		"res://scripts/data/voxel_manifest.gd", "res://assets/props/*fence*.res"],
+		"res://scripts/data/voxel_manifest.gd", "res://scripts/gfx/detailed_wood.gd", "res://assets/props/*fence*.res"],
 	"folk": ["res://scripts/gfx/townfolk.gd", "res://scripts/data/wardrobe_db.gd", "res://assets/townfolk/townfolk.json",
 		"res://assets/townfolk/parts/*.res"],
 }

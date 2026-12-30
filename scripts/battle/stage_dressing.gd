@@ -1,6 +1,7 @@
 extends RefCounted
 ## Cached regional assets in small perimeter batches. Tall pieces stay beyond every fighting pad and normal shot.
 const VA = preload("res://scripts/gfx/voxel_assets.gd")
+const StageProps = preload("res://scripts/battle/stage_props.gd")
 
 
 static func _place(batches: Dictionary, asset: String, at: Vector3, height: float, yaw: float) -> void:
@@ -13,12 +14,24 @@ static func _place(batches: Dictionary, asset: String, at: Vector3, height: floa
 
 static func build(battle: Node3D, rng: RandomNumberGenerator) -> void:
 	var batches := {}
-	if battle.indoor and not battle.cfg.get("arena", false):
+	var arena: bool = battle.cfg.get("arena", false)
+	var fishing: bool = battle.cfg.get("fishing", false)
+	if battle.indoor and not arena:
 		_room_corners(battle, batches)
+		StageProps.dress_hall(battle, rng)
+	elif arena:
+		StageProps.dress_arena(battle, rng)
+	elif StageProps.arid(battle.biome):
+		StageProps.dress_arid(battle, rng)
+		if fishing:
+			StageProps.dress_fishing(battle, rng)
 	else:
 		_perimeter(battle, batches, rng)
-		if not battle.cfg.get("fishing", false):
+		if fishing:
+			StageProps.dress_fishing(battle, rng)
+		else:
 			_scatter(battle, batches, rng)
+			StageProps.dress_green(battle, rng)
 	for asset in batches:
 		battle._multimesh(VA.mesh(asset), batches[asset])
 
@@ -26,9 +39,7 @@ static func build(battle: Node3D, rng: RandomNumberGenerator) -> void:
 static func _perimeter(battle: Node3D, batches: Dictionary, rng: RandomNumberGenerator) -> void:
 	var biome: Dictionary = battle.biome
 	var fishing: bool = battle.cfg.get("fishing", false)
-	var arena: bool = battle.cfg.get("arena", false)
-	var arid: bool = biome.has("boulders")
-	var big: Array = biome.get("boulders", biome["trees"])
+	var big: Array = biome["trees"]
 	var rocks: Array = biome["rocks"]
 	var shrubs: Array = biome["shrubs"]
 	var shore: Vector3 = battle.ALLY_CENTER - battle._toward("ally") * 4.0
@@ -40,45 +51,32 @@ static func _perimeter(battle: Node3D, batches: Dictionary, rng: RandomNumberGen
 		var wet: bool = fishing and (center - shore).dot(battle._toward("ally")) > 0.0
 		for i in 3:
 			var at := center + tangent * (i - 1) * 2.2 + outward * rng.randf_range(-0.5, 0.5)
-			var asset: String
-			if arena:
-				asset = "stone_pillar"
-			elif wet:
-				asset = "beach_rock"
-			else:
-				var entry = big[(corner + i) % big.size()]
-				asset = String(entry if arid else entry[0])
+			var asset: String = "beach_rock" if wet else String(big[(corner + i) % big.size()][0])
+			if asset == "stump": # a stump stretched to tree height is a giant cut log
+				asset = "dead_tree"
 			var height := rng.randf_range(4.8, 6.6) if not wet else rng.randf_range(2.4, 3.8)
 			_place(batches, asset, at + Vector3.DOWN * (0.25 if wet else 0.0), height, angle + i * 0.7)
 			var foot := center - outward * 1.9 + tangent * (i - 1) * 2.7
-			var low: String = rocks[(corner + i) % rocks.size()] if arid or wet else shrubs[(corner + i) % shrubs.size()]
-			if arena:
-				low = "banner" if i == 1 else "stone_pillar"
-			_place(batches, low, foot, rng.randf_range(1.0, 1.8) if not arena else 2.8, angle + PI)
+			var low: String = rocks[(corner + i) % rocks.size()] if wet else shrubs[(corner + i) % shrubs.size()]
+			_place(batches, low, foot, rng.randf_range(1.0, 1.8), angle + PI)
 		for side in [-1.0, 1.0]:
 			var asset: String = "beach_rock" if fishing else String(rocks[corner % rocks.size()])
 			_place(batches, asset, center - outward * 0.8 + tangent * side * 4.5, 1.7, angle + side)
 
 
-## Small clusters all round the outer floor, between the fighting area and the painted surround, so the far ground
-## is never an empty plain: the region's bushes, tufts and rocks outdoors (a camp's crates and barrels now and then),
-## crates, barrels, planters and torches round an arena. Low pieces only; anything between the camera and a fighter
-## is hidden by the scenery visibility pass.
+## Small clusters all round a green land's outer floor, between the fighting area and the painted surround, so the far
+## ground is never an empty plain: the region's bushes, tufts and rocks (a camp's crates and barrels now and then).
+## Low pieces only; anything between the camera and a fighter is hidden by the scenery visibility pass.
 static func _scatter(battle: Node3D, batches: Dictionary, rng: RandomNumberGenerator) -> void:
 	var biome: Dictionary = battle.biome
-	var arena: bool = battle.cfg.get("arena", false)
 	var shrubs: Array = biome.get("shrubs", [])
 	var rocks: Array = biome["rocks"]
 	# the far water on the coastal stages (battle.gd _outdoor_scenery) stays clear
 	var shore: bool = String(biome["id"]) in ["coast", "quarter", "island", "river", "reef"]
-	var kits: Array
-	if arena:
-		kits = [["crates", "barrel", "barrel"], ["bush_1", "bush_2", "stone_2"], ["torch", "crates"], ["barrel", "bush_3", "stone_1"]]
-	else:
-		var green: Array = shrubs if not shrubs.is_empty() else ["bush_1"]
-		kits = [[green[0], green[1 % green.size()], "grass_leaf_0"], [rocks[0], green[0], "grass_leaf_1"],
-			[green[2 % green.size()], "grass_leaf_2", rocks[1 % rocks.size()]], ["stump" if not biome.has("boulders") else rocks[0], green[1 % green.size()]],
-			[green[0], "grass_leaf_0", "grass_leaf_1"]]
+	var green: Array = shrubs if not shrubs.is_empty() else ["bush_1"]
+	var kits := [[green[0], green[1 % green.size()], "grass_leaf_0"], [rocks[0], green[0], "grass_leaf_1"],
+		[green[2 % green.size()], "grass_leaf_2", rocks[1 % rocks.size()]], ["stump", green[1 % green.size()]],
+		[green[0], "grass_leaf_0", "grass_leaf_1"]]
 	var count := 26
 	for i in count:
 		var angle := TAU * (float(i) + rng.randf_range(-0.3, 0.3)) / count
@@ -87,7 +85,7 @@ static func _scatter(battle: Node3D, batches: Dictionary, rng: RandomNumberGener
 		if shore and center.z < -15.0:
 			continue
 		var kit: Array = kits[(i * 7 + rng.randi_range(0, 2)) % kits.size()]
-		if not arena and i % 9 == 4:
+		if i % 9 == 4:
 			kit = ["crates", "barrel", "grass_leaf_1"]
 		for j in kit.size():
 			var asset: String = kit[j]
@@ -95,11 +93,11 @@ static func _scatter(battle: Node3D, batches: Dictionary, rng: RandomNumberGener
 			var height: float
 			if asset.begins_with("grass_leaf"):
 				height = rng.randf_range(0.45, 0.7)
-			elif asset in ["crates", "torch"]:
-				height = rng.randf_range(1.2, 1.6) if asset == "crates" else 1.9
+			elif asset == "crates":
+				height = rng.randf_range(1.2, 1.6)
 			elif asset == "barrel":
 				height = rng.randf_range(0.9, 1.1)
-			elif asset in rocks or asset.begins_with("stone") or asset.begins_with("mountain"):
+			elif asset in rocks:
 				height = rng.randf_range(0.5, 1.0)
 			else:
 				height = rng.randf_range(0.8, 1.4)

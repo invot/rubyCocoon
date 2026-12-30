@@ -255,7 +255,7 @@ static func _parse(id: String, src: Dictionary, flags: Dictionary) -> Dictionary
 	m["haze"] = bool(src.get("haze", false))
 	_keep_floods(m, src, flood)
 	for key in ["ornate_bridges", "bridge_rise", "bridge_camber", "bridge_rails", "tall_trees", "low_trees", "rock_scatter",
-			"natural_edges", "rugged_cliffs", "cliff_dressing"]:
+			"natural_edges", "rugged_cliffs", "cliff_dressing", "exit_woods"]:
 		if src.has(key):
 			m[key] = src[key]
 	var rng := RandomNumberGenerator.new()
@@ -318,7 +318,7 @@ static func _parse(id: String, src: Dictionary, flags: Dictionary) -> Dictionary
 	# "walls": the cliffs are drawn as dressed-stone retaining walls (a city's), not rock
 	if src.has("cliffs"):
 		m["cliffs"] = src["cliffs"]
-	for setting in ["outskirt_houses", "outskirt_scale", "scenery_houses", "street_props", "prop_clearance", "shoreline", "water_drop", "rocky_beach", "style", "town_wall", "palm_groves", "backdrop_boulders", "dead_groves", "big_rocks"]:
+	for setting in ["outskirt_houses", "outskirt_scale", "scenery_houses", "street_props", "prop_clearance", "shoreline", "water_drop", "rocky_beach", "style", "town_wall", "palm_groves", "backdrop_boulders", "dead_groves", "big_rocks", "flush_doorsteps"]:
 		if src.has(setting):
 			m[setting] = src[setting]
 	for p in m["pushables"]:

@@ -616,15 +616,16 @@ static func _false_front(node: Node3D, k: VBld.Kit, w: float, zf: float, top: fl
 	# the sign board, centred on the front
 	var sy := base + (side_hi - base) * 0.55
 	var brand := Color(VBld.SHOP_ROOF.get(String(o.get("icon", "")), "#5a3424"))
+	var board := Finish.board(String(o["icon"]), VBld.SIGN_SIZE) if o.has("icon") and not o.has("words") else null
 	if o.has("words"):
 		var text := String(o["words"])
 		# every board is one height, and no narrower than a shop's
 		var bw := minf(w - 0.5, maxf(VBld.SIGN_SIZE.x, 0.42 * text.length() + 0.5))
-		_trim_box(k, Vector3(0, sy, z + 0.1), Vector3(bw, VBld.SIGN_SIZE.y, 0.06))
-		k.box("color", Vector3(0, sy, z + 0.135), Vector3(bw - 0.14, 0.5, 0.02), Color("#5a3424") if not o.has("icon") else brand.darkened(0.25))
-		_words(node, text, Vector3(0, sy, z + 0.15 - PORCH / 2.0), Color("#ffe7a8"))
-	elif o.has("icon") and Finish.board(String(o["icon"]), VBld.SIGN_SIZE) != null:
-		var board := Finish.board(String(o["icon"]), VBld.SIGN_SIZE)
+		_trim_box(k, Vector3(0, sy, z + 0.15), Vector3(bw, VBld.SIGN_SIZE.y, 0.16))
+		k.box("color", Vector3(0, sy, z + 0.235), Vector3(bw - 0.14, 0.5, 0.02), Color("#5a3424") if not o.has("icon") else brand.darkened(0.25))
+		Finish.frame(k, Vector3(0, sy, z + 0.245), Vector2(bw, VBld.SIGN_SIZE.y))
+		_words(node, text, Vector3(0, sy, z + 0.25 - PORCH / 2.0), Color("#ffe7a8"))
+	elif board != null:
 		board.position = Vector3(0, sy, z + 0.16 - PORCH / 2.0)
 		node.add_child(board)
 	elif o.has("icon"):

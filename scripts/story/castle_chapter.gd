@@ -155,11 +155,11 @@ static func on_step(world) -> bool:
 
 static func _porter() -> void:
 	if GameState.flag("castle_back_talk"):
-		await Story.say(["The old stair's through the back. Mind the bevers."], PORTER)
+		await Story.say(["I only mind the stores. What's behind them is older than my job."], PORTER)
 		return
 	GameState.set_flag("castle_back_talk")
 	await Story.say(["Staff only, these rooms. Not that there's much staff left.",
-		"Going down the old stair? Mind the bevers. Two of them have been arguing since before I was hired.",
+		"The sheriff? Came through, poked about the shelves. Never came back past me, and there's only the one door.",
 		"And someone's been taking soup from my pantry. Two bowls a night. I've stopped asking."], PORTER)
 
 
@@ -169,8 +169,8 @@ static func _grubb(world, n: Dictionary) -> void:
 	if GameState.alive_party().is_empty():
 		await Story.say(["Your beasts can barely stand. Go and rest them. I'm not going anywhere."], GRUBB)
 		return
-	await Story.say(["Stop right there. Inspector Grubb, Dustwell. I know whose errand took you past that staff door.",
-		"Nothing behind me is any business of the Jackals. Turn round, or go through the law."], GRUBB)
+	await Story.say(["Stop right there. Inspector Grubb, Dustwell. Who sent you down here?",
+		"There are men in this town who'd pay well to know what's behind me. Turn round, or go through the law."], GRUBB)
 	var result: String = await Story.trainer_battle({"name": "Grubb", "cls": "Inspector", "look": ScarabaTown.GRUBB_LOOK,
 		"team": GRUBB_TEAM, "reward": 600, "boss": true, "defeat": "All right. All right! Stand down."})
 	if result != "win" or not is_instance_valid(world):
@@ -183,6 +183,10 @@ static func _grubb(world, n: Dictionary) -> void:
 	await Story.say(["There might be wind wizards left out in the desert. They'd know where Mom and Dad are."], "Saffi")
 	await Story.say(["I've left my own jail too long, and somebody has to see who ends up in it.",
 		"You beat me, so you'll keep them safer than I can. Take them. Not one word to the Jackals."], GRUBB)
+	if GameState.item_count("windward_charm") == 0:
+		GameState.receive_item("windward_charm")
+		UI.toast("Received the Windward Charm!", "item:windward_charm")
+		await Story.say(["And take this. Pulled it off one of Bart's boys. He swore it turns an air wizard's wind aside."], GRUBB)
 	await Story.say(["We can't do much without wind stones. There are two down here, with very old bevers sitting on them."], "Tam")
 	GameState.set_flag("twins_found")
 	GameState.set_flag("met_twins")

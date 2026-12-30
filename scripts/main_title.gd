@@ -105,14 +105,24 @@ func _title() -> void:
 			if made == null:
 				Sfx.music("title")
 				continue
+			var cover := UI.swirl_cover()
+			UI.root.add_child(cover)
+			cover.set_progress(0.1)
+			await get_tree().process_frame
 			GameState.new_game(made["name"], made["look"])
 			_clear_title()
-			await _begin_adventure()
+			await _begin_adventure(cover)
 			return
 
 
 ## Only New Game plays the prologue; loading a save keeps its normal map transition.
 func _opening(at := 0.0, hold := false) -> Node3D:
+	var film = _mount_opening(load("res://scripts/story/opening.gd"))
+	film.start(at, hold)
+	return film
+
+
+func _mount_opening(script: GDScript) -> Node3D:
 	_transitioning = true
 	UI.allow_pause = false
 	UI.controls.set_title_mode(true)
@@ -121,10 +131,9 @@ func _opening(at := 0.0, hold := false) -> Node3D:
 		world.queue_free()
 		world = null
 	screen.modulate.a = 1.0
-	var film = load("res://scripts/story/opening.gd").new()
+	var film = script.new()
 	_cinematic = film
 	view.add_child(film)
-	film.start(at, hold)
 	return film
 
 
@@ -162,8 +171,23 @@ func trigger_merge_cinematic(first: Dictionary, second: Dictionary, merged: Dict
 	await UI.play_film(load("res://scenes/MergeCinematic.tscn").instantiate().setup(first, second, merged))
 
 
-func _begin_adventure() -> void:
-	var film = _opening()
+func _begin_adventure(cover: Control = null) -> void:
+	var film
+	if cover:
+		var script := await wait_for_script("res://scripts/story/opening.gd")
+		film = _mount_opening(script)
+		view.render_target_update_mode = SubViewport.UPDATE_DISABLED
+		await film.prepare_opening(cover)
+		view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+		await get_tree().process_frame
+		cover.set_progress(1.0)
+		await get_tree().process_frame
+		await UI.leave_swirl(cover)
+		UI.controls.release_touch_inputs()
+		# Start the clock and accept skip only once the film is visible.
+		film.start()
+	else:
+		film = _opening()
 	await film.finished
 	await _finish_opening(film)
 

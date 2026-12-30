@@ -774,6 +774,7 @@ func _practice_snapshot() -> Dictionary:
 	for b in st:
 		beasts[b] = {"hp": b.hp, "mp": b.mp, "status": b.status, "slot": b.slot, "st": (st[b] as Dictionary).duplicate(true)}
 	return {"beasts": beasts, "shield": GameState.shield, "trainer_mp": GameState.trainer_mp, "foe_shield": foe_shield, "summoned": summoned,
+		"grand_ready": grand_ready,
 		"flute_used": flute_used, "ally_ring": ally_ring.duplicate(), "foe_ring": foe_ring.duplicate(),
 		"ally_slots": ally_slots.duplicate(), "foe_slots": foe_slots.duplicate(), "result": result}
 
@@ -793,6 +794,7 @@ func _practice_restore(snap: Dictionary) -> void:
 	GameState.trainer_mp = int(snap.get("trainer_mp", GameState.trainer_mp))
 	foe_shield = snap["foe_shield"]
 	summoned = snap["summoned"]
+	grand_ready = snap["grand_ready"]
 	flute_used = snap["flute_used"]
 	ally_ring = snap["ally_ring"]
 	foe_ring = snap["foe_ring"]

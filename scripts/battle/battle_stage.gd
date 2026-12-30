@@ -1,5 +1,6 @@
 extends "res://scripts/battle/battle_base.gd"
 ## Part of battle.gd: the arena, the rings and the guests.
+const StageProps = preload("res://scripts/battle/stage_props.gd")
 
 
 
@@ -134,11 +135,9 @@ func _build_stage() -> void:
 		add_child(mi)
 	if fishing:
 		_fishing_scenery(rng)
-	elif arena:
-		_arena_scenery(rng)
 	elif dark:
 		_indoor_scenery(rng)
-	else:
+	elif not arena and not StageProps.arid(biome):
 		_outdoor_scenery(rng)
 	StageDressing.build(self, rng)
 
@@ -468,6 +467,8 @@ func _outdoor_scenery(rng: RandomNumberGenerator) -> void:
 	for i in 6:
 		var e: Array = trees[rng.randi_range(0, trees.size() - 1)]
 		var name: String = e[0]
+		if name == "stump": # stretched to tree height it reads as a giant cut log
+			name = "dead_tree"
 		var angle := PI + PI * (i + 0.5) / 6.0
 		var radius := rng.randf_range(10.5, 11.5)
 		var x := cos(angle) * radius
@@ -591,6 +592,8 @@ func _fishing_scenery(rng: RandomNumberGenerator) -> void:
 		var name: String = e[0]
 		var angle := PI + PI * (n + 0.5) / 4.0
 		var p2 := Vector3(cos(angle) * 11.5, 0, 1.5 + sin(angle) * 11.5)
+		if name in ["cactus_2", "cactus_3"]:
+			name = "cactus_1"
 		var s4 := VA.fit_scale(name, rng.randf_range(2.2, 3.0))
 		if not by_asset.has(name):
 			by_asset[name] = []
@@ -627,25 +630,6 @@ func _clear_water(col: Color, backdrop := 0.0) -> ShaderMaterial:
 	mat.set_shader_parameter("absorption_strength", 2.7)
 	mat.set_shader_parameter("backdrop_depth", backdrop)
 	return mat
-
-
-func _arena_scenery(rng: RandomNumberGenerator) -> void:
-	var xs := []
-	var bx := []
-	var tx := []
-	var ps := VA.fit_scale("stone_pillar", 4.2)
-	var bs := VA.fit_scale("banner", 3.0)
-	var ts := VA.fit_scale("torch", 1.6)
-	for i in 6:
-		var angle := PI + PI * (i + 0.5) / 6.0
-		var at := Vector3(cos(angle) * 11.5, 0, 1.5 + sin(angle) * 11.5)
-		xs.append(_xf(at + Vector3.UP * (-VA.aabb("stone_pillar").position.y * ps), angle, ps))
-		bx.append(_xf(at + Vector3(cos(angle + 0.1), 0, sin(angle + 0.1)) * 0.7 + Vector3.UP * (-VA.aabb("banner").position.y * bs), angle, bs))
-		if i % 2 == 0:
-			tx.append(_xf(at * Vector3(0.94, 1, 0.94) + Vector3.UP * (-VA.aabb("torch").position.y * ts), angle, ts))
-	_multimesh(VA.mesh("stone_pillar"), xs)
-	_multimesh(VA.mesh("banner"), bx)
-	_multimesh(VA.mesh("torch"), tx)
 
 
 func _indoor_scenery(rng: RandomNumberGenerator) -> void:

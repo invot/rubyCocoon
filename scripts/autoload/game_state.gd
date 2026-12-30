@@ -21,11 +21,11 @@ const LEGACY_SAVE := "user://savegame.json"
 const SAVE_VERSION := 3
 const SLOT_COUNT := 10
 ## The most beasts a trainer can carry: one per slot of the battle ring (see ring.gd). A new trainer has room for
-## BEAST_SLOTS_START; Volt at Sparkwire Electronics adds more as your trainer level grows.
+## BEAST_SLOTS_START, and every arena crest opens one more.
 const PARTY_MAX := 8
 const BEAST_SLOTS_START := 3
-## Trainer levels: earned by beating trainers (on the roads, and up the arena ladder). Each level lets Volt fit one more
-## beast slot (up to 8) and, every other level, one more shield point (up to 4); both still cost crystal shards.
+## Trainer levels: earned by beating trainers (on the roads, and up the arena ladder). Every other level lets Volt fit
+## one more shield point (up to 4), for crystal shards.
 const TRAINER_LEVEL_MAX := 10
 ## shield points every trainer starts with (Volt adds more, up to 4)
 const SHIELD_START := 1
@@ -93,7 +93,9 @@ var shards := 0
 var shards_spent := 0
 var max_shield := 0
 var shield := 0
-## how many beasts you can carry (3 to 8): the slots of your battle ring that are wired up
+## the grand shield: once a battle, it covers every beast of yours against one attack
+var grand_shield := false
+## slots wired up in saves from before crests opened them; party_max() is what counts
 var beast_slots := BEAST_SLOTS_START
 var trainer_level := 1
 var trainer_xp := 0
@@ -277,6 +279,7 @@ func new_game(pname: String, look := {}) -> void:
 	# every trainer starts with one shield point: one blow survived when the middle of your ring falls
 	max_shield = SHIELD_START
 	shield = SHIELD_START
+	grand_shield = false
 	beast_slots = BEAST_SLOTS_START
 	trainer_level = 1
 	trainer_xp = 0
@@ -330,7 +333,7 @@ func replace_beast(old: Beast, new_b: Beast) -> void:
 # ---------------------------------------------------------------- the battle ring
 ## How many beasts you can carry right now.
 func party_max() -> int:
-	return clampi(beast_slots, 1, PARTY_MAX)
+	return clampi(maxi(beast_slots, BEAST_SLOTS_START + crest_count()), 1, PARTY_MAX)
 
 
 ## The party beast standing in a ring slot, or null.
@@ -391,7 +394,7 @@ func ring_move_reason(b: Beast, dest: Dictionary) -> String:
 		var o := beast_at(k)
 		if o == null:
 			if not carried and party.size() >= party_max():
-				return "Your ring has room for %d beasts. Trade places with one of them, or have Volt at Sparkwire Electronics wire up another slot." % party_max()
+				return "Your ring has room for %d beasts. Trade places with one of them, or win another arena crest for one more slot." % party_max()
 			return ""
 		if carried and not Ring.can_hold(o, b.slot):
 			return "%s can't stand on the %s to trade places." % [o.nickname, Ring.slot_name(b.slot)]
@@ -593,13 +596,9 @@ func learn_spell(id: String, forget := "") -> bool:
 	return true
 
 
-## The most shield points and beast slots Volt can fit at your trainer level.
+## The most shield points Volt can fit at your trainer level.
 func shield_cap() -> int:
 	return mini(4, (trainer_level + 2) / 2)
-
-
-func slot_cap() -> int:
-	return mini(PARTY_MAX, 2 + trainer_level)
 
 
 func all_beasts() -> Array:
@@ -1115,7 +1114,7 @@ func save_game(slot := -2, shot: Image = null) -> bool:
 		"crests": crests, "flags": flags, "visited": visited, "map_id": map_id,
 		"pos": [pos.x, pos.y], "facing": [facing.x, facing.y], "last_center": last_center,
 		"seen": seen, "caught": caught, "play_time": play_time, "steps": steps,
-		"eggs": eggs, "shards": shards, "shards_spent": shards_spent, "max_shield": max_shield,
+		"eggs": eggs, "shards": shards, "shards_spent": shards_spent, "max_shield": max_shield, "grand_shield": grand_shield,
 		"beast_slots": beast_slots, "trainer_level": trainer_level, "trainer_xp": trainer_xp, "ladder": ladder, "ladder_roster": 2,
 		"known_spells": known_spells, "trainer_mp": trainer_mp, "single_stones": true,
 		"ring_side": ring_side,
@@ -1497,6 +1496,7 @@ func load_game(slot := -2) -> bool:
 	shards_spent = int(d.get("shards_spent", 0))
 	max_shield = maxi(SHIELD_START, int(d.get("max_shield", 0)))
 	shield = max_shield
+	grand_shield = bool(d.get("grand_shield", false))
 	trainer_level = int(d.get("trainer_level", 1))
 	trainer_xp = int(d.get("trainer_xp", 0))
 	# spells: saves from before them start with none, apart from what the story already taught (learned_<id> flags)

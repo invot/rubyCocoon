@@ -188,6 +188,9 @@ const MAPS := {
 			"10,11": {"pos": [34, 13], "facing": [0, 1]}},
 		"scenery_houses": [{"name": "FrenchMarket", "x": 26, "y": 20, "w": 13, "d": 3, "kind": "market"}],
 		# Low hedges frame the Dune Road approach without canopies hiding the two-tile path.
+		# Past the north edge the road runs on into a wood; tall trees stand across its far end (depth 1..8) so the
+		# sea (open past every side of the quarter) never shows at the end of the path.
+		"exit_woods": {"north": [1, 8]},
 		"rows": [
 			"TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTtt__ttTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT~~",
 			"TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTtt__ttTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT~~",

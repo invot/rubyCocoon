@@ -203,6 +203,7 @@ static func arena_look(town: String, flags: Dictionary, worn := {}) -> Dictionar
 ## Each biome's cliffs (terrain_mesh.gd, terrain.gdshader), after the warm, rounded island cliffs of life-sim games:
 ## "tex" the face's texture (assets/textures/surfaces/cliff_<tex>.png, baked by tools/import/import_cliffs.gd from the cliff
 ## packs in CREDITS.md: "rock" upright grooves, "sandstone" broken blocks, "slate" weathered slabs), "tint" its colour,
+## "face" a rock texture to wear in place of the painted one,
 ## "scale" its repeats per unit along and down the cliff, "flutes" how deeply it stands in upright rounded columns (1 =
 ## the usual), "band" strata laid along it ([colour, strength]), "rugged" how weathered and uneven it is (terrain_mesh.gd _rugged:
 ## lumps, shelves, a spreading foot, a lip of the ground on top; world.gd _cliff_dressing strews fallen rocks, dry grass
@@ -210,7 +211,7 @@ static func arena_look(town: String, flags: Dictionary, worn := {}) -> Dictionar
 ## ground above rolls over the top as a lip of whatever it is (grass, sand...). A town's "cliffs": "walls" are stone
 ## retaining walls instead.
 const CLIFF_LOOKS := {
-	"coast": {"tex": "rock", "tint": "#d8975c", "scale": [0.3, 0.3], "flutes": 1.0, "rugged": 0.45},
+	"coast": {"tex": "rock", "face": "cliff_rock", "tint": "#d8975c", "scale": [0.45, 0.45], "flutes": 1.0, "rugged": 0.45},
 	"quarter": {"tex": "rock", "tint": "#cfa27a", "scale": [0.3, 0.3], "flutes": 0.9, "rugged": 0.3},
 	"island": {"tex": "rock", "tint": "#dc9054", "scale": [0.3, 0.3], "flutes": 1.0, "rugged": 0.45},
 	"reef": {"tex": "rock", "tint": "#cc8a56", "scale": [0.3, 0.3], "flutes": 1.0, "rugged": 0.45},

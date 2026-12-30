@@ -301,12 +301,14 @@ func _build_terrain() -> void:
 			if Shoreline.contains(map, x + 0.5, y + 0.5) and c in [MapGen.SAND, MapGen.SHALLOWS, MapGen.WATER] \
 					and is_zero_approx(Elev.surface(map, Vector2i(x, y))):
 				kind = "sand"
-				if Shoreline.bottom(map, x + 0.5, y + 1.0) < Shoreline.WATER_Y:
+				# The wash can reach an island tile from any side. Its dry part clips against the sand.
+				if map["shoreline"].size() == 5 or Shoreline.bottom(map, x + 0.5, y + 1.0) < Shoreline.WATER_Y:
 					liquid = 1
 			var ground_top := 0.0 if c == MapGen.WALL or puzzle_rocks.has(center) else top
 			# the grass is a pillow Terrain.LIFT above its level (terrain_mesh.gd), and so is the doorstep of a house
-			# standing on it (its door tile, a slab at the house's height); ramps lie on the level itself
-			var lift := (kind in VT.GRASS_LAYERS or (c == MapGen.DOOR and kind == "path" and not _sandy())) \
+			# standing on it (its door tile, a slab at the house's height); ramps lie on the level itself.
+			# A map whose doors open onto their own stairs ("flush_doorsteps") has no slab there: it showed as a lip of soil.
+			var lift: bool = (kind in VT.GRASS_LAYERS or (c == MapGen.DOOR and kind == "path" and not _sandy() and not map.get("flush_doorsteps", false))) \
 				and Elev.ramp_dir(map, Vector2i(x, y)) == Vector2i.ZERO and Elev.diagonal(map, Vector2i(x, y)) == 0
 			lifts[x + y * w] = 1 if lift else 0
 			# (a building's ground rises with its lawn, but holds a firm plinth edge against lower ground, not turf)
@@ -404,8 +406,6 @@ func _build_bridges() -> void:
 	var ornate := {}
 	var rise := float(map.get("bridge_rise", 0.0))
 	var camber := float(map.get("bridge_camber", 0.0))
-	# pale cut stone, the temple's own, with a little moss on its rails and none climbing from the water
-	var stone := VBld.ruin_stone("stone", Color("#f2ead8"), 0.15, 0.0, -10.0)
 	for r in map.get("ornate_bridges", []):
 		var x0 := int(r[0])
 		var y0 := int(r[1])
@@ -417,7 +417,6 @@ func _build_bridges() -> void:
 		var ground := _lift(Vector2i(x0, y0))
 		var mi := MeshInstance3D.new()
 		mi.mesh = TempleProps.ornate_bridge(bw, bd, camber, rise)
-		mi.material_override = stone
 		mi.position = Vector3(x0 + bw / 2.0, ground + 0.03 + rise, y0 + bd / 2.0)
 		add_child(mi)
 		if rise <= 0.0:
@@ -430,7 +429,6 @@ func _build_bridges() -> void:
 		for e: int in [-1, 1]:
 			var flight := MeshInstance3D.new()
 			flight.mesh = TempleProps.ornate_bridge_steps(bd, rise, BRIDGE_RUN, BRIDGE_TREADS)
-			flight.material_override = stone
 			flight.position = Vector3(x0 if e < 0 else x0 + bw, ground + 0.03, y0 + bd / 2.0)
 			flight.rotation.y = PI if e < 0 else 0.0
 			add_child(flight)
@@ -494,6 +492,16 @@ func _build_backdrop() -> void:
 	var rocks: Array = biome["rocks"]
 	var by_asset := {}
 	var taken := {}
+	# a map's "exit_woods": {side: [from, to]} stands a wood across the far end of that side's road out, past the map's
+	# edge (tidewater's Dune Road approach), so the road's end is hidden; these trees are kept clear of the road filter
+	var exit_woods: Dictionary = map.get("exit_woods", {})
+	var wood_cols := {}
+	for side: String in exit_woods:
+		var cols := {}
+		for t: Vector2i in map.get("openings", {}).get(side, []):
+			cols[t.x if side in ["north", "south"] else t.y] = true
+		wood_cols[side] = cols
+	var by_wood := {}
 	# where the ring's trees stand: none beside another (see _tree_near)
 	var stood := {}
 	# the open desert's ring: dry grass tufts only (see the sand branch below)
@@ -515,6 +523,15 @@ func _build_backdrop() -> void:
 				continue
 			var depth := maxi(maxi(-tx, tx - iw + 1), maxi(-tz, tz - ih + 1))
 			var edge := MapGen.get_t(map, clampi(tx, 0, iw - 1), clampi(tz, 0, ih - 1))
+			if not exit_woods.is_empty():
+				var side := "north" if tz < 0 else ("south" if tz >= ih else ("west" if tx < 0 else "east"))
+				if exit_woods.has(side):
+					var span: Array = exit_woods[side]
+					var along := tx if side in ["north", "south"] else tz
+					if depth >= int(span[0]) and depth <= int(span[1]) and wood_cols.get(side, {}).has(along):
+						var cw := Vector3(tx + 0.5 + rng.randf_range(-0.22, 0.22), _lift(Vector2i(tx, tz)), tz + 0.5 + rng.randf_range(-0.22, 0.22))
+						_ring_tree(by_wood, trees, cw, rng, 2.6, 4.2, depth <= 2)
+						continue
 			if edge in [MapGen.WATER, MapGen.LAVA, MapGen.BRIDGE]:
 				continue
 			# an exit: the road leads on, clear
@@ -588,6 +605,8 @@ func _build_backdrop() -> void:
 			if not overlaps:
 				clear.append(xf)
 		_multimesh(VA.mesh(String(name).trim_suffix(SHADOWLESS)), clear, null, not String(name).ends_with(SHADOWLESS), VA.WIND_CULL_MARGIN)
+	for name in by_wood:
+		_multimesh(VA.mesh(String(name).trim_suffix(SHADOWLESS)), by_wood[name], null, not String(name).ends_with(SHADOWLESS), VA.WIND_CULL_MARGIN)
 	for variant in 2:
 		if not ring_dry[variant].is_empty():
 			_multimesh(VA.dry_grass(variant), ring_dry[variant], null, false, VA.WIND_CULL_MARGIN)

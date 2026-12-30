@@ -507,64 +507,139 @@ static func _shaft() -> Texture2D:
 	return _shaft_tex
 
 
-## An ornate stone bridge `span_len` tiles long and `wide` across, running along x (its middle at the origin, its deck at
-## y = 0): a paved deck on a low arch, and balustrades of little columns under a capped rail, ending in a newel post
-## at each corner. Its deck arches `camber` at its crown when it is, the balustrades following it. With `drop` (how far
-## its ends stand above the ground) an open arch springs from an abutment at either end and rises under the crown,
-## the deck a thin span over it; without, a shallow slab lies on the ground.
-static func ornate_bridge(span_len: int, wide: int, camber := 0.0, drop := 0.0) -> ArrayMesh:
+## The Temple of Tides crossing, built in continuous strips. The crown, kerbs and handrails
+## follow the same curve as the walkers. The arch below has its own elliptical profile.
+const Shapes = preload("res://scripts/gfx/boat_shapes.gd")
+const LIMESTONE := Color("#fff4dc")
+const SANDSTONE := Color("#dfb985")
+const LAGOON := Color("#317d81")
+const CELADON := Color("#6ed3bd")
+const GILT := Color("#f3b755")
+
+static func _bridge_kit() -> VBld.Kit:
 	var k := VBld.Kit.new()
+	k.material_overrides["limestone"] = VBld.ruin_stone("stone", Color.WHITE, 0.10, 0.0, -10.0)
+	return k
+
+
+static func ornate_bridge(span_len: int, wide: int, camber := 0.0, drop := 0.0) -> ArrayMesh:
+	var k := _bridge_kit()
 	var hl := span_len / 2.0
 	var hw := wide / 2.0
-	var pale := Color("#e6dccb")
-	var warm := Color("#d4c4a6")
-	var ring := pale.darkened(0.12)
-	# the deck, a shade warmer down its middle, laid in short lengths so the arch reads as a curve; under it, the open
-	# arch: solid down past the ground at the abutments, its underside rising to just under the crown
-	var segs := maxi(span_len * 12, 16)
-	var foot := -drop - 0.4
-	var abut := 0.35 / span_len
-	for i in segs:
-		var xa := -hl + span_len * float(i) / segs
-		var xb := -hl + span_len * float(i + 1) / segs
-		var u := (float(i) + 0.5) / segs
-		var top := bridge_deck_height(camber, u)
-		var under := -0.13
-		if drop > 0.0:
-			under = foot
-			var t := (u - abut) / (1.0 - 2.0 * abut)
-			if t > 0.0 and t < 1.0:
-				# a round-headed arch: its underside a half ellipse to 0.28 under the deck's crown
-				under = foot + (camber - 0.28 - foot) * sqrt(1.0 - pow(2.0 * t - 1.0, 2.0))
-				under = minf(under, top - 0.22)
-				# the ring of arch stones round the opening, standing a little proud of either face
-				k.box("color", Vector3((xa + xb) / 2.0, under + 0.07, 0), Vector3(xb - xa + 0.02, 0.14, wide + 0.18), ring)
-		k.box("color", Vector3((xa + xb) / 2.0, (top + under) / 2.0, 0), Vector3(xb - xa + 0.02, top - under, wide + 0.1), pale)
-		k.box("color", Vector3((xa + xb) / 2.0, top - 0.005, 0), Vector3(xb - xa + 0.01, 0.02, wide - 0.6), warm)
-	if drop <= 0.0:
-		# a flat bridge's shallow arch courses under it
-		for i in 4:
-			var span := span_len - 0.6 * i
-			k.box("color", Vector3(0, -0.22 - 0.12 * i, 0), Vector3(span, 0.14, wide - 0.1), pale.darkened(0.06 * (i + 1)), true)
-	# balustrades: base, columns, capped rail, all following the deck
+	var deck := []
+	var soffit := []
+	var arch := []
+	var segs := maxi(span_len * 4, 12)
+	var foot := -drop - 0.36
+	var radius := hl - 0.36
+	# Sample by angle to keep the arch smooth even at the almost vertical springing points.
+	for i in range(-1, segs + 2):
+		var angle := PI * clampf(float(i) / segs, 0.0, 1.0)
+		var x := -radius * cos(angle)
+		if i < 0 or i > segs:
+			x = -hl if i < 0 else hl
+		var y := bridge_deck_height(camber, (x + hl) / span_len)
+		var under := foot + (camber - 0.34 - foot) * sin(angle)
+		if drop <= 0.0:
+			under = y - 0.24
+		deck.append(Vector3(x, y, 0))
+		soffit.append(Vector3(x, under, 0))
+		if i >= 0 and i <= segs:
+			arch.append(Vector3(x, under, 0))
+	var floor_rows := []
+	var ceiling := []
+	for i in deck.size():
+		var row := []
+		for z: float in [-hw, -hw + 0.28, -hw + 0.34, hw - 0.34, hw - 0.28, hw]:
+			row.append(deck[i] + Vector3.BACK * z)
+		floor_rows.append(row)
+		ceiling.append([soffit[i] - Vector3.BACK * hw, soffit[i] + Vector3.BACK * hw])
+	var paving := func(_i: int, j: int) -> Color:
+		if j == 1 or j == 3:
+			return CELADON
+		return LIMESTONE if j != 2 else Color("#f6d5a1")
+	Shapes.grid(k, "limestone", floor_rows, paving, func(_p): return Vector3.UP)
+	Shapes.grid(k, "limestone", ceiling, Color("#b4977e"), func(_p): return Vector3.DOWN)
 	for s: int in [-1, 1]:
-		var z := s * (hw - 0.08)
-		for i in segs:
-			var xa := -hl + span_len * float(i) / segs
-			var xb := -hl + span_len * float(i + 1) / segs
-			var b := bridge_deck_height(camber, (float(i) + 0.5) / segs)
-			k.box("color", Vector3((xa + xb) / 2.0, b + 0.07, z), Vector3(xb - xa + 0.02, 0.14, 0.2), pale)
-			k.box("color", Vector3((xa + xb) / 2.0, b + 0.55, z), Vector3(xb - xa + 0.02, 0.1, 0.24), pale.lightened(0.08))
-		var n := int(span_len * 3)
-		for i in n + 1:
-			var x := -hl + float(i) * span_len / n
-			k.box("color", Vector3(x, bridge_deck_height(camber, float(i) / n) + 0.32, z), Vector3(0.09, 0.36, 0.09), pale.lightened(0.05))
-		for e: int in [-1, 1]:
-			var c := Vector3(e * (hl + 0.05), 0, z)
-			k.box("color", c + Vector3(0, 0.38, 0), Vector3(0.32, 0.76, 0.32), pale)
-			k.box("color", c + Vector3(0, 0.8, 0), Vector3(0.38, 0.08, 0.38), pale.lightened(0.08))
-			k.box("color", c + Vector3(0, 0.92, 0), Vector3(0.22, 0.16, 0.22), pale.lightened(0.04))
+		var out := Vector3.BACK * s
+		var wall := []
+		for i in deck.size():
+			wall.append([soffit[i] + out * hw, deck[i] + out * hw])
+		Shapes.grid(k, "limestone", wall, SANDSTONE, func(_p): return out)
+		var end := 0 if s < 0 else deck.size() - 1
+		Shapes.grid(k, "limestone", [ceiling[end], [floor_rows[end].front(), floor_rows[end].back()]],
+			SANDSTONE, func(_p): return Vector3.RIGHT * s)
+		if drop > 0.0:
+			_arch_border(k, arch, out, hw)
+		_balustrade(k, hl, hw, camber, drop, s)
 	return k.mesh()
+
+
+## Dressed arch stones bevel back into the wall on both edges, with a slim green glaze above.
+static func _arch_border(k: VBld.Kit, arch: Array, out: Vector3, hw: float) -> void:
+	var rows := []
+	var glaze := []
+	for i in arch.size():
+		var tangent: Vector3 = arch[mini(i + 1, arch.size() - 1)] - arch[maxi(0, i - 1)]
+		var up := Vector3(-tangent.y, tangent.x, 0).normalized()
+		var a: Vector3 = arch[i] + out * hw
+		rows.append([a, a + out * 0.05 + up * 0.035, a + out * 0.05 + up * 0.17, a + up * 0.21])
+		glaze.append(a + up * 0.22)
+	var voussoirs := func(i: int, _j: int) -> Color:
+		return LIMESTONE if (i / 2) % 2 == 0 else Color("#f0d8ae")
+	Shapes.grid(k, "limestone", rows, voussoirs, func(_p): return out)
+	Shapes.tube(k, "color", glaze, 0.024, LAGOON, 6)
+
+
+static func _balustrade(k: VBld.Kit, hl: float, hw: float, camber: float, drop: float, s: int) -> void:
+	var z := s * (hw - 0.075)
+	var base := []
+	var rail := []
+	var trim := []
+	for i in 13:
+		var u := i / 12.0
+		var p := Vector3(lerpf(-hl, hl, u), bridge_deck_height(camber, u), z)
+		base.append(p + Vector3.UP * 0.025)
+		rail.append(p + Vector3.UP * 0.535)
+		trim.append(p + Vector3(0, 0.51, s * 0.069))
+	Shapes.tube(k, "limestone", base, 0.107, LIMESTONE, 6)
+	Shapes.tube(k, "color", rail, 0.08, LAGOON, 6)
+	Shapes.tube(k, "color", trim, 0.016, GILT, 4)
+	# Short, turned stone spindles leave a clear view through to the water.
+	var count := maxi(4, roundi(hl * 5))
+	for i in range(1, count):
+		var u := float(i) / count
+		var p := Vector3(lerpf(-hl, hl, u), bridge_deck_height(camber, u), z)
+		Shapes.lathe(k, "limestone", p, [Vector2(0.075, 0.07), Vector2(0.048, 0.2),
+			Vector2(0.048, 0.39), Vector2(0.075, 0.53)], LIMESTONE, 6)
+	for e in [-1, 1]:
+		_bridge_post(k, Vector3(e * hl, 0, z), drop)
+	# A little scallop shell at the centre of each rail.
+	var hub := Vector3(0, camber + 0.29, z + s * 0.08)
+	k.blob("color", hub, Vector3(0.213, 0.213, 0.054), LAGOON, 8, 4)
+	Shapes.circle(k, "color", hub, Vector3.BACK, 0.213, 0.022, GILT, 8)
+	for i in range(-2, 3):
+		var a := i * 0.36
+		var root := hub + Vector3(0, -0.10, s * 0.05)
+		var tip := root + Vector3(sin(a), cos(a), 0) * (0.25 - absf(i) * 0.022)
+		Shapes.tube(k, "color", [root, root.lerp(tip, 0.8), tip], [0.014, 0.043, 0.02], Color("#ffdaa0"), 4)
+	k.blob("color", hub + Vector3(0, -0.092, s * 0.078), Vector3.ONE * 0.045, Color.WHITE, 6, 4)
+
+
+## A pearl nestled in a flared celadon cup at each landing, on a column that stands on the ground `drop` below the deck.
+static func _bridge_post(k: VBld.Kit, p: Vector3, drop := 0.0) -> void:
+	if drop > 0.0:
+		# (the foot runs on down past the ground, so it stands firm where the bank falls away)
+		var foot := -drop - 0.03
+		Shapes.lathe(k, "limestone", p, [Vector2(0.25, foot - 0.45), Vector2(0.25, foot + 0.12),
+			Vector2(0.17, foot + 0.18), Vector2(0.17, -0.17), Vector2(0.21, -0.11)], LIMESTONE, 8)
+		for y: float in [foot + 0.19, -0.14]:
+			Shapes.circle(k, "color", p + Vector3.UP * y, Vector3.UP, 0.19, 0.018, GILT, 8)
+	Shapes.lathe(k, "limestone", p, [Vector2(0.19, -0.12), Vector2(0.19, 0.08), Vector2(0.124, 0.16),
+		Vector2(0.12, 0.47), Vector2(0.17, 0.59)], LIMESTONE, 8)
+	Shapes.lathe(k, "color", p, [Vector2(0.164, 0.555), Vector2(0.193, 0.61), Vector2(0.085, 0.666)], LAGOON, 8)
+	Shapes.circle(k, "color", p + Vector3.UP * 0.555, Vector3.UP, 0.17, 0.018, GILT, 8)
+	k.blob("color", p + Vector3.UP * 0.745, Vector3.ONE * 0.134, Color("#fff2ca"), 8, 5)
 
 
 ## How far a bridge's deck stands above its ends, `u` across it (0..1 from its west end): `camber` at the crown, none at
@@ -577,12 +652,15 @@ static func bridge_deck_height(camber: float, u: float) -> float:
 ## the bridge's `wide` tiles across, dropping `rise` from the deck (at x = 0) to the ground at x = `run` (turned for the
 ## other end).
 static func ornate_bridge_steps(wide: int, rise: float, run: int, treads: int) -> ArrayMesh:
-	var k := VBld.Kit.new()
-	var pale := Color("#e6dccb")
+	var k := _bridge_kit()
 	var depth := 1.0 / treads
 	for i in run * treads:
 		var top := rise * (1.0 - float(i) / (run * treads))
-		k.box("color", Vector3((i + 0.5) * depth, top / 2.0, 0), Vector3(depth + 0.005, top, wide + 0.1), pale)
+		var c := Vector3((i + 0.5) * depth, 0, 0)
+		Shapes.slab(k, "limestone", c - Vector3.UP * 0.09, Vector2(depth + 0.02, wide + 0.015),
+			top + 0.035, 0.04, 0.015, SANDSTONE, 1)
+		Shapes.slab(k, "limestone", c + Vector3.UP * (top - 0.08), Vector2(depth + 0.07, wide + 0.095),
+			0.08, 0.05, 0.02, LIMESTONE, 1)
 	return k.mesh()
 
 

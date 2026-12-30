@@ -34,12 +34,12 @@ const TrainerCell = preload("res://scripts/story/trainer_cell.gd")
 const MapGen = preload("res://scripts/world/map_gen.gd")
 const MapLoader = preload("res://scripts/world/map_loader.gd")
 const WorldDB = preload("res://scripts/data/world_db.gd")
-const GEAR_LOOK := {"skin": "#e8c0a0", "hair": "#d8d8e0", "shirt": "#1a1a22", "pants": "#1a1a22", "hat": "#2a2a2a", "outfit": "coat"}
-const ENGINEER_LOOK := {"skin": "#bc8868", "hair": "#49332d", "shirt": "#d6ae58", "pants": "#455469", "outfit": "apron", "glasses": false}
-## Gearheart's staff besides Mara: a foreman in a hard hat and a clerk
+## Office suits use the chest attachment so the tie follows each speaking gesture.
+const GEAR_LOOK := {"skin": "#e8c0a0", "hair": "#d8d8e0", "shirt": "#252638", "tie": "#ce2836", "hairdo": 1}
+const ENGINEER_LOOK := {"skin": "#bc8868", "hair": "#49332d", "shirt": "#235455", "tie": "#e0a23e", "hairdo": 5, "body": "female"}
 const STAFF_LOOKS := [
-	{"skin": "#e0b890", "hair": "#2a2420", "shirt": "#5a6a80", "pants": "#2e3440", "outfit": "uniform", "hat": "#d8a838"},
-	{"skin": "#8a5a40", "hair": "#1a1414", "shirt": "#c8c0b0", "pants": "#3a3a48", "body": "female"},
+	{"skin": "#e0b890", "hair": "#2a2420", "shirt": "#34476a", "tie": "#942a41", "hairdo": 0},
+	{"skin": "#8a5a40", "hair": "#1a1414", "shirt": "#63394d", "tie": "#deaa5c", "hairdo": 4, "body": "female"},
 ]
 ## the other captives (Lio, Bea and Orin wear TrainerCell.LOOKS): trainers in travelling clothes, packs on
 const CAPTIVE_LOOKS := [
@@ -99,9 +99,9 @@ const HUD_HOLD := 4.0
 ## how long B (Esc, Start) is held to skip the film; let go sooner than TAP and B turned the page instead
 const SKIP_HOLD := 1.0
 const TAP := 0.35
-## Where everyone stands in the office: Gearheart on the rug's east side, his staff in a huddle facing him.
+## Matt stands opposite the seated staff. Leave the south end clear for the lift.
 const GEAR_AT := Vector3(4.4, 0, 0.6)
-const STAFF_AT := [Vector3(1.5, 0, -0.6), Vector3(1.1, 0, 0.9), Vector3(1.7, 0, 2.3)]
+const STAFF_AT := [Vector3(1.15, 0, -0.85), Vector3(1.15, 0, 0.6), Vector3(1.15, 0, 2.05)]
 ## the steel door in the office's east wall, and the freight warehouse behind it: its far (east) wall, how far its
 ## long walls stand from the aisle (DOOR_Z), its eaves and ridge, the trainers' cages either side of the aisle, the
 ## beasts' cages in a row across the far end
@@ -123,10 +123,11 @@ const GEAR_SPEED := 1.25
 ## the staff head for the lift as the meeting ends, each a moment after the last, and stand side by side in its car
 ## (STAFF_SLOTS: across it from its middle) facing out; its doors slide open as they reach it and shut on them
 const STAFF_GO := 25.0
-const STAFF_SPEED := 1.6
+const STAFF_SPEED := 1.95
+var meeting_chairs: Array[Node3D] = []
 const STAFF_SLOTS := [-0.6, 0.0, 0.6]
 const LIFT_AT := Vector3(5.0, 0, 8.1)
-const LIFT_OPEN := 29.2
+const LIFT_OPEN := 28.4
 const LIFT_SHUT := 32.2
 ## when the steel door slides open
 const DOOR_OPEN := 39.1
@@ -221,6 +222,8 @@ func start(at := 0.0, hold := false) -> void:
 
 
 func _exit_tree() -> void:
+	if is_instance_valid(UI.top_bar):
+		UI.top_bar.dismiss("film")
 	if is_instance_valid(overlay):
 		overlay.queue_free()
 	if is_instance_valid(UI.controls):
@@ -384,8 +387,13 @@ func _show_dialogue(beat: Array) -> void:
 	overlay.move_child(dialogue, 0)
 
 
+## Build the first shot under New Game's cover without advancing the film.
+func prepare_opening(cover: Control) -> void:
+	await _change_scene("tower", cover)
+
+
 ## Out with the set that's standing and up with the next, in the dark: the cut is always made on a black screen.
-func _change_scene(which: String) -> void:
+func _change_scene(which: String, cover: Control = null) -> void:
 	loading = true
 	_scene = which
 	_beat = -1
@@ -412,7 +420,7 @@ func _change_scene(which: String) -> void:
 	add_child(stage)
 	match which:
 		"tower":
-			_build_tower()
+			await _build_tower(cover)
 			# (the music stops dead as he steps into the warehouse, see _reveal_sounds)
 			Sfx.music("crypt" if elapsed < INSIDE else "")
 			Sfx.ambience("machines")
@@ -598,7 +606,10 @@ func _environment() -> void:
 
 
 # ================================================================ the office, by night
-func _build_tower() -> void:
+func _build_tower(cover: Control) -> void:
+	if cover:
+		cover.set_progress(0.2)
+		await get_tree().process_frame
 	_environment()
 	camera = Camera3D.new()
 	camera.fov = 43
@@ -620,7 +631,10 @@ func _build_tower() -> void:
 	_office_furniture()
 	_lift(LIFT_AT)
 	_steel_door()
-	_freight_room()
+	if cover:
+		cover.set_progress(0.4)
+		await get_tree().process_frame
+	await _freight_room(cover)
 	# the pool of light over the rug, where the staff gather, from the big lamp hung over it
 	_hanging_lamp(Vector3(2.4, 4.7, 0.8), 6.0, "#ffe2c4", 0.62)
 	spot = SpotLight3D.new()
@@ -634,10 +648,38 @@ func _build_tower() -> void:
 	spot.shadow_enabled = true
 	stage.add_child(spot)
 	# Gearheart addressing his staff, the staff in a huddle before him
-	_person("gear", GEAR_LOOK, GEAR_AT, Vector2i(-1, 0))
-	_person("mara", ENGINEER_LOOK, STAFF_AT[0], Vector2i(1, 0))
+	_meeting_person("gear", GEAR_LOOK, GEAR_AT, Vector2i(-1, 0))
+	_meeting_person("mara", ENGINEER_LOOK, STAFF_AT[0], Vector2i(1, 0))
 	for i in STAFF_LOOKS.size():
-		_person("staff%d" % i, STAFF_LOOKS[i], STAFF_AT[i + 1], Vector2i(1, 0))
+		if cover:
+			cover.set_progress(0.8 + 0.15 * i / STAFF_LOOKS.size())
+			await get_tree().process_frame
+		_meeting_person("staff%d" % i, STAFF_LOOKS[i], STAFF_AT[i + 1], Vector2i(1, 0))
+
+
+func _meeting_person(key: String, look: Dictionary, pos: Vector3, face: Vector2i) -> void:
+	var suit := look.merged({"outfit": "suit", "pants": look.shirt, "vest": look.shirt,
+		"shoes": "#211c24", "shoe_trim": "#302935"})
+	var actor := _person(key, suit, pos, face)
+	if key != "gear":
+		Person.set_pose(actor, "sit", 0.37, true)
+
+
+func _meeting_table() -> void:
+	# Two inset pedestals keep the seated actors' knees clear.
+	for z in [-0.8, 2.0]:
+		_box(Vector3(2.65, 0.345, z), Vector3(0.92, 0.63, 0.24), "#462724", false, "furniture_wood")
+	_box(Vector3(2.65, 0.66, 0.6), Vector3(1.87, 0.035, 4.21), BRASS)
+	_box(Vector3(2.65, 0.725, 0.6), Vector3(1.92, 0.10, 4.26), "#80462e", false, "furniture_wood")
+	meeting_chairs.clear()
+	for at: Vector3 in STAFF_AT:
+		var chair := _piece("kk_chair_A", at + Vector3.UP * 0.03, 0.86, PI / 2)
+		meeting_chairs.append(chair)
+		# Quarterly reports in leather folders.
+		_box(Vector3(2.15, 0.785, at.z), Vector3(0.62, 0.02, 0.47), "#203346")
+		_box(Vector3(2.14, 0.8, at.z), Vector3(0.53, 0.01, 0.39), "#f6e6c9")
+		for line in 4:
+			_box(Vector3(2.31 - line * 0.065, 0.807, at.z), Vector3(0.018, 0.004, 0.27), "#536576")
 
 
 ## The floor (Gearheart's office is wood with a red rug, as when the hero comes back for the captives), the ceiling,
@@ -796,6 +838,7 @@ func _gear(at: Vector3, radius: float, teeth: int, speed: float) -> void:
 ## table, and crates of "freight" under neon along the sides (clear of the staff's way to the lift and of Gearheart's
 ## to the steel door).
 func _office_furniture() -> void:
+	_meeting_table()
 	_box(Vector3(0, 0.5, -4.7), Vector3(3.6, 1.0, 1.2), "#4a2e22", false, "furniture_wood")
 	_box(Vector3(0, 1.04, -4.7), Vector3(3.8, 0.08, 1.35), "#6a4430", false, "furniture_wood")
 	_box(Vector3(0, 0.5, -4.08), Vector3(3.0, 0.7, 0.04), "#5c3a2a", false, "furniture_wood")
@@ -861,7 +904,7 @@ func _steel_door() -> void:
 ## its far end, and hard white lamps hung low over the aisle. Rusted iron cages stand either side of the aisle, a
 ## trainer in each; across the far end their beasts sit in smaller cages on pallets. The game's own crates, barrels,
 ## racks and boxes fill the rest, with shipping containers along the walls.
-func _freight_room() -> void:
+func _freight_room(cover: Control) -> void:
 	var mid := (DOOR_X + ROOM_END) / 2.0
 	var span := ROOM_END - DOOR_X
 	_box(Vector3(mid, -0.25, DOOR_Z), Vector3(span, 0.5, HALF * 2.0 + 0.6), "#7a7b7e", false, "floor_stone")
@@ -882,6 +925,9 @@ func _freight_room() -> void:
 		[1, CAPTIVE_LOOKS[0], "kneel", 0.0], [3, CAPTIVE_LOOKS[1], "", 0.0], [5, CAPTIVE_LOOKS[2], "kneel", 0.0],
 	]
 	for i in who.size():
+		if cover:
+			cover.set_progress(0.45 + 0.15 * i / who.size())
+			await get_tree().process_frame
 		var cell: Vector3 = cells[who[i][0]]
 		var front := -signf(cell.z - DOOR_Z)
 		var standing: bool = String(who[i][2]) == ""
@@ -892,6 +938,9 @@ func _freight_room() -> void:
 	# the beasts, each in a small cage on a pallet: Embit, Clawlet, Tadlet, Grubbit, Berrypuff, the captives' partners
 	var races := [0, 24, 27, 12, 36]
 	for i in TUBE_ZS.size():
+		if cover:
+			cover.set_progress(0.6 + 0.15 * i / TUBE_ZS.size())
+			await get_tree().process_frame
 		_beast_crate(Vector3(TUBE_X, 0, TUBE_ZS[i]), races[i])
 	_warehouse_goods()
 	# Soft white pools from the lamps hung over the aisle, and one over the beasts; all off until the
@@ -1359,12 +1408,12 @@ func _camera_shot(shot: String, progress: float) -> void:
 			target = GEAR_AT + Vector3(0, 2.0, -0.2)
 		"staff":
 			# over Gearheart's shoulder, on Mara and the others, the gears turning behind them
-			pos = Vector3(6.6, 2.0, -1.7).lerp(Vector3(6.2, 1.95, -1.5), progress)
-			target = Vector3(1.3, 2.0, 0.9)
+			pos = Vector3(6.6, 2.65, -2.3).lerp(Vector3(6.2, 2.5, -2.1), progress)
+			target = Vector3(1.3, 1.68, 0.6)
 		"plan":
 			# from the front of the room: the briefing under the lamp, the sign and the city behind
-			pos = Vector3(1.0, 2.3, 7.6).lerp(Vector3(1.6, 2.2, 7.0), progress)
-			target = Vector3(3.2, 2.5, -2.0)
+			pos = Vector3(6.95, 2.85, 5.9).lerp(Vector3(6.8, 2.7, 5.4), progress)
+			target = Vector3(2.6, 1.94, 0.6)
 		"leave":
 			# from by the desk, as the staff file out to the lift
 			pos = Vector3(-2.6, 2.5, -3.2).lerp(Vector3(-2.0, 2.4, -3.0), progress)
@@ -1606,25 +1655,32 @@ func _staff_frame() -> void:
 		var from: Vector3 = STAFF_AT[i]
 		var slot := LIFT_AT + Vector3(float(STAFF_SLOTS[i]), 0, 1.1)
 		var door := Vector3(slot.x, 0, LIFT_AT.z - 0.6)
-		var go := maxf(0.0, elapsed - STAFF_GO - i * 0.4) * STAFF_SPEED
-		var first := from.distance_to(door)
-		var second := door.distance_to(slot)
-		var way := Vector3(1, 0, 0)
-		if go <= first:
-			way = door - from
-			person.position = from + way.normalized() * go
-		elif go <= first + second:
+		# Push the chairs back together, then file out nearest first along the open aisle.
+		var rise := elapsed - STAFF_GO
+		meeting_chairs[i].position.x = from.x - 0.85 * smoothstep(0.0, 0.45, rise)
+		Person.set_pose(person, "sit" if rise < 0.0 else "", 0.37, preview)
+		var go := maxf(0.0, rise - 0.45 - (STAFF_AT.size() - 1 - i) * 0.18) * STAFF_SPEED
+		var corner := Vector3(from.x, 0, 3.1)
+		var first := from.distance_to(corner)
+		var second := first + corner.distance_to(door)
+		var total := second + door.distance_to(slot)
+		var way := GEAR_AT - from
+		if go <= 0.0:
+			person.position = from
+		elif go <= first:
+			way = corner - from
+			person.position = from.move_toward(corner, go)
+		elif go <= second:
+			way = door - corner
+			person.position = corner.move_toward(door, go - first)
+		elif go < total:
 			way = slot - door
-			person.position = door + way.normalized() * (go - first)
+			person.position = door.move_toward(slot, go - second)
 		else:
 			way = Vector3(0, 0, -1)
 			person.position = slot
-		var walking := go > 0.0 and go < first + second
-		if go > 0.0:
-			var body: Node3D = person.get_node("Body")
-			body.set_meta("yaw_to", atan2(way.x, way.z))
-			if preview:
-				body.rotation.y = atan2(way.x, way.z)
+		Person.face_yaw(person, atan2(way.x, way.z), not preview and go > 0.0)
+		var walking := go > 0.0 and go < total
 		Person.animate(person, Person.phase_for(go, STAFF_SPEED), STAFF_SPEED if walking else 0.0, elapsed)
 
 

@@ -56,6 +56,10 @@ const STEP := Color("#ecd2a2")
 const TEAL := Color("#7fe8d0")
 ## the banners and pennants, level by level: emerald, sapphire, amethyst, ruby, topaz
 const JEWELS := [Color("#2f9e6e"), Color("#3264bc"), Color("#8a4cb8"), Color("#c8344c"), Color("#e8a632")]
+## the braziers' fire (TempleLights.fire): a warm orange drop with a golden heart
+const FIRE_OUTER := Color("#ff7a2e")
+const FIRE_INNER := Color("#ffd37a")
+const FIRE_GLOW := 2.2
 
 static var _cache := {}
 static var _shrines := {}
@@ -137,7 +141,8 @@ static func dressing(map: Dictionary, spec: Dictionary) -> Node3D:
 		inner.add_child(mi)
 	var flames := []
 	for at: Vector3 in parts["fires"]:
-		for f in _flame(at):
+		# (the fire's foot down among the coals: TempleLights' shared two-tone flame, in the braziers' warm colours)
+		for f in TempleLights.fire(at + Vector3(0, -0.06, 0), 0.32, FIRE_OUTER, FIRE_INNER, FIRE_GLOW):
 			inner.add_child(f)
 			flames.append(f)
 	if parts.has("light"):
@@ -145,61 +150,6 @@ static func dressing(map: Dictionary, spec: Dictionary) -> Node3D:
 		inner.add_child(l)
 	root.ready.connect(func(): _settle(root, inner, flames))
 	return root
-
-
-static var _flame_mats: Array[StandardMaterial3D] = []
-static var _flame_mesh: ArrayMesh
-
-
-## A flame's drop, a unit tall from its foot: round below, drawn up to a soft point.
-static func _drop() -> ArrayMesh:
-	var prof := [Vector2(0.0, 0.0), Vector2(0.3, 0.06), Vector2(0.48, 0.22), Vector2(0.48, 0.4), Vector2(0.36, 0.6),
-		Vector2(0.2, 0.8), Vector2(0.07, 0.94), Vector2(0.0, 1.0)]
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var sides := 10
-	for i in sides:
-		var a0 := TAU * i / sides
-		var a1 := TAU * (i + 1) / sides
-		for j in prof.size() - 1:
-			var p: Vector2 = prof[j]
-			var q: Vector2 = prof[j + 1]
-			var v00 := Vector3(cos(a0) * p.x, p.y, sin(a0) * p.x)
-			var v10 := Vector3(cos(a1) * p.x, p.y, sin(a1) * p.x)
-			var v01 := Vector3(cos(a0) * q.x, q.y, sin(a0) * q.x)
-			var v11 := Vector3(cos(a1) * q.x, q.y, sin(a1) * q.x)
-			# (clockwise seen from outside: the front faces)
-			for v in [v00, v11, v01, v00, v10, v11]:
-				st.set_normal(Vector3(v.x, 0.3, v.z).normalized())
-				st.add_vertex(v)
-	return st.commit()
-
-
-## A brazier's fire at `at` (the top of its coals): a soft orange drop with a golden heart, glowing (no light of its own).
-static func _flame(at: Vector3) -> Array:
-	if _flame_mats.is_empty():
-		for c in [Color("#ff7a2e"), Color("#ffd37a")]:
-			var m := StandardMaterial3D.new()
-			m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-			m.albedo_color = c
-			m.emission_enabled = true
-			m.emission = c
-			m.emission_energy_multiplier = 2.2
-			_flame_mats.append(m)
-		_flame_mesh = _drop()
-	var out := []
-	for i in 2:
-		var size := 0.32 if i == 0 else 0.18
-		var f := MeshInstance3D.new()
-		f.name = "Flame"
-		f.mesh = _flame_mesh
-		f.material_override = _flame_mats[i]
-		f.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		# (its foot down among the coals; the golden heart a little forward and up in it)
-		f.position = at + (Vector3(0, -0.06, 0) if i == 0 else Vector3(0, 0.04, 0.08))
-		f.scale = Vector3(size, size * 1.9, size)
-		out.append(f)
-	return out
 
 
 ## Once the story object stands on its tile: the dressing back into the map's space (wherever world.gd put the object),

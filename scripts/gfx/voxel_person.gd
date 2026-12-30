@@ -131,6 +131,14 @@ static func _dress_body(rig: Node3D, look: Dictionary) -> void:
 		c.queue_free()
 	var o := Townfolk.outfit(look)
 	_size(rig, look)
+	if look.get("outfit") == "suit":
+		# Keep the actor's face and hair, fitting plain long sleeves and trousers under the vest.
+		var kinds: Array = Townfolk.data()["parts"]
+		var head_parts: Array = o.parts.filter(func(id) -> bool: return kinds[int(id)]["kind"] in ["head", "hair"])
+		var tailoring := {"body": "female", "shirt_style": 5, "pants_style": 7, "shoes_style": 5}
+		o.parts = Townfolk._hero_clothes(tailoring, o.person, head_parts)
+		o.colours["trim"] = o.colours["top"]
+		o.colours["bottom_trim"] = o.colours["bottom"]
 	var model := Townfolk.assemble(o["parts"], o["colours"])
 	model.scale = Vector3.ONE * SCALE
 	body.add_child(model)
@@ -165,6 +173,10 @@ static func _dress_body(rig: Node3D, look: Dictionary) -> void:
 			# the mesh is modelled in the body's own metres, so cancel the bone's rest height and let it sit as drawn
 			vest.position = -Townfolk.fit(Townfolk.BONES[vest_at][2])
 			v_att.add_child(vest)
+			if look.has("tie"):
+				var collar := MeshInstance3D.new()
+				collar.mesh = _shirt_and_tie(Color(look["tie"]))
+				vest.add_child(collar)
 
 	# a sheriff's star (look "star": its colour), pinned on the chest so it moves with it
 	if look.has("star"):
@@ -271,6 +283,27 @@ static func _vest(col: Color) -> Mesh:
 	bs.set_material(bm)
 	bs.commit(mesh)
 	_vests[key] = mesh
+	return mesh
+
+
+## Shirt front and knotted tie above the waistcoat buttons, in the same baked metres.
+static func _shirt_and_tie(col: Color) -> Mesh:
+	var mesh := ArrayMesh.new()
+	for shirt in [true, false]:
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var mat := StandardMaterial3D.new()
+		mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+		mat.albedo_color = Color("#fff6e7") if shirt else col
+		st.set_material(mat)
+		if shirt:
+			_face(st, Vector3(-0.145, 0.96, 0.215), Vector3(0, 0.77, 0.215), Vector3(0.145, 0.96, 0.215), Vector3.BACK)
+		else:
+			_box(st, Vector3(0, 0.927, 0.227), Vector3(0.061, 0.061, 0.022), PI / 4)
+			_quad(st, Vector3(-0.019, 0.90, 0.23), Vector3(-0.044, 0.775, 0.23),
+				Vector3(0.044, 0.775, 0.23), Vector3(0.019, 0.90, 0.23), Vector3.BACK)
+			_face(st, Vector3(-0.044, 0.775, 0.23), Vector3(0, 0.735, 0.23), Vector3(0.044, 0.775, 0.23), Vector3.BACK)
+		st.commit(mesh)
 	return mesh
 
 
@@ -1196,11 +1229,35 @@ static func animate(rig: Node3D, phase: float, speed: float, t := -1.0) -> void:
 
 
 ## A receiver travels from the telephone to the chosen ear; the arm follows with two-bone IK.
-static func begin_phone(rig: Node3D, side: String, from: Vector3) -> Node3D:
+static func begin_phone(rig: Node3D, side: String, from: Vector3, handset: MeshInstance3D = null) -> Node3D:
 	var sk: Skeleton3D = rig.get_meta("skeleton")
 	var prop := Node3D.new()
 	prop.name = "PhoneReceiver"
 	prop.set_meta("speech_origin", true)
+	sk.add_child(prop)
+	if handset != null:
+		var base := handset.get_parent() as Node3D
+		var grip: Vector3 = base.get_meta("grip")
+		from = base.to_global(grip)
+		prop.set_meta("cradle", base)
+		prop.global_transform = Transform3D(base.global_basis, from)
+		handset.reparent(prop, false)
+		handset.position = -grip
+		prop.set_meta("start_basis", prop.basis)
+		prop.set_meta("horizontal", handset.get_meta("horizontal"))
+	else:
+		_fallback_receiver(prop)
+	rig.set_meta("phone_prop", prop)
+	rig.set_meta("phone_side", side)
+	rig.set_meta("phone_from", from)
+	rig.set_meta("phone_w", 0.0)
+	rig.set_meta("phone_on", true)
+	prop.global_position = from
+	return prop
+
+
+## Scripted calls without a physical phone nearby.
+static func _fallback_receiver(prop: Node3D) -> void:
 	var mat := StandardMaterial3D.new()
 	mat.albedo_color = Color("#c32f40")
 	mat.roughness = 0.4
@@ -1212,19 +1269,26 @@ static func begin_phone(rig: Node3D, side: String, from: Vector3) -> Node3D:
 		mi.material_override = mat
 		mi.position = Vector3(0, part.x, part.y)
 		prop.add_child(mi)
-	sk.add_child(prop)
-	rig.set_meta("phone_prop", prop)
-	rig.set_meta("phone_side", side)
-	rig.set_meta("phone_from", from)
-	rig.set_meta("phone_w", 0.0)
-	rig.set_meta("phone_on", true)
-	prop.global_position = from
-	return prop
 
 
 static func end_phone(rig: Node3D) -> void:
 	if is_instance_valid(rig):
 		rig.set_meta("phone_on", false)
+
+
+## Also called on interaction exit if slow frames held back the arm animation.
+static func finish_phone(rig: Node3D) -> void:
+	if not is_instance_valid(rig) or not rig.has_meta("phone_prop"):
+		return
+	var prop: Node3D = rig.get_meta("phone_prop")
+	if prop.has_meta("cradle"):
+		var base = prop.get_meta("cradle")
+		if is_instance_valid(base):
+			var handset := prop.get_node("Handset") as Node3D
+			handset.reparent(base, false)
+			handset.transform = Transform3D.IDENTITY
+	prop.visible = false
+	rig.remove_meta("phone_prop")
 
 
 static func _place_phone(rig: Node3D, sk: Skeleton3D, r: Dictionary, dt: float) -> void:
@@ -1236,8 +1300,7 @@ static func _place_phone(rig: Node3D, sk: Skeleton3D, r: Dictionary, dt: float) 
 	var w := move_toward(float(rig.get_meta("phone_w", 0.0)), 1.0 if on else 0.0, dt / (0.55 if on else 0.4))
 	rig.set_meta("phone_w", w)
 	if w <= 0.0 and not on:
-		prop.visible = false
-		rig.remove_meta("phone_prop")
+		finish_phone(rig)
 		return
 	var side: String = rig.get_meta("phone_side")
 	var arm: Dictionary = r[side + "_arm"]
@@ -1270,7 +1333,14 @@ static func _place_phone(rig: Node3D, sk: Skeleton3D, r: Dictionary, dt: float) 
 	var fore_turn := Quaternion((turn * (c - b)).normalized(), (a + dir * dist - elbow).normalized())
 	_place_bone(sk, fore, turn * ag, fore_turn * turn * fg)
 	# The receiver's upper cap rests against the ear, its grip in the hand.
-	prop.transform = Transform3D(Basis(lat, up, fwd), target)
+	var axes := Basis(lat, up, fwd)
+	if prop.has_meta("cradle"):
+		var initial: Basis = prop.get_meta("start_basis")
+		# Turn the rotary handle upright and face the cups toward the chosen ear.
+		var axis := Vector3.BACK if prop.get_meta("horizontal") else Vector3.UP
+		var pose := Basis(axis, -out * PI / 2.0)
+		axes = initial.orthonormalized().slerp(axes * pose, smoothstep(0.0, 1.0, w)).scaled(initial.get_scale())
+	prop.transform = Transform3D(axes, target)
 
 
 ## How far one step carries a person at `speed` (game units a second): the faster, the longer the stride (a stroll's

@@ -33,6 +33,7 @@ uniform float fall_ring = 0.0;
 uniform vec2 fall_centre = vec2(0.0);
 // Optional beach profile, shared with shoreline.gd. The five-centimetre wading shelf stays calm.
 uniform vec4 shore = vec4(0.0);
+uniform float island_radius = 0.0;
 uniform vec3 shore_levels = vec3(-0.12, -0.17, -1.65);
 
 varying vec3 wpos;
@@ -74,7 +75,19 @@ vec3 water_colour(float absorption) {
 	return mix(shallow, deep, absorption);
 }
 
+// The rounded beach uses distance from the island for both water depth and wave direction.
+float island_distance(vec2 p) {
+	vec2 d = max(shore.xy - p, p - shore.zw);
+	return length(max(d + island_radius, vec2(0.0))) - island_radius;
+}
+
 float beach_bottom(vec2 p) {
+	if (island_radius > 0.0) {
+		float d = island_distance(p);
+		float ripple = 0.16 * sin(p.x * 0.93 + p.y * 0.71);
+		return d <= 0.6 ? shore_levels.y * smoothstep(-1.0 + ripple, 0.6, d)
+			: mix(shore_levels.y, shore_levels.z, smoothstep(0.6, 3.0, d));
+	}
 	float wade_end = shore.w - 2.5;
 	float curve = (sin(p.x * 0.42) + sin(p.x * 0.93) * 0.35) * 0.3;
 	return p.y <= wade_end ? shore_levels.y * smoothstep(shore.y + curve, wade_end, p.y)
@@ -82,6 +95,9 @@ float beach_bottom(vec2 p) {
 }
 
 bool on_beach(vec2 p) {
+	if (island_radius > 0.0) {
+		return all(greaterThanEqual(p, shore.xy - 3.0)) && all(lessThanEqual(p, shore.zw + 3.0));
+	}
 	return shore.z > shore.x && p.x >= shore.x && p.x <= shore.z && p.y >= shore.y;
 }
 
@@ -200,7 +216,8 @@ void fragment() {
 			if (still_depth <= 0.0) { discard; }
 			// Two broken, gently curling wash lines travel towards the dry sand.
 			float curl = sin(p.x * 0.62 + TIME * 0.12) * 0.16 + sin(p.x * 1.35) * 0.05;
-			float wash = sin((p.y + curl) * 4.1 + TIME * 1.25);
+			float across = island_radius > 0.0 ? island_distance(p) : p.y;
+			float wash = sin((across + curl) * 4.1 + TIME * 1.25);
 			float crest = smoothstep(0.93, 0.995, wash) * (1.0 - smoothstep(0.1, 0.65, still_depth));
 			// Distinguish a rock's surface from the shallow sand, so the entire wading shelf never turns white.
 			float asset_contact = smoothstep(0.02, 0.12, still_depth - depth);

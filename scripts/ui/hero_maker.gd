@@ -419,6 +419,8 @@ func _nav() -> Array:
 
 
 func on_input(ev: InputEvent) -> void:
+	if _closing:
+		return
 	if ev.is_action_pressed("ui_cancel") and not ev.is_echo():
 		_ask_leave()
 	elif ev.is_action_pressed("menu") and not ev.is_echo():
@@ -692,6 +694,11 @@ func _close_with(result) -> void:
 	_closing = true
 	if wardrobe_mode:
 		await UI.fade_out(0.2)
+	elif result != null:
+		# Keep the dressed hero behind the translucent arms until the title can take over.
+		process_mode = Node.PROCESS_MODE_DISABLED
+		UI.controls.release_touch_inputs()
+		await UI.enter_swirl()
 	close(result)
 
 

@@ -50,12 +50,14 @@ The world aims for a modern, cozy, clean stylized finish, with *Animal Crossing:
 - `--light_exposure=0.7` (and `_sun`, `_ambient`, `_sky`, `_contrast`, `_saturation`, `_white`, `_glow`) on a test run tries other values without editing.
 - People and beasts also stand on a soft patch of shade (`scripts/gfx/contact_shadow.gdshader`).
 
+**Battle areas.** `scripts/battle/stage_props.gd` builds the detail on every battle stage, matched to the land: cacti, agave, brush, buttes and bones in dry country; logs, ferns, mushrooms and flowers in green lands; crystals and rubble on the volcano (no flowers there, on the moor or in Gearheart's land); reeds and lily pads at fishing spots; stands, columns and banners in arenas; pilasters and crystals in halls. The dry lands' painted surrounds come from `tools/bake/bake_battle_backdrops.gd`.
+
 **Textures.** The packs' small textures are cleaned up by `scripts/gfx/smooth_texture.gd`: edge-preserving smoothing that keeps brick courses, boards and leaves but drops grain and speckle, eased contrast, then enlarged with a soft filter. They are sampled with linear, mipmapped, anisotropic filtering.
 
 - `tools/smooth_textures.gd` applies it in place to the surface, pattern and interior textures and to the baked scenery, house, landmark and furniture meshes (not people, beasts, robots or summons).
 - It records each file in `tools/smoothed.json` so nothing is smoothed twice. Run it after any re-bake, then `--import`.
 - Baked resources are saved with lossless compression; `tools/smooth_textures.gd -- --compress-only` repacks older, already-smoothed resources without filtering them again.
-- Ground layers blend softly across their wandering borders (`terrain.gdshader`). Shop-sign icons stay crisp pixel art.
+- Ground layers blend softly across their wandering borders (`terrain.gdshader`). Shops and battle arenas share a 1.6 × 0.6 wooden sign with rounded edges and a painted symbol. Arenas use crossed swords on purple. Round landmark plaques also have solid timber backs.
 
 ## Planned lighting workflow
 
@@ -295,7 +297,7 @@ Shellhaven is a pastel stucco resort with Spanish mission arches, terracotta roo
 
 **Hotel Mariposa** is a long building on the quay behind the marina's docks.
 
-- A three-storey entrance block (a tiled HOTEL sign over its arcade, its door placed by `building_looks` "door") faces a paved forecourt, and a two-storey west wing is set back one tile behind a railed terrace.
+- A three-storey entrance block (a whitewashed wooden HOTEL sign over its arcade, its door placed by `building_looks` "door") faces a paved forecourt, and a two-storey west wing is set back one tile behind a railed terrace.
 - An arcade runs along its ground floor and every room above has a balcony set back inside the plot.
 - Its two-storey lobby has a walkable staircase and balcony in one room. Both use stout, capped wooden posts, broad slats and continuous bevelled handrails with a warm painted wood texture; each stair handrail is one unbroken sloping beam.
 - Both left-hand corridors have open doorways, with the downstairs opening near the back; a wall seals the space beneath the balcony.
@@ -365,7 +367,8 @@ Cliffs (`terrain_mesh.gd`) are simply the step between two levels of the terrain
 
 - Faces meeting at a corner share a mitred edge, so straight runs, diagonals and corners join without seams.
 - Each biome has its own rock (`WorldDB.CLIFF_LOOKS`): warm orange-tan fluted rock on the coast, rivers, islands, jungle and reef; banded sandstone in the desert, the west and the mesa; grey slate in the mountains and at the hot springs; dark basalt at the volcano; purple-grey stone on the moor. Cogsworth's are dressed-stone retaining walls.
-- The rock is a greyed texture from the cliff packs in CREDITS.md, baked by `tools/import/import_cliffs.gd` and coloured per biome.
+- The rock is a painted texture (`paint_cliff_*`, `tools/bake/build_ground_paint.gd`) coloured per biome. Cocoon Cove and the Coastal Path wear the craggy greyed rock from the cliff packs in CREDITS.md (`cliff_rock.png`, `tools/import/import_cliffs.gd`) instead.
+- Cliffs are closed: a plain wall stands behind each face, the face's top reaches a little back under the ground, and an end that does not meet another is capped. `tools/check_cliff_holes.tscn` looks for any place the ground can be seen through.
 - A ramp is drawn in the ground of its tile, and a rope ladder lies along its slope.
 
 ## Inside
@@ -376,8 +379,10 @@ Walls between the camera and you fade rather than sink (`room_builder.gd` `fade`
 
 A ring of scenery nobody can reach keeps every edge and corner hidden: a deep wood to the north and sides, only shrubs and rocks to the south (between the camera and the map), the sea running on past coasts, roads leading on through exits, and around towns a few larger houses of the town's style among the trees.
 
+- The follow camera stops short of the ring's outer rim (`world_characters.gd` `_follow_reach`, `_follow_clamp`): its view stays inside the ring on every side, and wider screens clamp further in. Near an edge the player walks off-centre (even off the screen) so the rim never shows.
+
 - Nothing tall stands across a road leading out, or just south of one down the sides, so every way out stays in plain sight.
-- Low hedge borders continue as low planting beyond the map edge; Bellerive's Dune Road approach has low hedges on both sides to keep its narrow exit visible.
+- Low hedge borders continue as low planting beyond the map edge; Bellerive's Dune Road approach has low hedges on both sides to keep its narrow exit visible. Its road past the north edge runs on into a wood (`"exit_woods": {"north": [1, 8]}` in `town_maps.gd`): tall trees stand across the road's far continuation, kept out of the road-clear filter, so the sea past the margin never shows at the end of the path.
 - The desert lands (biomes with `"boulders"` in `world_db.gd`) generally have boulders in the ring and broken lines of low rocks on hedge tiles, in the last three rows and to the south. Most use boulders on tree tiles with an occasional cactus. Inside the Scaraba Desert, sandstone mesas rise in broad terraces, cacti and ochre tufts grow in sand, and the unlocked trail is a shallow dip of pale sand. Dune Road and the Scaraba Desert have two-level cliffs at their outer edges. Dustwell has taller sandstone shelves around Main Street and its outer sides.
 - Backdrop scenery checks its full transformed mesh bounds against the continuing exit roads, so wide canopies cannot overhang them.
 
@@ -425,7 +430,7 @@ Bellerive is the game's French Quarter (`world_db.gd` biome `quarter`, building 
 - Creole townhouses of two or three storeys in pastel stucco or red brick along Rue Royale, with louvred shutters and cast-iron galleries on slender posts recessed within their plots, clear of paths (or balconies on brackets), lace railings and hanging ferns, under slate hip roofs, dormered side gables or parapets.
 - On the riverfront row, where a street runs close behind, one-storey Creole cottages and shotgun houses (`world.gd` `low`).
 - Shops hang a sign board from the gallery over a striped awning in their colour; the low ones wear the awning and the sign on the wall.
-- Sparkwire Electronics is a townhouse with a blue blade sign, the Sky Tower the white bell tower facing the Place d'Armes (a clock, a belfry and a black slate spire, Hoobertus on its balcony), and the arena a cream oval under a mansard ring, entered through a pavilion with a mansard roof, iron cresting, a clock and Mardi Gras banners. The French Market's arcade on the riverfront is scenery (no door).
+- Sparkwire Electronics is a townhouse with a blue blade sign, the Sky Tower the white bell tower facing the Place d'Armes (a clock, a belfry and a black slate spire), and the arena a cream oval under a mansard ring, entered through a pavilion with a mansard roof, iron cresting, a clock and Mardi Gras banners. The French Market's arcade on the riverfront is scenery (no door).
 - Along the quay a stone balustrade with lamps on its piers (an `F` or `L` tile with the water or lower ground just south: `world.gd` `_on_quay`); elsewhere `F` is a low iron railing with connected corners and junctions. Ramps step down from the promenade to the piers, nearer the water.
 - The harbour's paddle steamer, shrimp trawler, sloops, skiff and schooner are `harbor_boats.gd`'s (a map's `boats` names them like the pack's).
 

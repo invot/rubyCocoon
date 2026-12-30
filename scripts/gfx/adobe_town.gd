@@ -568,14 +568,15 @@ static func _sign(node: Node3D, k: VBld.Kit, w: float, zf: float, top: float, o:
 	var z := zf + 0.04
 	var sy := top + 0.16 + PARAPET * 0.5 + 0.1
 	var brand: Color = o.get("awning", Color("#5a3424"))
+	var board := Finish.board(String(o["icon"]), VBld.SIGN_SIZE) if o.has("icon") and not o.has("words") else null
 	if o.has("words"):
 		var text := String(o["words"])
 		var bw := minf(w - 0.6, maxf(VBld.SIGN_SIZE.x, 0.42 * text.length() + 0.5))
-		k.box("planks", Vector3(0, sy, z), Vector3(bw, VBld.SIGN_SIZE.y, 0.06), Color("#f4ecdc"))
-		k.box("color", Vector3(0, sy, z + 0.035), Vector3(bw - 0.14, 0.5, 0.02), brand.darkened(0.3))
-		Frontier._words(node, text, Vector3(0, sy, z + 0.05), Color("#ffe7a8"))
-	elif o.has("icon") and Finish.board(String(o["icon"]), VBld.SIGN_SIZE) != null:
-		var board := Finish.board(String(o["icon"]), VBld.SIGN_SIZE)
+		k.box("planks", Vector3(0, sy, z + 0.04), Vector3(bw, VBld.SIGN_SIZE.y, 0.16), Color("#f4ecdc"), true)
+		k.box("color", Vector3(0, sy, z + 0.125), Vector3(bw - 0.14, 0.5, 0.02), brand.darkened(0.3))
+		Finish.frame(k, Vector3(0, sy, z + 0.135), Vector2(bw, VBld.SIGN_SIZE.y))
+		Frontier._words(node, text, Vector3(0, sy, z + 0.14), Color("#ffe7a8"))
+	elif board != null:
 		board.position = Vector3(0, sy, z + 0.07)
 		node.add_child(board)
 	elif o.has("icon"):

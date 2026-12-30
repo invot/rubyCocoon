@@ -242,7 +242,7 @@ static func build(b: Dictionary, style: String) -> Node3D:
 			wall.albedo_color = VB.SHRINE_STONE
 		top = _hotel(node, b, w, d, dx, wall) if b.get("hotel", false) else _villa(k, hb, b, w, d, dx, wall)
 		if shop == "center":
-			# An inner stucco shell seals the enlarged façade's wall-section corner joins.
+			# An inner stucco shell seals the enlarged faÃƒÂ§ade's wall-section corner joins.
 			k.box("color", Vector3(0, top / 2.0, 0), Vector3(w - 0.42, top, d - 0.42), (wall as StandardMaterial3D).albedo_color, true)
 			# Its temple front stands round the mission arch: columns, a lintel and the stepped pediment with the
 			# pawprint, where a shop would hang its awning and sign. A crystal stands on the roof's ridge.
@@ -269,20 +269,20 @@ static func build(b: Dictionary, style: String) -> Node3D:
 	b["height"] = top if wood else top + 1.8
 	# (a resort Beast Center's sign is the pawprint carved on its pediment)
 	if shop != "house" and not (shop == "center" and not wood):
-		var plaque := MeshInstance3D.new()
-		plaque.mesh = VP.icon(shop)
-		# a shop with a painted board hangs it in the pixel plaque's place (one size in every town)
-		var board := Finish.board(shop, VB.SIGN_SIZE) if not wood else null
+		var board := Finish.board(shop, VB.SIGN_SIZE)
 		if board != null:
+			# Follow the roof lip of the fitted arena and the smaller stilt huts.
 			board.position = Vector3(dx, 3.25, face + 0.2)
+			if wood:
+				var lip := ARENA_SCALE * 0.07 if great else 0.46
+				board.position = Vector3(dx, HUT_LIFT + 2.36, face + lip + 0.07)
 			node.add_child(board)
-			plaque.free()
-			return node
-		# The arena sign follows its roof lip as the supplied model grows.
-		var sign_z := face + (ARENA_SCALE * 0.07 if great else (0.46 if wood else 0.12))
-		plaque.position = Vector3(dx, HUT_LIFT + (2.32 if great else 2.25) if wood else 3.5, sign_z)
-		plaque.scale = Vector3.ONE * (0.75 if great else (0.975 if wood else 0.65))
-		node.add_child(plaque)
+		else:
+			var plaque := MeshInstance3D.new()
+			plaque.mesh = VP.icon(shop)
+			plaque.position = Vector3(dx, HUT_LIFT + 2.25 if wood else 3.5, face + (0.46 if wood else 0.12))
+			plaque.scale = Vector3.ONE * (0.975 if wood else 0.65)
+			node.add_child(plaque)
 	return node
 
 ## Rounded stonework, textured stone and timber, and clay tiles on the roofs.
@@ -726,18 +726,19 @@ static func _hotel_block(node: Node3D, cx: float, w: float, plot_d: float, level
 	VB._hip(k, w - 0.12, d - 0.12, top, 0.36, 0.08, false, "tiles", TERRACOTTA, Color("#f8edda"))
 	if entry:
 		_door_arch(k, 0.0, zr - 0.06)
-		# HOTEL in blue on white tiles, over the middle arch
-		k.box("plaster", Vector3(0, 2.58, zf + 0.03), Vector3(1.04, 0.34, 0.04), Color("#fbf6ec"))
+		# HOTEL in blue on whitewashed timber, over the middle arch
+		k.box("planks", Vector3(0, 2.58, zf + 0.06), Vector3(1.04, 0.34, 0.14), Color("#fbf6ec"), true)
 		for y in [2.42, 2.74]:
-			k.box("color", Vector3(0, y, zf + 0.05), Vector3(1.08, 0.04, 0.03), Color("#2f5f9e"))
+			k.box("color", Vector3(0, y, zf + 0.13), Vector3(1.08, 0.04, 0.03), Color("#2f5f9e"))
 		for sx in [-1.0, 1.0]:
-			k.box("color", Vector3(sx * 0.52, 2.58, zf + 0.05), Vector3(0.04, 0.36, 0.03), Color("#2f5f9e"))
+			k.box("color", Vector3(sx * 0.52, 2.58, zf + 0.13), Vector3(0.04, 0.36, 0.03), Color("#2f5f9e"))
+		Finish.frame(k, Vector3(0, 2.58, zf + 0.14), Vector2(1.1, 0.42))
 		var title := Label3D.new()
 		load("res://scripts/gfx/world_lettering.gd").apply(title, "HOTEL")
 		title.font_size = 48
 		title.pixel_size = 0.0055
 		title.outline_size = 0
-		title.position = Vector3(0, 2.58, zf + 0.06)
+		title.position = Vector3(0, 2.58, zf + 0.14)
 		title.modulate = Color("#24508f")
 		block.add_child(title)
 		# the mission bell gable on the roof

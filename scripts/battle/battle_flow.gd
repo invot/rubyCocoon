@@ -219,6 +219,8 @@ func _run() -> void:
 	ally_ring = GameState.ring()
 	var opening_side := GameState.ring_side if tutorial else GameState.starting_ring_side()
 	ally_side = Ring.covered_side(ally_ring, opening_side)
+	grand_ready = GameState.grand_shield
+	_grand_up = false
 	if not wild:
 		var placed := Ring.arrange(foes)
 		for k in placed:

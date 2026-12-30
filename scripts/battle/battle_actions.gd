@@ -324,6 +324,7 @@ func _resolve(acts: Array) -> void:
 			return int(x.get("prio", 0)) > int(y.get("prio", 0))
 		return float(x["spd"]) > float(y["spd"]))
 	for a in acts:
+		_grand_up = false
 		await _codex_gate()
 		if result != "" or (_practice != "" and Codex.skipped()):
 			return
@@ -623,6 +624,8 @@ func _claw_land(t, at: Dictionary) -> void:
 	var eff := 1.0
 	if at.has("el"):
 		eff = Elements.multiplier(String(at["el"]), _guard_el(t))
+	if await _grand_block(t):
+		return
 	var tier := _foe_trainer_level() - 1
 	var dmg := maxi(1, int(round((3.0 + 3.0 * tier + t.max_hp() * 0.05) * randf_range(0.85, 1.15) * float(at["power"]) * eff)))
 	await _deal(null, t, {"dmg": dmg, "eff": eff, "crit": false, "pierce": false})
@@ -738,6 +741,8 @@ func _weapon_land(id: String, t) -> void:
 		Sfx.play("miss")
 		_float_text(t, "Miss", Color.WHITE)
 		_weapon_missed.append(t)
+		return
+	if await _grand_block(t):
 		return
 	var tier := GameState.crest_count() if _team(t) == "foe" else _foe_trainer_level() - 1
 	var power := float(ItemDB.weapon(id).get("power", 1.0))
@@ -994,6 +999,45 @@ func _shield_pulse(bubble: MeshInstance3D = null) -> void:
 	tw.tween_property(m, "albedo_color:a", 0.0, 0.5)
 
 
+## The grand shield: the first foe attack that lands on your beasts is stopped, for every one of them it hits. True if
+## it covers this hit on `t` (no damage, nothing else it carries). Guests aren't yours, so it passes them by.
+func _grand_block(t) -> bool:
+	if _team(t) == "foe" or is_guest(t):
+		return false
+	var first := not _grand_up
+	if first:
+		if not grand_ready:
+			return false
+		grand_ready = false
+		_grand_up = true
+		Sfx.play("shield")
+	_grand_bubble(t)
+	_float_text(t, "Blocked", GRAND_COLOR)
+	_refresh()
+	if first:
+		await msg("Your grand shield covers your beasts!", 0.9)
+	return true
+
+
+## A gold flash of shield round one beast.
+func _grand_bubble(t) -> void:
+	if shield_bubble == null or not nodes.has(t) or not is_instance_valid(nodes[t]):
+		return
+	var tall := float(nodes[t].get_meta("height"))
+	var bubble := shield_bubble.duplicate() as MeshInstance3D
+	var m := (shield_bubble.material_override as StandardMaterial3D).duplicate() as StandardMaterial3D
+	m.albedo_color = Color(GRAND_COLOR, 0.0)
+	bubble.material_override = m
+	bubble.visible = true
+	add_child(bubble)
+	bubble.position = nodes[t].position + Vector3(0, tall * 0.5, 0)
+	bubble.scale = Vector3.ONE * maxf(0.7, tall * 0.75)
+	var tw := create_tween()
+	tw.tween_property(m, "albedo_color:a", 0.5, 0.12)
+	tw.tween_property(m, "albedo_color:a", 0.0, 0.7)
+	tw.tween_callback(bubble.queue_free)
+
+
 ## A blow at a trainer who is open to attack (`team_hit`: "ally" for you, "foe" for the rival): it breaks a shield
 ## point, or, with none left, ends the battle. `b` is the beast that strikes, or null for your slingshot.
 func _strike(b, team_hit: String) -> void:
@@ -1206,6 +1250,10 @@ func _apply_move(a, t, mv: String, m: Dictionary) -> void:
 				await msg("%s avoided the attack!" % t.nickname if _st(t)["vanish"] else "The attack missed %s!" % t.nickname, 0.7)
 				return
 			_cast_land(t)
+			if await _grand_block(t):
+				if fx.has("self_buff"):
+					await _buff(a, fx["self_buff"])
+				return
 			var r := _calc_damage(a, t, m)
 			var dealt: int = await _deal(a, t, r)
 			if t.hp > 0 and fx.has("status") and randf() < float(fx.get("chance", 0.0)) * trick:

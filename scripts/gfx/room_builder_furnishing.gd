@@ -12,6 +12,20 @@ func _stairs() -> void:
 				_flight(x, y)
 			elif code(x, y) == MapGen.STAIRS_DOWN:
 				_well(x, y)
+	if map.get("room_key", "") == "home":
+		_phone_shelf()
+
+
+## A shallow shelf on the solid stair wall, left of the home phone.
+func _phone_shelf() -> void:
+	var wood := surface("frame", trim)
+	var top := Vector3(10.72, 1.10, 2.14)
+	floor_mesher.box("frame", wood, top - Vector3(0, 0.03, 0), Vector3(0.94, 0.06, 0.28))
+	for x in [-0.32, 0.32]:
+		floor_mesher.box("frame", wood, top + Vector3(x, -0.13, -0.07), Vector3(0.055, 0.14, 0.14))
+	_stand("home/books_stack", top + Vector3(-0.26, 0, 0), -0.05, 1.15)
+	_stand("home/plant_succulent", top, 0.0)
+	_stand("home/vase_flowers", top + Vector3(0.25, 0, 0), 0.15, 1.15)
 
 
 ## The flight that tile (x, y) is part of: [this tile's place along it counted from its foot, how many tiles long it
@@ -350,9 +364,41 @@ func _fireplace(group: Array) -> void:
 	mi.set_meta("fireplace_tiles", group)
 
 
+## A standing torch (TempleLights.standing_torch): a wooden post on a stone foot with KayKit's torch head, a live flame
+## and a warm light pooling on the floor round it. It stands on its tile's own floor (a cave's level too).
+func _torch_stand(group: Array) -> void:
+	var layout := furniture_layout(map, "torch_stand", group)
+	var lo: Vector2i = layout["lo"]
+	var size: Vector2 = layout["size"]
+	var pos := Vector3(lo.x + size.x / 2.0, 0, lo.y + size.y / 2.0)
+	var offset: Vector2 = map.get("room", {}).get("furniture_offsets", {}).get(lo, Vector2.ZERO)
+	pos += Vector3(offset.x, 0, offset.y)
+	pos.y += dais_at(map, lo)
+	if map.get("room", {}).get("cavern", false) and Elev.has(map):
+		pos.y += Elev.surface(map, lo)
+	var torch := TempleLights.standing_torch(pos)
+	torch.rotation.y = float(layout["yaw"])
+	torch.set_meta("furniture_origin", lo)
+	torch.set_meta("furniture_kind", "torch_stand")
+	parent.add_child(torch)
+	for q in group:
+		_placed[q] = String((KINDS["torch_stand"]["m"] as Array)[0])
+	for l in torch.find_children("*", "OmniLight3D", true, false):
+		lights.append(l)
+	if not map.get("room", {}).get("no_fade", false):
+		var pieces := []
+		for n in torch.get_children():
+			if n is GeometryInstance3D:
+				pieces.append(n)
+		add_prop(pieces, lo, size)
+
+
 func _place(kind: String, group: Array) -> void:
 	if kind == "fireplace":
 		_fireplace(group)
+		return
+	if kind == "torch_stand":
+		_torch_stand(group)
 		return
 	if kind == "mirror":
 		_standing_mirror(group)
@@ -572,7 +618,7 @@ func _place(kind: String, group: Array) -> void:
 			parent.add_child(t)
 			if kind == "phone":
 				# it shakes when it rings
-				t.add_to_group("phones")
+				preload("res://scripts/gfx/voxel_props.gd").fit_phone(t)
 			pieces.append(t)
 	if k.get("drinks", false):
 		ConcertHall.dress_table(self, pos, top_y, yaw, pieces)
@@ -821,7 +867,7 @@ func _counter_phone(at: Vector3, yaw: float, top: float) -> void:
 	parent.add_child(mat)
 	t.position = Vector3(at.x, top + 0.008, at.z)
 	t.rotation.y = yaw
-	t.add_to_group("phones")
+	preload("res://scripts/gfx/voxel_props.gd").fit_phone(t)
 	parent.add_child(t)
 	if map.get("room", {}).get("counter_phone_plant", false):
 		var offset := Basis(Vector3.UP, yaw) * Vector3(0.7, 0, 0)

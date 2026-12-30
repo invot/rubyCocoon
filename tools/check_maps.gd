@@ -24,7 +24,7 @@ const ROADS := [MapGen.PATH, MapGen.PLAZA, MapGen.BRIDGE]
 ## The story's way-openers, all done: every map is checked as it is at the start and with these set.
 const CLEARED := {"has_starter": true, "island_peace": true, "bandits_cleared": true, "ceo_defeated": true, "ritual_done": true,
 	"sluice_reef": true, "tides_falls_solved": true, "tides_maze_solved": true, "tides_song_door": true,
-	"jackal_job": true, "jail_ambush": true,
+	"jackal_job": true, "sheriff_seen": true, "jail_ambush": true,
 	"tunnel_trainers_open": true, "tunnel_wizards_open": true, "tunnel_sheriff_open": true, "tunnel_leader_open": true,
 	"dragon_stone": true, "dragon_door_open": true,
 	"well_restored": true, "river_restored": true, "water_mages_found": true, "desert_star_open": true, "mesa_bridge_repaired": true}

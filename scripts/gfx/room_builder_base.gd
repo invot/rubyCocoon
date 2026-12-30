@@ -154,7 +154,8 @@ const KINDS := {
 	"trunk": {"m": ["props/kaykit_hoard_trunk_medium_B"], "alt": ["props/kaykit_hoard_trunk_large_A"], "height": 0.55, "single": true, "free": true},
 	"broken_table": {"m": ["props/kaykit_well_table_medium_broken"], "height": 0.8, "free": true},
 	"candles": {"m": ["props/kaykit_hoard_candle_triple"], "alt": ["props/kaykit_hoard_candle_lit", "props/kaykit_hoard_candle_melted"], "height": 0.5, "single": true, "free": true, "lamp": true},
-	"torch_stand": {"m": ["props/torch"], "height": 1.5, "single": true, "free": true, "lamp": true, "alike": true},
+	# (the standing torch is built by _torch_stand: a wooden post with KayKit's torch head, a live flame and a warm light)
+	"torch_stand": {"m": ["props/kaykit_hoard_torch_mounted"], "single": true, "free": true, "alike": true},
 	"statue": {"m": ["props/mossy_statue"], "height": 2.2, "single": true, "free": true},
 	"tomb": {"m": ["props/tomb_2"], "height": 0.85, "free": true},
 	"gravestone": {"m": ["props/grave_1w"], "height": 1.0, "single": true, "free": true},

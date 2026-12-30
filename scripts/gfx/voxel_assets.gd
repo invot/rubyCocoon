@@ -56,7 +56,7 @@ static func mesh(name: String) -> Mesh:
 			wind_strength = WIND_BUSHES
 		_leafy(m, wind_strength)
 	if name in WOODEN:
-		_wooden(m)
+		m = _wooden(m)
 	_meshes[name] = m
 	return m
 
@@ -151,15 +151,20 @@ static func two_sided_foliage() -> Shader:
 const WOODEN := ["fence"]
 
 
-static func _wooden(m: Mesh) -> void:
+static func _wooden(m: Mesh) -> Mesh:
 	var VT = load("res://scripts/gfx/voxel_textures.gd")
+	var Grain = load("res://scripts/gfx/detailed_wood.gd")
+	# the same boards, mapped for the grain, in a mesh of their own (the loaded one stays as it was)
+	var out := ArrayMesh.new()
 	for si in m.get_surface_count():
 		var src := m.surface_get_material(si) as BaseMaterial3D
-		var mat: StandardMaterial3D = VT.wood_material().duplicate()
+		var mat: StandardMaterial3D = Grain.material(VT.WOOD).duplicate()
 		if src != null:
 			mat.disable_receive_shadows = src.disable_receive_shadows
 			mat.cull_mode = src.cull_mode
-		m.surface_set_material(si, mat)
+		out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, Grain.arrays(m.surface_get_arrays(si)))
+		out.surface_set_material(si, mat)
+	return out
 
 
 static func _leafy(m: Mesh, wind_strength: float) -> void:

@@ -17,11 +17,10 @@ extends RefCounted
 ## A building's local origin is the centre of its plot at ground level; its front faces +z (as voxel_buildings.gd).
 
 const VBld = preload("res://scripts/gfx/voxel_buildings.gd")
+const VT = preload("res://scripts/gfx/voxel_textures.gd")
 const HouseBuilder = preload("res://scripts/gfx/house_builder.gd")
 const VP = preload("res://scripts/gfx/voxel_props.gd")
 const Finish = preload("res://scripts/gfx/town_finish.gd")
-const BeastModel = preload("res://scripts/gfx/beast_model.gd")
-const RaceDB = preload("res://scripts/data/race_db.gd")
 const Trim = preload("res://scripts/gfx/creole_details.gd")
 
 ## stucco paints: warm, soft pastels, so a street of them reads as one place
@@ -31,6 +30,10 @@ const BRICK := "#b9644a"
 const SHUTTERS := ["#2f6048", "#2a5a78", "#7e3036", "#3c5a40", "#2e4a72", "#355e5e"]
 const IRON := Color("#25302c")
 const TRIM := Color("#f6f1e6")
+## white roof trim: fascia height and depth, and the square section of the barge boards
+const FASCIA_H := 0.12
+const FASCIA_D := 0.1
+const BARGE_T := 0.11
 const SLATE := Color("#56626e")
 const BASE := Color("#a8a096")
 const FERN := Color("#4f9a3e")
@@ -227,9 +230,11 @@ static func _townhouse(node: Node3D, b: Dictionary, w: float, d: float, door_lx:
 	match roof:
 		"hip":
 			ridge = VBld._hip(k, w, d - 0.1, top + 0.08, 0.62, 0.22, false, "slate", SLATE, TRIM)
+			_hip_trim(k, w, d - 0.1, top + 0.08, 0.22)
 			_chimney(k, Vector3(-w / 2.0 + 0.7, top, -d / 2.0 + 0.6), top + 1.5)
 		"gable":
 			ridge = VBld._gable(k, w, d - 0.1, top + 0.08, 0.95, 0.2, "slate", SLATE, "brick" if brick else "plaster", wall_col, TRIM)
+			_gable_trim(k, w, d - 0.1, top + 0.08, 0.95, 0.2)
 			for dx in _dormer_spots(w, door_lx):
 				_dormer(k, dx, top + 0.12, (d - 0.1) / 2.0 + 0.2, 0.95, wall_col, shutter)
 			for sx in [-1.0, 1.0]:
@@ -275,6 +280,42 @@ static func _townhouse(node: Node3D, b: Dictionary, w: float, d: float, door_lx:
 static func _finish(k: VBld.Kit) -> void:
 	Finish.dress(k)
 	k.material_overrides["slate"] = Finish.shingles(SLATE)
+	k.material_overrides["tile"] = _tile_material()
+
+
+## White painted fascia boards round a hipped roof's four eaves, matching the shotgun houses' trim.
+static func _hip_trim(k: VBld.Kit, w: float, d: float, top: float, ov: float) -> void:
+	var hw := w / 2.0 + ov
+	var hd := d / 2.0 + ov
+	var y := top + 0.04 - 0.04
+	for sz in [-1.0, 1.0]:
+		k.box("color", Vector3(0, y, hd * sz), Vector3(hw * 2.0 + 0.06, FASCIA_H, FASCIA_D), TRIM)
+	for sx in [-1.0, 1.0]:
+		# butts between the front and back fascia, so the corners have no coplanar faces
+		k.box("color", Vector3(hw * sx, y, 0), Vector3(FASCIA_D, FASCIA_H, hd * 2.0 - FASCIA_D), TRIM)
+
+
+## White painted fascia along the eaves and barge boards up the gable ends of a pitched roof (ridge along x).
+static func _gable_trim(k: VBld.Kit, w: float, d: float, top: float, slope: float, ov: float) -> void:
+	var hw := w / 2.0 + 0.15
+	var hd := d / 2.0 + ov
+	var y0 := top + 0.04
+	var ridge := y0 + hd * slope
+	for sz in [-1.0, 1.0]:
+		k.box("color", Vector3(0, y0 - 0.04, hd * sz), Vector3(hw * 2.0 + 0.06, FASCIA_H, FASCIA_D), TRIM)
+		for sx in [-1.0, 1.0]:
+			VBld._beam(k, "color", Vector3(sx * (hw + 0.02), y0 - 0.02, hd * sz), Vector3(sx * (hw + 0.02), ridge - 0.02, 0), BARGE_T, TRIM)
+
+
+## Terracotta roof tiles at half the kit's span (one repeat per world unit), so the tiles match the slate roofs' size.
+static var _tile: StandardMaterial3D
+
+
+static func _tile_material() -> StandardMaterial3D:
+	if _tile == null:
+		_tile = VT.kit_material("tile").duplicate() as StandardMaterial3D
+		_tile.uv1_scale = Vector3.ONE
+	return _tile
 
 
 ## Where the gallery's posts stand: the two corners, one either side of the door, and more where a span is wide.
@@ -538,6 +579,7 @@ static func _market(node: Node3D, w: float, d: float) -> void:
 	var top := PLINTH + h + 0.5
 	k.box("plaster", Vector3(0, top + 0.06, 0), Vector3(w + 0.1, 0.12, d + 0.04), TRIM)
 	VBld._hip(k, w, d, top + 0.1, 0.5, 0.3, false, "slate", SLATE, TRIM)
+	_hip_trim(k, w, d, top + 0.1, 0.3)
 	k.box("color", Vector3(0, top - 0.02, 0), Vector3(w - 0.6, 0.04, d - 0.6), Color("#5a4a3a"))
 	# the stalls down the middle: trestle tables of crates under striped awnings
 	var produce := [Color("#d8402e"), Color("#f0c838"), Color("#ee8a2a"), Color("#6aa83a"), Color("#7a3a8a"), Color("#f4e4c0")]
@@ -667,6 +709,7 @@ static func _cottage(node: Node3D, b: Dictionary, w: float, d: float, door_lx: f
 		# the Creole cottage's steep side gable, its front reaching out as an eave over the step, with dormers
 		var slate := rng.randf() < 0.6
 		ridge = VBld._gable(k, w, d - 0.1, top, 1.05, 0.45, "slate" if slate else "tile", SLATE if slate else Color("#b8624a"), wall_kind, paint, TRIM)
+		_gable_trim(k, w, d - 0.1, top, 1.05, 0.45)
 		if not commercial:
 			for dx in _dormer_spots(w, door_lx):
 				_dormer(k, dx, top + 0.04, (d - 0.1) / 2.0 + 0.45, 1.05, paint, shutter)
@@ -705,8 +748,12 @@ static func _shotgun_roof(k: VBld.Kit, w: float, d: float, top: float, shift: fl
 	var y0 := top + 0.04
 	var ridge := y0 + rise
 	for sx in [-1.0, 1.0]:
-		VBld._slope(k, "tin", [Vector3(sx * hw, y0, zb), Vector3(sx * hw, y0, ze), Vector3(0, ridge, ze), Vector3(0, ridge, zb)], Color("#8c969a") if sx > 0 else Color("#808a8e"), Vector3.BACK)
-		k.box("color", Vector3(sx * hw, y0 - 0.03, (zb + ze) / 2.0), Vector3(0.07, 0.07, ze - zb), TRIM)
+		VBld._slope(k, "slate", [Vector3(sx * hw, y0, zb), Vector3(sx * hw, y0, ze), Vector3(0, ridge, ze), Vector3(0, ridge, zb)], SLATE, Vector3.BACK)
+		k.box("color", Vector3(sx * hw, y0 - 0.03, (zb + ze) / 2.0), Vector3(0.12, 0.12, ze - zb), TRIM)
+	# white barge boards up the front and back gable edges
+	for z in [ze + 0.02, zb - 0.02]:
+		for sx in [-1.0, 1.0]:
+			VBld._beam(k, "color", Vector3(sx * hw, y0 - 0.02, z), Vector3(0, ridge - 0.02, z), BARGE_T, TRIM)
 	# the gable ends: front (over the porch) and back, up to the slopes' undersides; the side walls rise to meet the
 	# slopes too, so the space under the roof is closed (no wedge under the eaves to see in through)
 	var gw := (w - 0.2) / 2.0
@@ -719,15 +766,14 @@ static func _shotgun_roof(k: VBld.Kit, w: float, d: float, top: float, shift: fl
 		k.poly("planks", [Vector3(sx * gw, top, zb + 0.15), Vector3(sx * gw, top, ze - 0.04), Vector3(sx * gw, yg, ze - 0.04), Vector3(sx * gw, yg, zb + 0.15)], Vector3(sx, 0, 0), paint)
 	k.box("glow", Vector3(0, top + rise * 0.4, ze - 0.02), Vector3(0.36, 0.3, 0.03), Color("#cfe4ee"))
 	k.box("color", Vector3(0, top + rise * 0.4, ze - 0.01), Vector3(0.44, 0.04, 0.03), shutter)
-	k.box("tin", Vector3(0, ridge + 0.02, (zb + ze) / 2.0), Vector3(0.14, 0.08, ze - zb + 0.04), Color("#6a7478"))
+	k.box("slate", Vector3(0, ridge + 0.02, (zb + ze) / 2.0), Vector3(0.14, 0.08, ze - zb + 0.04), Color("#6a7478"))
 	return ridge
 
 
 # ================================================================ the bell tower (Sky Tower)
 ## The Sky Tower as the square's bell tower: a square tower of white stucco (the door in front, a round window over it),
 ## a clock stage, a belfry of tall arched openings with a balustrade round its top and urns on the corners, then a
-## tall eight-sided black slate spire with a gilt cross-finial. Tempestrix rests on a little iron balcony on the clock
-## stage, facing the square. Returns the height of the tower's top.
+## tall eight-sided black slate spire with a gilt cross-finial. Returns the height of the tower's top.
 static func _bell_tower(node: Node3D, w: float, d: float, door_lx: float) -> float:
 	var hb = HouseBuilder.new()
 	hb.node = node
@@ -805,17 +851,6 @@ static func _bell_tower(node: Node3D, w: float, d: float, door_lx: float) -> flo
 	VBld._column(k, "brass", Vector3(0, tip - 0.1, 0), 0.04, 0.9, 6, Color("#e0b850"))
 	VBld._column(k, "brass", Vector3(0, tip + 0.3, 0), 0.1, 0.16, 8, Color("#f0c860"))
 	k.box("brass", Vector3(0, tip + 0.62, 0), Vector3(0.36, 0.06, 0.06), Color("#e0b850"))
-	# Tempestrix on its little balcony on the clock stage, facing the square, its wings beating over the rail
-	var balc_y := PLINTH + S + 0.14 + 0.25
-	k.box("planks", Vector3(0, balc_y - 0.05, zf + 0.42), Vector3(1.6, 0.1, 0.8), Color("#8a6a4a"))
-	_railing(k, Vector3(-0.8, balc_y, zf + 0.8), Vector3(0.8, balc_y, zf + 0.8), 0.7)
-	for sx in [-0.6, 0.6]:
-		VBld._beam(k, "color", Vector3(sx, balc_y - 0.6, zf + 0.02), Vector3(sx, balc_y - 0.1, zf + 0.7), 0.05, IRON)
-	var bird := BeastModel.rig(RaceDB.genes(RaceDB.of_form("generated_grey_owl_air_3")), 1.25)
-	bird.position = Vector3(0, balc_y, zf + 0.55)
-	bird.rotation.y = -PI / 2.0
-	bird.name = "Bird"
-	node.add_child(bird)
 	# its sign over the door
 	var icon := MeshInstance3D.new()
 	icon.mesh = VP.icon("skytower")
@@ -970,12 +1005,10 @@ static func _arena(node: Node3D, w: float, d: float, door_lx: float, locked: boo
 		k.box("color", Vector3(bx, y0 + 1.3, gz1 + 0.075), Vector3(0.24, 0.04, 0.02), MARDI_GRAS[2])
 		k.box("color", Vector3(bx, y0 + 2.27, gz1 + 0.05), Vector3(0.58, 0.06, 0.06), IRON)
 		_gas_lamp(k, Vector3(door_lx + sx * 1.45, 0.0, gz1 + 0.2), 1.9)
-	var icon := MeshInstance3D.new()
-	icon.mesh = VP.icon("arena")
-	# on the balcony's front, over the door: under its floor it would be hidden
-	icon.scale = Vector3.ONE * 1.3
-	icon.position = Vector3(door_lx, y0 + 2.95, gz1 + 0.95)
-	node.add_child(icon)
+	# Mount on the street side of the balcony rail.
+	var board := Finish.board("arena", VBld.SIGN_SIZE)
+	board.position = Vector3(door_lx, by + 0.38, gz1 + 0.87)
+	node.add_child(board)
 	_finish(k)
 	var km := MeshInstance3D.new()
 	km.mesh = k.mesh()

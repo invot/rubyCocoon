@@ -22,5 +22,8 @@
 	},
 	"res://assets/baked_meshes/shared/standard_material_3d_9.res": {
 		"albedo_texture": "res:res://assets/props/stone_fence.res::ImageTexture_q6w64"
+	},
+	"res://assets/baked_meshes/shared/standard_material_3d_wood_fence.res": {
+		"albedo_texture": "wood_grain"
 	}
 }

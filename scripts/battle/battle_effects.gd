@@ -406,12 +406,14 @@ func _finish() -> void:
 	await _finish_growth()
 	if result != "lose":
 		for d in drops:
-			# each egg has its own short film, like a level-up's (beast_cinematic.gd "egg")
+			# each egg has its own short film, like a level-up's (beast_cinematic.gd "egg"): its notice names the egg
+			# with the shell in view, so the battle's top bar retires as the film opens and does not repeat the lead-in
+			# on the empty stage after it
 			GameState.add_egg(int(d["race"]), bool(d["ghost"]))
 			var found: Dictionary = GameState.eggs.back()
 			await msg("%s left something behind..." % d["name"], 0.7)
+			UI.top_bar.end_battle_now()
 			await _reward_film("egg", {"name": String(d["name"])}, {}, found)
-			await msg("You found %s %s!" % ["an" if GameState.egg_name(found).substr(0, 1) in ["A", "E", "I", "O", "U"] else "a", GameState.egg_name(found)], 0.9)
 		if not drops.is_empty():
 			await Codex.chime("eggs")
 		if cfg.get("sure_egg", false) and result == "win":
@@ -433,16 +435,14 @@ func _trainer_xp() -> void:
 	for f in foes:
 		xp += int(f.level)
 	xp = int(xp * (1.5 if trainer.get("arena", false) else 1.0) * (2.0 if is_boss() else 1.0))
-	var before_slots := GameState.slot_cap()
 	var before_shield := GameState.shield_cap()
 	var gained := GameState.add_trainer_xp(xp)
 	await msg("You gained %d trainer XP." % xp, 0.6)
 	if gained > 0:
 		Sfx.play("levelup")
 		await msg("You're now a Lv %d trainer!" % GameState.trainer_level, 1.0)
-		if GameState.slot_cap() > before_slots or GameState.shield_cap() > before_shield:
-			await msg("Volt at Sparkwire Electronics in Bellerive can now fit you with %s." % ("another beast slot and a shield point" if GameState.slot_cap() > before_slots and GameState.shield_cap() > before_shield
-				else ("another beast slot" if GameState.slot_cap() > before_slots else "another shield point")), 1.4)
+		if GameState.shield_cap() > before_shield:
+			await msg("Volt at Sparkwire Electronics in Bellerive can now fit you with another shield point.", 1.4)
 
 
 ## How many shield points a rival trainer has: none for the weakest, more for strong trainers and bosses. A shielded

@@ -246,6 +246,19 @@ func apothecary_stock(tier: int, town: String) -> Array:
 	return care + spirit.slice(maxi(0, spirit.size() - 2)) + picked
 
 
+## Which of the beasts with you already know a tome's move, and which can learn it.
+func _tome_who(mv: String) -> String:
+	var know := []
+	var learn := []
+	for x in GameState.party:
+		if x.known.has(mv):
+			know.append(x.nickname)
+		elif x.can_learn(mv):
+			learn.append(x.nickname)
+	return "\nKnows it already: %s\nCan learn it: %s" % [", ".join(know) if not know.is_empty() else "none",
+		", ".join(learn) if not learn.is_empty() else "none"]
+
+
 func bookstore(b: Dictionary, town: String, tier: int) -> void:
 	await Story.say(["Each tome teaches a beast a new move. A beast can only learn moves of its own element... or of its lineage!"], KEEPERS["bookstore"])
 	var stock := ItemDB.tome_stock(tier, town + ":books")
@@ -254,7 +267,7 @@ func bookstore(b: Dictionary, town: String, tier: int) -> void:
 		for id in stock:
 			var it := ItemDB.get_item(id)
 			var p := GameState.price(int(it["price"]))
-			items.append({"text": it["name"], "right": "%d g" % p, "desc": it["desc"], "disabled": p > GameState.gold})
+			items.append({"text": it["name"], "right": "%d g" % p, "desc": it["desc"] + _tome_who(it["move"]), "disabled": p > GameState.gold})
 		var c: int = await UI.choose("Bookstore   —   %d gold" % GameState.gold, items, {"width": 560})
 		if c < 0:
 			return
@@ -716,9 +729,9 @@ func fly_to(dest: String, cost := 0) -> void:
 
 
 # ================================================================ electronics
-## Shield points and beast slots cost crystal shards; how many Volt can fit depends on your trainer level
-## (GameState.shield_cap / slot_cap), which grows by beating trainers and climbing the arena ladder.
-const SLOT_COST := 3
+## Shield points cost crystal shards; how many Volt can fit depends on your trainer level (GameState.shield_cap),
+## which grows by beating trainers and climbing the arena ladder. A full shield opens the grand shield.
+const GRAND_SHIELD_COST := 20
 
 
 ## Volt's crayon-eater scene (P10): only after the hero has seen a crayon statue in Riposo Valley.
@@ -739,32 +752,32 @@ func electronics(b: Dictionary) -> void:
 		await Story.say(["Welcome to Sparkwire Electronics! I'm Volt.",
 			"See that wrist band of yours? It's a shield emitter. Right now it holds %d point." % GameState.max_shield,
 			"In a ring battle, if the beast in the middle of the side facing your foe goes down, they can come straight for you. Each shield point blocks one hit. Take a hit with none left, and it's lights out.",
-			"I can add shield points, and wire up more slots on your battle ring so you can carry more beasts. The better a trainer you are, the more I can fit: beat trainers and climb the arena ladder.",
-			"Shield points are %d crystal shards each, beast slots %d." % [SHIELD_COST, SLOT_COST]], k)
+			"I can add shield points. The better a trainer you are, the more I can fit: beat trainers and climb the arena ladder.",
+			"Shield points are %d crystal shards each. Get all %d and I can build you something bigger." % [SHIELD_COST, MAX_SHIELD]], k)
 	if GameState.flag("riposo_statues_seen") and GameState.item_count("crayon_eater") <= 0:
 		await _volt_crayon(k)
 	while true:
 		var sh_cap := GameState.shield_cap()
-		var sl_cap := GameState.slot_cap()
 		var can_sh := GameState.shards >= SHIELD_COST and GameState.max_shield < sh_cap
-		var can_sl := GameState.shards >= SLOT_COST and GameState.beast_slots < sl_cap
+		var full := GameState.max_shield >= MAX_SHIELD
+		var can_gr := full and not GameState.grand_shield and GameState.shards >= GRAND_SHIELD_COST
 		var sh_desc := ""
-		if GameState.max_shield >= MAX_SHIELD:
+		if full:
 			sh_desc = "Your shield is fully upgraded!"
 		elif GameState.max_shield >= sh_cap:
 			sh_desc = "Shield %d / %d. Volt can't fit more until you're a Lv %d trainer (you're Lv %d)." % [GameState.max_shield, MAX_SHIELD, _level_for(func(): return GameState.shield_cap(), GameState.max_shield + 1), GameState.trainer_level]
 		else:
 			sh_desc = "Shield %d / %d. You have %d crystal shards." % [GameState.max_shield, MAX_SHIELD, GameState.shards]
-		var sl_desc := ""
-		if GameState.beast_slots >= GameState.PARTY_MAX:
-			sl_desc = "All eight slots of your ring are wired up!"
-		elif GameState.beast_slots >= sl_cap:
-			sl_desc = "Beast slots %d / %d. Volt can wire another once you're a Lv %d trainer (you're Lv %d)." % [GameState.beast_slots, GameState.PARTY_MAX, _level_for(func(): return GameState.slot_cap(), GameState.beast_slots + 1), GameState.trainer_level]
+		var gr_desc := "Once a battle, it covers all of your beasts against the first attack on them. Your own shield is separate."
+		if GameState.grand_shield:
+			gr_desc = "Fitted! " + gr_desc
+		elif not full:
+			gr_desc += " Needs all %d shield points first." % MAX_SHIELD
 		else:
-			sl_desc = "Beast slots %d / %d: you can carry that many beasts on your ring. You have %d crystal shards." % [GameState.beast_slots, GameState.PARTY_MAX, GameState.shards]
+			gr_desc += " You have %d crystal shards." % GameState.shards
 		var items := [
 			{"text": "Add a shield point", "right": "%d shards" % SHIELD_COST, "disabled": not can_sh, "desc": sh_desc},
-			{"text": "Wire a beast slot", "right": "%d shards" % SLOT_COST, "disabled": not can_sl, "desc": sl_desc},
+			{"text": "Add a grand shield", "right": "Fitted" if GameState.grand_shield else "%d shards" % GRAND_SHIELD_COST, "disabled": not can_gr, "desc": gr_desc},
 			{"text": "Buy gadgets", "desc": "Nets, flash powder and tonics for the trainer's turn in battle."},
 		]
 		var c: int = await UI.choose("Sparkwire Electronics  ·  Shards %d  ·  Trainer Lv %d" % [GameState.shards, GameState.trainer_level], items, {"anchor": "right", "width": 460, "cancel_button": true})
@@ -781,15 +794,15 @@ func electronics(b: Dictionary) -> void:
 				await Story.say(["Bzzt... click... done! Your shield now holds %d point%s." % [GameState.max_shield, "" if GameState.max_shield == 1 else "s"],
 					"It recharges after every battle, so don't worry about wearing it out."], k)
 			1:
-				if not can_sl:
+				if not can_gr:
 					continue
-				GameState.shards -= SLOT_COST
-				GameState.shards_spent += SLOT_COST
-				GameState.beast_slots += 1
+				GameState.shards -= GRAND_SHIELD_COST
+				GameState.shards_spent += GRAND_SHIELD_COST
+				GameState.grand_shield = true
 				Sfx.play("levelup")
-				await UI.flash(Color("#7af0ff"), 2)
-				await Story.say(["Zzzap! Another slot on your battle ring is live. You can carry %d beasts now." % GameState.beast_slots,
-					"Pick one up from storage at any Beast Center. Remember: a side takes its own element, a corner either of its two."], k)
+				await UI.flash(Color("#ffd86b"), 2)
+				await Story.say(["Zzzap! That's a grand shield. The first attack that comes at your beasts in a battle, it takes for all of them.",
+					"It's separate from your own shield, and it charges back up after every battle."], k)
 			2:
 				await shop_loop("Gadgets", ["sticky_snare", "haste_tonic", "smoke_bomb", "flash_powder", "stun_net", "fire_bomb", "gale_bomb"])
 			_:
@@ -886,7 +899,7 @@ func ladder() -> bool:
 	if not GameState.flag("met_ladder"):
 		GameState.set_flag("met_ladder")
 		await Story.say(["The arena ladder! Ring trainers from all over battle here, rank by rank.",
-			"Beat every trainer of your rank and the next rank opens up. Each rank you clear makes you a stronger trainer, and Volt at Sparkwire Electronics can do more for a stronger trainer: more beast slots, a bigger shield.",
+			"Beat every trainer of your rank and the next rank opens up. Each rank you clear makes you a stronger trainer, and Volt at Sparkwire Electronics can fit a bigger shield on a stronger trainer.",
 			"Ladder battles are ring battles to the end: knock out a side's middle beast, then break the trainer's shield!"], host)
 	var page := _ladder_rank()
 	while true:
@@ -931,15 +944,13 @@ func ladder() -> bool:
 		GameState.ladder[r2] = beaten2
 		if _rank_cleared(r2):
 			Sfx.play("levelup")
-			var before_slots := GameState.slot_cap()
 			var before_shield := GameState.shield_cap()
 			GameState.reach_trainer_level(r2 + 1)
 			GameState.shards += 1
 			var lines := ["You've cleared %s of the arena ladder!" % LadderDB.rank_name(r2),
 				"You're a Lv %d trainer now. Here's a crystal shard for your trouble. (%d in your bag)" % [GameState.trainer_level, GameState.shards]]
-			if GameState.slot_cap() > before_slots or GameState.shield_cap() > before_shield:
-				lines.append("Volt at Sparkwire Electronics in Bellerive can now fit you with %s." % ("another beast slot and a shield point" if GameState.slot_cap() > before_slots and GameState.shield_cap() > before_shield
-					else ("another beast slot" if GameState.slot_cap() > before_slots else "another shield point")))
+			if GameState.shield_cap() > before_shield:
+				lines.append("Volt at Sparkwire Electronics in Bellerive can now fit you with another shield point.")
 			lines.append("%s is open!" % LadderDB.rank_name(r2 + 1) if r2 < LadderDB.RANKS else "You've conquered every rank! Come back for a rematch any time.")
 			await Story.say(lines, host)
 	return true
@@ -972,12 +983,15 @@ func arena_challenge(town: String) -> String:
 		"song": a.get("flute", ""), "flute_skill": 0.85, "encore": a.has("flute"), "boss": true,
 		"reward": int(a["gold"]) if not beaten else int(a["gold"]) / 2, "defeat": "Splendid! You've earned my respect."})
 	if res == "win" and not beaten:
+		var before_slots := GameState.party_max()
 		GameState.crests.append(a["crest"])
 		GameState.learn_song(a["song"])
 		Sfx.play("capture")
 		await Story.say(["%s hands you the %s!" % [a["leader"], a["crest"]],
 			"\"Take this song as well: the %s. %s\"" % [song["name"], SongDB.describe(a["song"])]], leader)
 		UI.toast("Learned the song: %s!" % song["name"], "note")
+		if GameState.party_max() > before_slots:
+			await Story.say(["The %s opens a new slot on your battle ring. You can carry %d beasts now." % [a["crest"], GameState.party_max()]])
 		await _miner_pass(town)
 		if town == "kelpwick":
 			await Story.reef_opened(leader)

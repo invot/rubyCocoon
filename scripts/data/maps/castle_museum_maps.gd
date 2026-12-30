@@ -33,7 +33,7 @@ const ROOMS := {
 		"wall": WALL, "rug": RUG, "stage": true,
 		"doors": {"V": "placard_musa", "U": "placard_blank", "k": "castle_back_rooms"},
 		"arch_doors": ["V", "U"], "staff_doors": ["k"],
-		"locked_doors": {"k": "jackal_job"},
+		"locked_doors": {"k": "sheriff_seen"},
 		"locked_lines": {"castle_back_rooms": ["The door says STAFF ONLY. It is locked."]},
 		"anchors": {"1": "museum_clerk", "2": "museum_guide", "3": "museum_jackals"},
 		"signs": {Vector2i(4, 1): WELCOME},
@@ -143,7 +143,8 @@ const ROOMS := {
 			"###########",
 		],
 	},
-	## The staff's back rooms: stores and ledgers, and at the back the old door down into the dungeons (2B's room).
+	## The staff's storage room: stores and ledgers, and at the back the old door down into the dungeons (2B's room),
+	## hidden behind a stock shelf until the hero swings it aside (scaraba_town.gd "storage_shelves").
 	"castle_back_rooms": {
 		"wall": WALL, "rug": RUG, "zone": "back", "stage": true,
 		"doors": {"U": "castle_museum", "V": "castle_dungeon"}, "arch_doors": ["V"],

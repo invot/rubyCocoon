@@ -36,6 +36,10 @@ const GroundWarp = preload("res://scripts/world/ground_warp.gd")
 
 const CHUNK := 16
 const MARGIN := 16
+## the furthest the ground's vertices wander (ground_warp.gd offset)
+const WARP_REACH := 0.35
+## how far a cliff face's top reaches back in under the ground
+const UNDERLAP := 0.08
 ## sRGB grey the ground textures average out at, in linear terms: dividing it out keeps each biome colour as authored.
 const TEX_LEVEL := 0.71
 ## A cliff face is cut into rows about this tall (a rugged look's, RUGGED_ROW, so its shelves and lumps show)...
@@ -252,7 +256,7 @@ func _vertex_y(tx: int, tz: int, gx: int, gz: int) -> float:
 	if lifted[own] == 0 and layer[own] in [VT.GROUND_LAYERS.find("sand"), VT.GROUND_LAYERS.find("bed")] \
 			and is_zero_approx(base_lo[own]) and is_zero_approx(base_hi[own]) \
 			and Shoreline.contains(elev_map, gx * 0.5, gz * 0.5):
-		return base + Shoreline.bottom(elev_map, gx * 0.5, gz * 0.5)
+		return base + Shoreline.bottom(elev_map, gx * 0.5, gz * 0.5, true)
 	# a ramp is one smooth slope
 	if ramp[own] != 0:
 		return base
@@ -701,7 +705,7 @@ func build(parent: Node3D, tints: Array, water_col: Color, look: Dictionary, sto
 	var cl := Color(look.get("tint", "#a08a70")).srgb_to_linear()
 	cliff_mat.set_shader_parameter("cliff_tint", Vector3(cl.r, cl.g, cl.b) / TEX_LEVEL)
 	if not walls:
-		cliff_mat.set_shader_parameter("cliff_tex", VT.texture("paint_cliff_" + String(look.get("tex", "rock"))))
+		cliff_mat.set_shader_parameter("cliff_tex", VT.texture(String(look.get("face", "paint_cliff_" + String(look.get("tex", "rock"))))))
 		cliff_mat.set_shader_parameter("cliff_textured", true)
 		cliff_mat.set_shader_parameter("cliff_scale", Vector2(look.get("scale", [0.5, 0.5])[0], look.get("scale", [0.5, 0.5])[1]))
 		if look.has("band"):
@@ -907,6 +911,9 @@ func _place(parent: Node3D, mesh: ArrayMesh, mat: Material) -> void:
 	mi.mesh = mesh
 	mi.material_override = mat
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	# (the shader moves the vertices off their places: without this, a chunk just off screen is culled with a sliver
+	# of its ground still on it)
+	mi.extra_cull_margin = WARP_REACH
 	parent.add_child(mi)
 
 
@@ -937,6 +944,9 @@ func _faces(parent: Node3D, slice_us: int, slice: Array) -> Dictionary:
 	var corner_dirs := {}
 	var corner_outs := {}
 	var end_counts := {}
+	# per corner of the plan: how many face ends meet there, and how many kinds of them (see "fins")
+	var joint_ends := {}
+	var joint_kinds := {}
 	var all := []
 	var x_end := w + MARGIN
 	var z_end := h + MARGIN
@@ -1021,6 +1031,10 @@ func _faces(parent: Node3D, slice_us: int, slice: Array) -> Dictionary:
 					# direction to stand out in, so a step's corner closes as an even one's does (a face running on in
 					# line with another counts once, or the corner would lean towards the side that has two)
 					var plan := Vector2i(key.x, key.z)
+					joint_ends[plan] = int(joint_ends.get(plan, 0)) + 1
+					if not joint_kinds.has(plan):
+						joint_kinds[plan] = {}
+					joint_kinds[plan]["%.2f %.2f %.2f %s %s" % [f["top"][k].y, f["foot"][k], _face_drop(f), f["out"], f["turf"]]] = true
 					end_counts[key] = int(end_counts.get(key, 0)) + 1
 					var facing := Vector3i(roundi((f["out"] as Vector3).x * 4.0), roundi((f["out"] as Vector3).y * 4.0), roundi((f["out"] as Vector3).z * 4.0))
 					if not corner_outs.has(plan):
@@ -1043,6 +1057,8 @@ func _faces(parent: Node3D, slice_us: int, slice: Array) -> Dictionary:
 		var o: Vector3 = f["out"]
 		var low := _face_drop(f) <= LIFT + 0.03
 		var cliff_ends := [false, false]
+		# an end whose neighbour isn't its twin (a corner, a step, a face on its own) needs closing: see _fin
+		var fins := [false, false]
 		for k in [0, 2]:
 			var key := _end_key(f["top"][k])
 			# (a face alone at its end stands on a step above or below its neighbour, so its top doesn't match the
@@ -1054,9 +1070,16 @@ func _faces(parent: Node3D, slice_us: int, slice: Array) -> Dictionary:
 				m = o if low else (tall_ends[key] as Vector3)
 				cliff_ends[0 if k == 0 else 1] = low
 			m = m.normalized() if m.length() > 0.2 else o
+			# (no corner turns a face more than a right angle: faces back to back at different levels would otherwise
+			# push this end along the face itself, folding it)
+			if m.dot(o) < 0.6:
+				m = o
 			# so that standing out by d along the mitre is d out from this face, as from the face it meets
 			dirs.append(m / maxf(0.5, m.dot(o)))
+			var at := Vector2i(key.x, key.z)
+			fins[0 if k == 0 else 1] = int(joint_ends.get(at, 0)) != 2 or (joint_kinds[at] as Dictionary).size() > 1
 		f["ends"] = dirs
+		f["fins"] = fins
 		f["cliff_ends"] = cliff_ends
 		# the rock behind the falling water runs on a little into each bank, behind the bank's own cliff, so no
 		# crack opens between them
@@ -1160,7 +1183,7 @@ static func _segment(a: Array, b: Array, toward_b: Vector3, flat: bool, turf_a :
 	var high := a if diff > 0.0 else b
 	var low := b if diff > 0.0 else a
 	return {"top": high, "foot": [low[0].y, low[1].y, low[2].y], "out": toward_b if diff > 0.0 else -toward_b, "flat": flat,
-		"turf": turf_a if diff > 0.0 else turf_b}
+		"turf": turf_a if diff > 0.0 else turf_b, "sides": [a, b, toward_b]}
 
 
 ## [the ground of tiles tx0..tx1, tz0..tz1, the cliff faces running along them (`faces`) or null]
@@ -1253,8 +1276,8 @@ func _chunk(tx0: int, tz0: int, tx1: int, tz1: int, faces: Array) -> Array:
 							if Shoreline.contains(elev_map, v.x, v.z):
 								var key := Vector2(v.x, v.z)
 								if not shore_normals.has(key):
-									var dx := Shoreline.bottom(elev_map, v.x - 0.05, v.z) - Shoreline.bottom(elev_map, v.x + 0.05, v.z)
-									var dz := Shoreline.bottom(elev_map, v.x, v.z - 0.05) - Shoreline.bottom(elev_map, v.x, v.z + 0.05)
+									var dx := Shoreline.bottom(elev_map, v.x - 0.05, v.z, true) - Shoreline.bottom(elev_map, v.x + 0.05, v.z, true)
+									var dz := Shoreline.bottom(elev_map, v.x, v.z - 0.05, true) - Shoreline.bottom(elev_map, v.x, v.z + 0.05, true)
 									shore_normals[key] = Vector3(dx, 0.1, dz).normalized()
 								normals[at - 6 + k] = shore_normals[key]
 	if faces.is_empty():
@@ -1326,6 +1349,22 @@ func _face(fv: PackedVector3Array, fn: PackedVector3Array, fc: PackedColorArray,
 		var sheet: bool = f.get("waterfall", false) and u * length >= float(bare[0]) - 0.001 and (1.0 - u) * length >= float(bare[1]) - 0.001
 		cols.append({"p": p, "foot": ft, "dir": dir, "end": k == 0 or k == n - 1, "turf": turf, "cliff": at_cliff,
 			"sheet": sheet, "rough": rough_face, "from_end": minf(u, 1.0 - u) * length})
+	# (flat faces already stand on the ground's own edge: they take one only where the low side rises past the high one)
+	if f.has("sides") or not flat:
+		_backing(fv, fn, fc, fu, fi, f, cols, turf and most <= turf_drop)
+	# the ground's edge runs straight from point to point while the face's columns wander with each of theirs
+	# (ground_warp.gdshaderinc): tuck the face's top in just under the ground, or a slit shows between them
+	# (a retaining wall's turf edge too)
+	if (not flat or turf) and not f.get("waterfall", false):
+		var lap_base := fv.size()
+		for c: Dictionary in cols:
+			var dir: Vector3 = c["dir"]
+			for pt: Vector3 in [c["p"] - dir * UNDERLAP + Vector3(0, -0.015, 0), c["p"]]:
+				fv.append(pt)
+				fn.append(Vector3.UP)
+				fc.append(Color(0.0, 1.0, out.x * 0.5 + 0.5, out.z * 0.5 + 0.5))
+				fu.append(Vector2(c["p"].x * along.x + c["p"].z * along.y, 0.0))
+		_grid_tris(fi, lap_base, n, 2, fv, Vector3.UP)
 	# the turf's edge over a path at its level: its muffin top (TURF), then the soil under it tucking in to the foot
 	if turf and most <= turf_drop:
 		var turf_base := fv.size()
@@ -1369,6 +1408,9 @@ func _face(fv: PackedVector3Array, fn: PackedVector3Array, fc: PackedColorArray,
 					fc.append(Color(float(r - TURF.size()) if soil else 0.0, 0.5 if soil else 1.0, out.x * 0.5 + 0.5, out.z * 0.5 + 0.5))
 				fu.append(Vector2(c["p"].x * along.x + c["p"].z * along.y, c["p"].y - pt.y))
 		_grid_tris(fi, turf_base, n, prof, fv, out)
+		for side: int in _fin_sides(f):
+			var k := side * (n - 1)
+			_fin(fv, fn, fc, fu, fi, cols[k], range(turf_base + k * prof, turf_base + k * prof + TURF.size() + 2))
 		return
 	# a path, sand or rock at the edge: the rock's top stands out on its flutes past the ground's edge, so cap it with
 	# the ground (the lip's colouring, flat) from the edge out to it, leaving no slit to see down behind the face
@@ -1384,8 +1426,9 @@ func _face(fv: PackedVector3Array, fn: PackedVector3Array, fc: PackedColorArray,
 		_grid_tris(fi, cap_base, n, 2, fv, Vector3.UP)
 	# the lip: rows of LIP's profile, then one more where the rock's top tucks in under it (only grass rolls over the
 	# edge: a path or sand at a cliff's edge meets the rock in a sharp edge)
+	var lip_base := -1
 	if not flat and turf:
-		var lip_base := fv.size()
+		lip_base = fv.size()
 		for c: Dictionary in cols:
 			var drop: float = c["p"].y - c["foot"]
 			var lk := clampf(drop / 0.8, 0.25, 1.0)
@@ -1426,6 +1469,16 @@ func _face(fv: PackedVector3Array, fn: PackedVector3Array, fc: PackedColorArray,
 			fc.append(Color(float(r) / rows, 0.08 if c["sheet"] else 0.0, out.x * 0.5 + 0.5, out.z * 0.5 + 0.5))
 			fu.append(Vector2(c["p"].x * along.x + c["p"].z * along.y, c["p"].y - pt.y))
 	_grid_tris(fi, base, n, rows + 1, fv, out)
+	if not flat and not f.get("waterfall", false):
+		for side: int in _fin_sides(f):
+			var k := side * (n - 1)
+			var edge := []
+			if lip_base >= 0:
+				edge.append_array(range(lip_base + k * (LIP.size() + 1), lip_base + k * (LIP.size() + 1) + LIP.size()))
+			else:
+				edge.append(base + k * (rows + 1))
+			edge.append_array(range(base + k * (rows + 1), base + (k + 1) * (rows + 1)))
+			_fin(fv, fn, fc, fu, fi, cols[k], edge)
 	# smooth normals across the rock, from its neighbours in the grid, so the flutes look rounded
 	if not flat:
 		for k in n:
@@ -1441,6 +1494,82 @@ func _face(fv: PackedVector3Array, fn: PackedVector3Array, fc: PackedColorArray,
 				if k == 0 or k == n - 1:
 					var dir: Vector3 = cols[k]["dir"]
 					fn[i] = Vector3(dir.x, 0, dir.z).normalized()
+
+
+## Which of a face's two ends (0, 1) need closing.
+static func _fin_sides(f: Dictionary) -> Array:
+	var fins: Array = f.get("fins", [false, false])
+	return [0, 1].filter(func(i: int) -> bool: return fins[i])
+
+
+## Closes one end of a face: a thin wall from the corner's own upright out to the end column's points (`edge`, indices
+## into fv from the top down), seen from either side. Faces meeting at a corner stand on the same upright and in the
+## same plane, so where one reaches out further than its neighbour (another height, other rows), there's rock, not a slit.
+static func _fin(fv: PackedVector3Array, fn: PackedVector3Array, fc: PackedColorArray, fu: PackedVector2Array, fi: PackedInt32Array,
+		c: Dictionary, edge: Array) -> void:
+	var p: Vector3 = c["p"]
+	var dir: Vector3 = c["dir"]
+	var across := Vector3(-dir.z, 0, dir.x).normalized()
+	var pts := []
+	for i: int in edge:
+		pts.append([fv[i], fc[i], fu[i]])
+	# (its two sides a hair apart at the corner, so neither fights the other; both meet the face's own edge exactly,
+	# or a crack of that hair shows between them and it)
+	for side: Vector3 in [across, -across]:
+		var base := fv.size()
+		for column in 2:
+			for q: Array in pts:
+				var at: Vector3 = q[0]
+				fv.append(Vector3(p.x, at.y, p.z) + side * 0.001 if column == 0 else at)
+				fn.append(Vector3(dir.x, 0, dir.z).normalized())
+				fc.append(q[1])
+				fu.append(q[2])
+		_grid_tris(fi, base, 2, pts.size(), fv, side)
+
+
+## A plain wall straight down the ground's own edge, behind a face's flutes, lumps and overhang: wherever two faces
+## don't quite meet, or one side's ground crosses the other's (beside a ramp, say, where the face only looks one way),
+## there is more rock behind, never a hole. It uses the ground's own three points along the edge, so it stays with the
+## ground's edge as that wanders (ground_warp.gdshaderinc). soil: colour it as the earth under a turf edge.
+func _backing(fv: PackedVector3Array, fn: PackedVector3Array, fc: PackedColorArray, fu: PackedVector2Array, fi: PackedInt32Array,
+		f: Dictionary, cols: Array, soil: bool) -> void:
+	var strips := []
+	if f.has("opening_x"):
+		# (round a cave's mouth it follows the face's own raised foot)
+		var pts := []
+		for c: Dictionary in cols:
+			pts.append([c["p"], c["foot"]])
+		strips.append([pts, f["out"]])
+	else:
+		var a: Array = f["sides"][0]
+		var b: Array = f["sides"][1]
+		var toward: Vector3 = f["sides"][2]
+		for side: Array in [[a, b, toward], [b, a, -toward]]:
+			# (a flat face is itself the wall of its own high side)
+			if f["flat"] and (side[2] as Vector3).dot(f["out"]) > 0.0:
+				continue
+			var pts := []
+			var stands := false
+			for k in 3:
+				var p: Vector3 = side[0][k]
+				var low := minf(p.y, (side[1][k] as Vector3).y)
+				stands = stands or p.y - low > 0.01
+				pts.append([p, low])
+			if stands:
+				strips.append([pts, side[2]])
+	for strip: Array in strips:
+		var out: Vector3 = strip[1]
+		var along := Vector2(out.z, -out.x)
+		var base := fv.size()
+		for c: Array in strip[0]:
+			var p: Vector3 = c[0]
+			for r in 2:
+				var y: float = p.y if r == 0 else float(c[1]) - (0.03 if p.y - float(c[1]) > 0.01 else 0.0)
+				fv.append(Vector3(p.x, y, p.z))
+				fn.append(out)
+				fc.append(Color(float(r), 0.5 if soil else 0.0, out.x * 0.5 + 0.5, out.z * 0.5 + 0.5))
+				fu.append(Vector2(p.x * along.x + p.z * along.y, p.y - y))
+		_grid_tris(fi, base, (strip[0] as Array).size(), 2, fv, out)
 
 
 ## Column c of a face's rock at row r of `rows` (0 its top, under the lip): out along the column's direction by its
@@ -1462,6 +1591,8 @@ func _rock_point(c: Dictionary, r: int, rows: int, lk: float) -> Vector3:
 		# its foot spreads as if rock had fallen there, over its lowest half unit
 		var foot_up := y - float(c["foot"])
 		d += lumps + rugged * 0.15 * pow(clampf(1.0 - foot_up / 0.45, 0.0, 1.0), 2.0) * inside
+	# (its hollows stay in front of the plain wall behind it)
+	d = maxf(d, 0.012)
 	var at: Vector3 = p + (c["dir"] as Vector3) * d
 	at.y = y
 	return at
@@ -1492,16 +1623,15 @@ func _rugged(p: Vector3, y: float, below: float) -> float:
 
 ## Two triangles for each cell of a grid of `n` columns of `rows` vertices from index `base`, wound to face `out`.
 static func _grid_tris(fi: PackedInt32Array, base: int, n: int, rows: int, fv: PackedVector3Array, out: Vector3) -> void:
-	# which way round: test the first cell that isn't flat
-	var flip := false
+	# which way round: the way most of the grid's area faces (one cell can be folded back at a corner, and judging by
+	# it turned the whole face inside out: a hole in the cliff)
+	var facing := 0.0
 	for k in n - 1:
-		var a := fv[base + k * rows]
-		var b := fv[base + (k + 1) * rows]
-		var c := fv[base + (k + 1) * rows + 1]
-		var nrm := (c - a).cross(b - a)
-		if nrm.length_squared() > 0.000001:
-			flip = nrm.dot(out) < 0.0
-			break
+		for r in rows - 1:
+			var i00 := base + k * rows + r
+			var across := fv[i00 + rows + 1] - fv[i00]
+			facing += (across.cross(fv[i00 + rows] - fv[i00]) + (fv[i00 + 1] - fv[i00]).cross(across)).dot(out)
+	var flip := facing < 0.0
 	for k in n - 1:
 		for r in rows - 1:
 			var i00 := base + k * rows + r
@@ -1729,16 +1859,19 @@ func _liquid(parent: Node3D, mesh: ArrayMesh, kind: int, col: Color) -> void:
 	mat.set_shader_parameter("fall_rim", not lava)
 	mat.set_shader_parameter("drift", Vector2(0.01, 0.02) if lava else Vector2(0.0, 0.03))
 	if not lava and elev_map.has("shoreline"):
-		# This beach faces south: the wash and its quiet light pattern travel north towards the sand.
-		mat.set_shader_parameter("drift", Vector2(0.0, -0.03))
 		var r: Array = elev_map["shoreline"]
+		if r.size() == 5:
+			mat.set_shader_parameter("island_radius", r[4])
+		else:
+			# South-facing beach. Carry the light pattern north towards the sand.
+			mat.set_shader_parameter("drift", Vector2(0.0, -0.03))
 		mat.set_shader_parameter("shore", Vector4(r[0], r[1], r[2], r[3]))
 		mat.set_shader_parameter("shore_levels", Vector3(Shoreline.WATER_Y, Shoreline.WADE_FLOOR, Shoreline.DEEP_FLOOR))
 	var mi := MeshInstance3D.new()
 	mi.mesh = mesh
 	mi.material_override = mat
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	mi.extra_cull_margin = 0.1
+	mi.extra_cull_margin = WARP_REACH
 	parent.add_child(mi)
 
 

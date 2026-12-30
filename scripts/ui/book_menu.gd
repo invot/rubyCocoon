@@ -882,7 +882,7 @@ func _tab_trainer() -> void:
 	info.add_child(_w("Caught %d / %d" % [GameState.caught.size(), RaceDB.count()]))
 	var nxt := GameState.trainer_xp_for(GameState.trainer_level + 1)
 	info.add_child(_w("Trainer Lv %d%s" % [GameState.trainer_level, ("  (%d / %d XP)" % [GameState.trainer_xp, nxt]) if GameState.trainer_level < GameState.TRAINER_LEVEL_MAX else ""]))
-	info.add_child(_w("Beast slots %d / %d" % [GameState.beast_slots, GameState.PARTY_MAX]))
+	info.add_child(_w("Beast slots %d / %d" % [GameState.party_max(), GameState.PARTY_MAX]))
 	if GameState.trainer_mp_unlocked():
 		info.add_child(_w("MP %d / %d" % [GameState.trainer_mp, GameState.trainer_max_mp()]))
 	left_box.add_child(_sub("SHIELD"))
@@ -893,6 +893,8 @@ func _tab_trainer() -> void:
 		if i >= GameState.max_shield:
 			ic.modulate = Color(1, 1, 1, 0.45)
 		sh.add_child(ic)
+	if GameState.grand_shield:
+		sh.add_child(_w("  + Grand shield"))
 	sh.add_child(_w("  Shards %d" % GameState.shards))
 	left_box.add_child(sh)
 	left_box.add_child(_sub("ARENA CRESTS"))
