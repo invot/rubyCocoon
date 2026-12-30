@@ -8,16 +8,30 @@ const CodexDB = preload("res://scripts/data/codex_db.gd")
 
 static func rows() -> Array:
 	var out := []
-	var ri: int = Prefs.RESOLUTIONS.find(Prefs.render_height)
-	out.append({"text": "Resolution", "value": "%dp" % Prefs.render_height, "right_width": 210,
-		"adjust": func(d): Prefs.set_value("render_height", Prefs.RESOLUTIONS[posmod(ri + d, Prefs.RESOLUTIONS.size())]),
-		"act": func(): Prefs.set_value("render_height", Prefs.RESOLUTIONS[posmod(ri + 1, Prefs.RESOLUTIONS.size())]),
-		"help": "3D resolution: 540p, 720p, 1080p or 1440p. Lower is faster, with crisp pixels. Menus stay sharp. %s." % adjust_hint()})
-	var qi: int = Prefs.QUALITY_ORDER.find(Prefs.graphics_quality)
-	out.append({"text": "Graphics", "value": Prefs.graphics_quality.capitalize(), "right_width": 210,
-		"adjust": func(d): Prefs.set_value("graphics_quality", Prefs.QUALITY_ORDER[posmod(qi + d, Prefs.QUALITY_ORDER.size())]),
-		"act": func(): Prefs.set_value("graphics_quality", Prefs.QUALITY_ORDER[posmod(qi + 1, Prefs.QUALITY_ORDER.size())]),
-		"help": "Min: no dynamic shadows, glow or anti-aliasing. Mid: soft shadows, glow and 2x anti-aliasing. Max: 4x anti-aliasing and supported ambient occlusion. Works at any resolution."})
+	var heights: Array = Prefs.resolution_choices()
+	var ri: int = heights.find(Prefs.effective_render_height())
+	var height_help := "This phone: %dp to %dp." % [heights.front(), heights.back()] if Prefs.is_mobile() \
+		else "3D resolution: 540p, 720p, 1080p or 1440p."
+	out.append({"text": "Resolution", "value": "%dp" % Prefs.effective_render_height(), "right_width": 210,
+		"adjust": func(d): Prefs.set_value("render_height", heights[posmod(ri + d, heights.size())]),
+		"act": func(): Prefs.set_value("render_height", heights[posmod(ri + 1, heights.size())]),
+		"help": "%s Lower is faster, with crisp pixels. Menus stay sharp. %s." % [height_help, adjust_hint()]})
+	var tiers: Array = Prefs.quality_choices()
+	var qi: int = tiers.find(Prefs.render_tier())
+	var tier_help := "Min: no dynamic shadows, glow or anti-aliasing. Mid: soft shadows, glow and 2x anti-aliasing. Both run at 30 fps. High: Mid's graphics at 60 fps."
+	if Prefs.is_weak_phone():
+		tier_help = "This phone runs Min only: 30 fps, no dynamic shadows, glow or anti-aliasing."
+	elif Prefs.is_mobile():
+		tier_help += " Max: 60 fps, finer distant shapes and a soft-focus backdrop."
+	else:
+		tier_help += " Max: 60 fps, 4x anti-aliasing and supported ambient occlusion."
+	# A single choice changes nothing, so a saved tier this device draws lower is not overwritten.
+	var step_tier := func(d):
+		if tiers.size() > 1:
+			Prefs.set_value("graphics_quality", tiers[posmod(qi + d, tiers.size())])
+	out.append({"text": "Graphics", "value": Prefs.render_tier().capitalize(), "right_width": 210,
+		"adjust": step_tier, "act": step_tier.bind(1),
+		"help": "%s Works at any resolution." % tier_help})
 	var pct := func(v: float): return "%d%%" % int(round(v * 100))
 	out.append({"text": "Music", "value": pct.call(Prefs.music_volume), "right_width": 150,
 		"adjust": func(d): Prefs.set_value("music_volume", clampf(snappedf(Prefs.music_volume + 0.1 * d, 0.1), 0.0, 1.0)),

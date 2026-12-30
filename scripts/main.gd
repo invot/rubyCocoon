@@ -7,9 +7,6 @@ func _ready() -> void:
 	add_child(load("res://scripts/core/web_fullscreen.gd").new())
 	# the same colour as the boot splash, wherever nothing is drawn yet
 	RenderingServer.set_default_clear_color(SPLASH_COLOR)
-	if Prefs.is_mobile():
-		# a steady 60 fps: chasing a 120-144 Hz screen makes uneven frames and heats the phone until it throttles
-		Engine.max_fps = 60
 	view = SubViewport.new()
 	view.handle_input_locally = false
 	view.audio_listener_enable_3d = false

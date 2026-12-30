@@ -106,6 +106,29 @@ const TOWNS := {
 	],
 }
 
+## Dustwell's talk about Sheriff Grubb: while the three trainers are missing he has gone north to Scaraba to look into
+## it and sent word back that he found a lead (DUSTWELL_NEWS: one line added to every street villager's talk); once
+## they are all home he is back at his jail (DUSTWELL_HOME: part of the town pool, dustwell_lines), with his niece and
+## nephew in tow if the twins are home too.
+const DUSTWELL_NEWS := [
+	"Sheriff Grubb went up to Scaraba to look into our missing trainers. Word is he's found a lead there.",
+	"Seen the posters? Three new trainers, gone off the roads. Sheriff Grubb's gone north to Scaraba over it, and he's found a lead.",
+	"The sheriff's away in Scaraba, asking after our missing trainers. He's found a lead, folks say. Now we wait.",
+	"Sheriff Grubb took the north road to Scaraba over those missing trainers. Left Deputy Rusk holding the jail on his own.",
+	"He sent word back from Scaraba that he's found a lead on our missing trainers. I'd feel easier if the next word was that he's coming home.",
+	"Three trainers missing, and the sheriff's gone to Scaraba to find out why. He's found a lead there, so the road says.",
+	"Don't look for the sheriff to fix this. He's away in Scaraba, following up a lead on the missing trainers.",
+	"Sheriff Grubb's in Scaraba asking after our missing trainers. He's found a lead, and the gate watch up there is helping him.",
+]
+const DUSTWELL_HOME := [
+	["The sheriff's back! Came home from Scaraba and went straight to his jail. The missing trainers are home too.",
+		"He can put his boots up at last."],
+	["Sheriff Grubb's back in Dustwell. He went up to Scaraba over those missing trainers, found his lead, and brought them all home.",
+		"Rusk's still guarding the cells. Some habits are hard to break."],
+]
+const DUSTWELL_TWINS := ["The sheriff's back from Scaraba with his niece and nephew in tow. Those two are polishing everything that stands still.",
+	"The missing trainers are home too. Quietest the jail's been in a week."]
+
 ## Gravenmoor's weather and occupation, noticed by the people living in it.
 ## What Scaraba's residents say about the town's trouble, by ScarabaTown.state() (scaraba_town.gd): the first visit,
 ## after Valkoog, after the church and after Sable's battle. Read through scaraba_lines(), which fits the lines to
@@ -218,17 +241,21 @@ const HOME_FOLK := {
 				"That old blue church on the square? The mages built it, long before this town had a name. My granny's granny swept its steps.",
 				"They'd ring its bell when a sandstorm was coming, and the wind sign over the door would turn the dust right round the town.",
 				"Then one summer the mages simply went away. Scattered, every last one of them. The church has stood empty ever since.",
-				"Well. Empty till those two bandits moved in and barred the doors. Now they say wizards are snatching our young trainers. Hmph."],
+				"Well. Empty till those two bandits moved in and barred the doors. Now they say wizards are snatching our young trainers. Hmph.",
+				"Sheriff Grubb's gone up to Scaraba over those missing trainers, dear. Word came back that he's found a lead. I'll light a candle for him."],
 			"flowing": ["Did you hear it? The well's singing again! First time since I was a girl.",
 				"The mages kept this town's water, you know. They built that blue church on the square and rang its bell before every sandstorm.",
 				"Then they scattered, long ago, and the church stood empty. Now those bandits sit in it telling folks wizards snatch trainers.",
-				"Water doesn't come back on its own, dear. Somebody helped it. Mark my words."],
+				"Water doesn't come back on its own, dear. Somebody helped it. Mark my words.",
+				"Sheriff Grubb's still away in Scaraba, looking into our missing trainers. They say he's found a lead there. I hope he's eating proper."],
 			"freed": ["Those bandits had the missing trainers locked in the vaults under the church. Under the mages' own church! Shameful.",
 				"All that talk of wizards stealing trainers was their own fib, to keep us all looking the wrong way.",
 				"The church is empty again. I'd like to hear its bell before I go. Maybe the mages will come home and ring it."]},
 		"2": {"name": "Wes", "look": {"hair": "#a06030", "shirt": "#c84040", "pants": "#2e3448"},
 			"lines": ["Granny won't let me past the water trough till the missing trainers turn up.",
-				"Clem told me there's tunnels under the church, cut from old stone. Then he said he never told me that."],
+				"Clem told me there's tunnels under the church, cut from old stone. Then he said he never told me that.",
+				"Gran says Sheriff Grubb's gone up to Scaraba to find the missing trainers, and he found a lead there and everything.",
+				"She still won't let me past the trough till he's back."],
 			"freed": ["The missing trainers came up out of the tunnels under the church! Right under our noses the whole time.",
 				"I knew Clem wasn't fibbing about those tunnels. He's gone off to the mountains now. Said he'd write."]},
 	},
@@ -237,15 +264,18 @@ const HOME_FOLK := {
 			"lines": ["I teach the town's little ones their letters, and their history when they'll sit still for it.",
 				"Lesson one: Dustwell grew up round an oasis pool, right where the well stands now. Every wagon on the Dune Road stopped to fill up.",
 				"Lesson two: the pool shrank, so we dug the well. Then the well went dry too. Dust, well. Somebody had a sense of humour.",
-				"Lesson three is the church, and I can't teach it properly. The bandits won't let my class in to see the old wind carvings."],
+				"Lesson three is the church, and I can't teach it properly. The bandits won't let my class in to see the old wind carvings.",
+				"Sheriff Grubb's gone to Scaraba to investigate our missing trainers. Word is he's found a lead there. The children have been drawing his star all week."],
 			"flowing": ["I've had to rewrite lesson two! The well's full again, and the children want to know who did it.",
 				"Lesson three is still the church. The mages built it and kept our water flowing, then scattered long ago.",
-				"I'd love to show my class the old wind carvings inside. The bandits won't open the doors for a schoolteacher."],
+				"I'd love to show my class the old wind carvings inside. The bandits won't open the doors for a schoolteacher.",
+				"Sheriff Grubb's away in Scaraba over our missing trainers, and he's found a lead. I do hope he's back before the school term ends."],
 			"freed": ["I've added a lesson four: the Jackals, the church vaults and the trainers who came home. The children call it 'the exciting one'.",
 				"And at last I can take my class inside the church to see the wind carvings the mages left. We go on Tuesday."]},
 		"2": {"name": "Cal", "look": {"hair": "#2a1a10", "shirt": "#e0a030", "pants": "#3a4a30", "hat": "#5a3a22"},
 			"lines": ["I drove the freight wagon down the Dune Road till the trainers started going missing. Now the boss won't send anyone out alone.",
-				"Funny thing. My last trip, I saw fresh wagon ruts turning off the road and out into the desert. Nobody I know drives that way."],
+				"Funny thing. My last trip, I saw fresh wagon ruts turning off the road and out into the desert. Nobody I know drives that way.",
+				"Sheriff Grubb's gone up to Scaraba to look into the missing trainers. Word came back that he's found a lead."],
 			"freed": ["The trainers are home, and I'm back on the Dune Road. Never thought I'd miss the bumps.",
 				"Those wagon ruts were the Jackals' all along. Glad somebody followed them further than I dared."]},
 	},
@@ -254,15 +284,18 @@ const HOME_FOLK := {
 			"lines": ["Name's Amos. I dug half the wells in this valley, and the town well's the deepest of the lot.",
 				"Funny thing. Way down, I broke through into old stonework. Steps, arches, a wind sign cut into a lintel.",
 				"Mage work, the old folks said. Same hands that built the church. I reckon it's all joined up down there somehow.",
-				"Then the water went, and folks say there's something with teeth at the bottom now. I'm retired. I'm staying retired."],
+				"Then the water went, and folks say there's something with teeth at the bottom now. I'm retired. I'm staying retired.",
+				"Sheriff Grubb went up to Scaraba over the missing trainers. Folk say he's found a lead there. Good. Somebody ought to be digging."],
 			"flowing": ["Water's back in the well! Somebody cleared it out good and proper. Wasn't me. Retired.",
 				"When I dug that well I broke into old mage stonework, way down. A wind sign, like the one on the church door.",
-				"I always reckoned the well and the church were joined up down there somehow. Mages liked their tunnels."],
+				"I always reckoned the well and the church were joined up down there somehow. Mages liked their tunnels.",
+				"Sheriff Grubb's still up in Scaraba over those missing trainers. They say he's found a lead. I'd rather have him home, but a lead's a start."],
 			"freed": ["So the bandits kept those poor youngsters in the old mage vaults under the church.",
 				"I told folks it was all joined up down there! Nobody listens to a well-digger."]},
 		"2": {"name": "Nell", "look": {"hair": "#c04030", "shirt": "#e07090", "pants": "#5a5a70"},
 			"lines": ["Don't get Amos started on wells. He'll be at it till supper.",
-				"The church? Our mother was married in it, back when the whole town used it for weddings and dances. Prettiest blue paint you ever saw."],
+				"The church? Our mother was married in it, back when the whole town used it for weddings and dances. Prettiest blue paint you ever saw.",
+				"Sheriff Grubb's left town for Scaraba, looking into our missing trainers. I hear he's found a lead. I do hope it brings those youngsters home."],
 			"freed": ["Hoss owned up to the whole thing, and the Jackals cleared out by nightfall.",
 				"We'll have weddings and dances in the church again. Amos says he'll dance. Amos does not dance."]},
 	},
@@ -286,6 +319,16 @@ static func scaraba_lines(state: String, flags: Dictionary, crests: Array) -> Ar
 		out += SCARABA_CASTLE
 	if flags.get("museum_seen", false):
 		out += SCARABA_MUSEUM_SEEN
+	return out
+
+
+## What Dustwell's villagers say now: the town's own flavour, and once the trainers are home the sheriff's return.
+static func dustwell_lines(flags: Dictionary) -> Array:
+	var out: Array = (TOWNS["dustwell"] as Array).duplicate()
+	if flags.get("trainers_freed", false):
+		out += DUSTWELL_HOME
+		if flags.get("twins_home", false):
+			out.append(DUSTWELL_TWINS)
 	return out
 
 

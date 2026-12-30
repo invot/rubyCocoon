@@ -16,29 +16,46 @@ Resolution, graphics presets and the work done to keep loading and play smooth: 
 
 ### Resolution
 
-Settings → **Resolution** selects **540p, 720p, 1080p or 1440p** for the 3D scene, including hatch and merge films.
+Settings → **Resolution** selects **540p, 720p, 1080p or 1440p** for the 3D scene, including hatch and merge films. Phones can also go lower, and older phones offer less at the top (see [Phones](#phones)).
 
 - Width follows the window's aspect ratio, so wide phones still gain usable space.
 - Lower resolutions enlarge smoothly (bilinear), with a mild halo-free sharpen on Forward+ and Mobile (`resolve_sharpen.gdshader`); Compatibility (desktop OpenGL, the web) keeps plain bilinear.
 - Rendering above the display's height is downsampled. Menus, dialogue and touch controls retain full resolution and their normal sizes.
 - World textures keep their painted filtering; nothing is drawn as blocky pixels.
-- The default is **540p**, with Graphics **Max**.
+- The default is **540p**, **432p** on mid-range phones and **360p** on phones with older GPUs (see [Phones](#phones)).
 
 ### Graphics
 
-**Graphics** independently selects **Min / Mid / Max** at every resolution, applies immediately and persists between launches. These are rendering presets using the established materials and lighting.
+**Graphics** independently selects **Min / Mid / High / Max** at every resolution, applies immediately and persists between launches. These are rendering presets using the established materials and lighting.
 
 | Preset | What it enables |
 |---|---|
-| **Min** | Disables dynamic shadows, glow and anti-aliasing. |
-| **Mid** | Keeps authored soft shadows and glow with 2x MSAA. |
-| **Max** | 4x MSAA and authored ambient occlusion on Forward+ and Compatibility (other screen-space effects require Forward+). |
+| **Min** | Disables dynamic shadows, glow and anti-aliasing. Runs at 30 fps. |
+| **Mid** | Keeps authored soft shadows and glow with 2x MSAA. Runs at 30 fps. |
+| **High** | Draws what Mid draws, at 60 fps. |
+| **Max** | 4x MSAA (2x on phones) and authored ambient occlusion on Forward+ and Compatibility (other screen-space effects require Forward+). Runs at 60 fps. |
 
 Max also gently blurs distant outdoor scenery on Forward+ and Mobile, keeping the hero, nearby paths and interactions sharp; interiors stay sharp. Compatibility skips this depth-of-field effect.
 
 - Mobile and Compatibility skip unsupported effects. Deliberately shadowless scenery remains shadowless.
-- The default is **Max**. Use Left/Right to adjust a focused setting, or tap / press A to cycle it.
-- Fresh or missing video preferences use **540p** and Graphics **Max** on every platform. Existing saved choices are retained.
+- The default is **Max** on desktop and **Mid** or **Min** on phones (below). Use Left/Right to adjust a focused setting, or tap / press A to cycle it.
+- Fresh or missing video preferences use the device's default resolution and tier. Saved values are kept, including ones saved before the game recorded whether the player had chosen them.
+- Far meshes are simplified sooner on lower tiers: Min allows 4 pixels of error, Mid and High 2 (4 on phones) and Max 1 (2 on phones).
+
+#### Phones
+
+Phones (the Android and iOS apps, and mobile browsers) start at **Mid** and **540p**, and offer **360p to 1440p**. The starting settings follow the graphics chip:
+
+| Phone | Graphics chips | Starts at |
+|---|---|---|
+| Older | Adreno below 640 and 700–709; Mali-T; Mali-G below G76; PowerVR | 360p, **Min** only |
+| Mid-range | Adreno 640–649 and 710–729; Mali-G76 to G78 and G510 to G615; Xclipse 500s | 432p, **Mid** |
+| Others, including unrecognised chips | | 540p, **Mid** |
+
+A phone with an older GPU (such as the Galaxy A71) starts at **360p** with **Min**, because higher settings are very slow there and Mid and Max both lose the graphics device on the A71 (High draws what Mid does):
+
+- Graphics offers Min only. A saved Mid, High or Max is left in the file and drawn as Min at 540p or lower, so it cannot crash the game.
+- Resolution offers **360p, 432p and 540p**, plus 720p unless a higher graphics tier is saved. A higher saved resolution is kept but not used.
 
 <img src="images/phone.jpg" width="640" alt="On a 20:9 phone: the d-pad, A and B, and Start and Pause around a Bellerive street."><br><sub>On a 20:9 phone: the d-pad, A and B, and Start and Pause around a Bellerive street.</sub>
 
@@ -46,8 +63,10 @@ Max also gently blurs distant outdoor scenery on Forward+ and Mobile, keeping th
 
 - **Outdoors**, every batch of trees, grass, flowers and ground blocks is split into 8x8-tile chunks, so only what's near the camera gets drawn. (A map-wide batch was previously drawn in full every frame, then again for every shadow layer.)
 - **The sun** uses two shadow layers out to 30 units. Trees deep in a wood, grass tufts and flowers cast no shadow.
-- **Street lanterns** stay lit in every town, with translucent glass panes with corner rails tapering to meet them, warm glowing burners and small shadowless lights that fade beyond the nearby view.
-- **Contact shade** under each character is one small shared quad with no lighting or texture. Phones are capped at a steady 60 fps.
+- **Street lanterns** stay lit in every town, with translucent glass panes with corner rails tapering to meet them, warm glowing burners and small shadowless lights that fade beyond the nearby view. A **weak phone** under a bright sky draws the lanterns but casts no light from them or other outdoor point lamps: it barely shows in daylight, and each surface a lamp reaches needs another shader variant, compiled on first sight.
+- **Compiled shader pipelines** are saved each time the cache grows by 0.25 MB (`save_chunk_size_mb` in `project.godot`), so a phone app that is killed still has them on its next launch.
+- **Contact shade** under each character is one small shared quad with no lighting or texture.
+- **Frame rate:** Min and Mid are capped at 30 fps on every device, for an even picture and a cooler phone. High and Max are capped at 60 fps on every device. Loading screens ignore these limits (phones still stop at 60), so they are not stretched out.
 - **Enclosed-room suns** also use two shadow splits over 30 units on Mid and Max; Min disables their shadows. Indoor coverage is checked at reachable room edges, including the largest generated building interior.
 
 ### The web download

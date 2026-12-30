@@ -318,29 +318,138 @@ func _build_camera() -> void:
 
 ## The gap kept between the follow camera's view and the outer rim of the edge band (tiles).
 const EDGE_CLEAR := 14.0
+## How far the band's lava surface and rock chasms lie below a tile's level (tiles): terrain_mesh.gd _liquid_mesh y0
+## for lava, world_landscape.gd _build_terrain for a chasm's top.
+const LAVA_DROP := 0.16
+const CHASM_DROP := 1.6
+## The rim heights of the outdoor map now standing (tiles): the ground the edge band copies beyond its north and south
+## rows and its west and east columns, in map order. Kept from the map dictionary they were taken from (_rim_src).
+var _rim_src: Dictionary = {}
+var _rim_n := PackedFloat32Array()
+var _rim_s := PackedFloat32Array()
+var _rim_w := PackedFloat32Array()
+var _rim_e := PackedFloat32Array()
 
 
-## How far the follow camera's view reaches over level ground from its look point: north (x), south (y, behind the
-## look point towards the camera) and to either side (z, widest at the top corners, by the screen's shape), in tiles.
-## The camera stands CAM_OFFSET above the ground and looks down at the point CAM_LOOK_Y above it, through the 36
-## degree follow lens (_aim_camera).
-func _follow_reach() -> Vector3:
-	var half := deg_to_rad(18.0)
+## How high the ground beside tile p stands (tiles), as the edge band draws it: the tile's level and grass pillow
+## (_lift in world.gd), with the band's water surfaces (terrain_mesh.gd _liquid_mesh, Shoreline.WATER_Y below the
+## level), lava beds and rock chasms as low as they are drawn. Bridges count as water even where planks cover them:
+## lower ground only holds the camera back a little more.
+func _rim_ground(p: Vector2i) -> float:
+	var g := _lift(p)
+	match MapGen.get_t(map, p.x, p.y):
+		MapGen.WATER, MapGen.BRIDGE, MapGen.SHALLOWS:
+			g += Shoreline.WATER_Y
+		MapGen.LAVA:
+			g -= LAVA_DROP
+		MapGen.OBSTACLE:
+			var kind: String = map.get("obstacles", {}).get(p, {}).get("kind", "")
+			if kind == "chasm":
+				g -= CHASM_DROP
+			elif kind == "broken_bridge":
+				g += Shoreline.WATER_Y
+	return g
+
+
+## Takes the rim heights of the outdoor map now standing, once its ground is laid (_lifts, world_landscape.gd
+## _build_terrain). The band repeats the border tiles outward (terrain_mesh.gd _i clamps every margin tile to the
+## nearest border tile), so a rim is the lowest of the border tile and those beside it: the corners of its margin copy
+## sample them too. The west and east rims keep the lowest of their row and every row north of it, since a top-edge
+## ray just inside the corner crosses their border further north than the corner ray does.
+func _cache_rims() -> void:
+	if is_same(_rim_src, map) or _lifts.is_empty():
+		return
+	_rim_src = map
+	var w: int = map["w"]
+	var h: int = map["h"]
+	_rim_n.resize(w)
+	_rim_s.resize(w)
+	_rim_w.resize(h)
+	_rim_e.resize(h)
+	for x in w:
+		_rim_n[x] = INF
+		_rim_s[x] = INF
+		for dx: int in [-1, 0, 1]:
+			var cx := clampi(x + dx, 0, w - 1)
+			_rim_n[x] = minf(_rim_n[x], _rim_ground(Vector2i(cx, 0)))
+			_rim_s[x] = minf(_rim_s[x], _rim_ground(Vector2i(cx, h - 1)))
+	for y in h:
+		_rim_w[y] = INF
+		_rim_e[y] = INF
+		for dy: int in [-1, 0, 1]:
+			var cy := clampi(y + dy, 0, h - 1)
+			_rim_w[y] = minf(_rim_w[y], _rim_ground(Vector2i(0, cy)))
+			_rim_e[y] = minf(_rim_e[y], _rim_ground(Vector2i(w - 1, cy)))
+		if y > 0:
+			_rim_w[y] = minf(_rim_w[y], _rim_w[y - 1])
+			_rim_e[y] = minf(_rim_e[y], _rim_e[y - 1])
+
+
+## One end of a rim height list, or level ground when the rims are not taken yet.
+func _rim_at(rims: PackedFloat32Array, i: int) -> float:
+	return 0.0 if rims.is_empty() else rims[clampi(i, 0, rims.size() - 1)]
+
+
+## Where the follow camera's look point (raw) must stand so the top edge of the screen never sees past the edge band's
+## outer rim (EDGE_CLEAR tiles inside it) on the north, west or east side. The camera stands CAM_OFFSET above the look
+## point, looks down at the point CAM_LOOK_Y above it through the 36 degree follow lens (_aim_camera): a ray off the
+## top of the screen falls 0.187 tiles per tile north whatever its sideways fan, so higher ground lifts the whole view
+## and looks further over a low rim. The look point is pulled further from that border by how far the screen's shape
+## fans sideways at the distance the top corners need to land: the north row is checked across the whole span the top
+## edge reaches, the west and east rims where the top corner's ray crosses them (and north of that row). A high hero
+## looking over a low rim backs the camera away from that border instead, even past the map's far edge, as far as the
+## bottom edge of the screen can still land inside the band behind: the old stop of 2.5 tiles short of the map only
+## gives way that far. Where the view is wider or deeper than the whole map and its band, as on Valkoog's pyramid top,
+## the camera stops at that limit and the ring's cliffs and trees behind the band close the corners. Never into the 7
+## tile margin of a map too small to hold it.
+func _clamp_follow(raw: Vector3, w: float, h: float) -> Vector2:
 	var pitch := atan2(CAM_OFFSET.y - CAM_LOOK_Y, CAM_OFFSET.z)
 	var sp := sin(pitch)
 	var cp := cos(pitch)
-	var t := tan(half)
-	var far := CAM_OFFSET.y * (cp + t * sp) / (sp - t * cp)
-	var near := CAM_OFFSET.y * (cp - t * sp) / (sp + t * cp)
+	var t := tan(deg_to_rad(18.0))
 	var size := get_viewport().get_visible_rect().size
-	var aspect := size.x / maxf(size.y, 1.0)
-	return Vector3(far - CAM_OFFSET.z, CAM_OFFSET.z - near, t * aspect * CAM_OFFSET.y / (sp - t * cp))
-
-
-## How far in from one end of an axis the camera must stop: enough that its view stays inside the edge band (and at
-## least 7 tiles), but never past the middle of a map too small to hold it.
-func _follow_clamp(need: float, length: float) -> float:
-	return minf(maxf(7.0, need), length * 0.5)
+	var wide := maxf(0.05, size.x / maxf(size.y, 1.0))
+	# per tile north: a top-edge ray falls `slope`; the top edge fans `fan` sideways (already times the screen's shape)
+	var slope := (sp - t * cp) / (cp + t * sp)
+	var fan := t * wide / (cp + t * sp)
+	# a bottom-edge ray falls `back` per tile north and fans `back_fan`
+	var back := (sp + t * cp) / (cp - t * sp)
+	var back_fan := t * wide / (cp - t * sp)
+	var eye := raw.y + CAM_OFFSET.y
+	var edge_x := minf(7.0, w * 0.5)
+	var tx := clampf(raw.x, edge_x, w - edge_x)
+	var tz := maxf(raw.z, 7.0)
+	var base := maxf(h - 2.5, h * 0.5)
+	for _pass in 8:
+		var from_x := tx
+		var from_z := tz
+		# north: the columns of the north rim the top edge can reach by z = -EDGE_CLEAR
+		var reach := fan * (tz + CAM_OFFSET.z + EDGE_CLEAR)
+		var lo := floori(tx - reach)
+		var hi := floori(tx + reach)
+		var rim_n := INF
+		for c in range(lo, hi + 1):
+			rim_n = minf(rim_n, _rim_at(_rim_n, c))
+		var north := maxf(7.0, (eye - rim_n) / slope - CAM_OFFSET.z - EDGE_CLEAR)
+		# south: the bottom edge must land by z = h + EDGE_CLEAR, across the columns it fans over there; the look point
+		# only leaves the base stop 2.5 tiles short of the map when the north's need pulls it further
+		var pad := ceili(back_fan * maxf(0.0, eye + 2.0))
+		var rim_s := INF
+		for c in range(floori(tx) - pad, floori(tx) + pad + 1):
+			rim_s = minf(rim_s, _rim_at(_rim_s, c))
+		var limit := h + EDGE_CLEAR - CAM_OFFSET.z + (eye - rim_s) / back
+		var south := maxf(base, minf(north, limit))
+		tz = clampf(tz, minf(north, south), south)
+		# west and east: the column each top corner's ray crosses x = -EDGE_CLEAR / w + EDGE_CLEAR at
+		var row_w := clampi(floori(tz + CAM_OFFSET.z - (tx + EDGE_CLEAR) / fan), 0, _rim_w.size() - 1)
+		var west := maxf(7.0, (eye - _rim_at(_rim_w, row_w)) * fan / slope - EDGE_CLEAR)
+		var row_e := clampi(floori(tz + CAM_OFFSET.z - (w + EDGE_CLEAR - tx) / fan), 0, _rim_e.size() - 1)
+		var east := maxf(7.0, (eye - _rim_at(_rim_e, row_e)) * fan / slope - EDGE_CLEAR)
+		tx = w * 0.5 if west > w - east else clampf(tx, minf(west, w * 0.5), maxf(w - east, w * 0.5))
+		tx = clampf(tx, edge_x, w - edge_x)
+		if absf(tx - from_x) < 0.01 and absf(tz - from_z) < 0.01:
+			break
+	return Vector2(tx, tz)
 
 
 func _place_camera(instant := false) -> void:
@@ -357,7 +466,7 @@ func _place_camera(instant := false) -> void:
 		return
 	if interior:
 		# a stage room stands still, all of it in view; elsewhere the camera follows the player round the room, but
-		# stops short of showing much beyond its walls (outdoors, world_characters.gd _follow_reach, _follow_clamp)
+		# stops short of showing much beyond its walls (outdoors, world_characters.gd _clamp_follow)
 		var still_w := 13.0 if map.get("stage", false) else 11.0
 		var still_h := 8.0 if map.get("stage", false) else 7.0
 		t.x = w / 2.0 if w <= still_w else clampf(t.x, 5.5, w - 5.5)
@@ -367,14 +476,14 @@ func _place_camera(instant := false) -> void:
 			off *= _stage_pull(w, h, t)
 		_aim_camera(t + off, off, 0.15, instant)
 		return
-	# The camera stops short of the edge band's outer rim: its view stays within EDGE_CLEAR tiles past the map on every
-	# side, whatever the screen's shape, so the band (world_landscape.gd RING, terrain_mesh.gd MARGIN) always fills
-	# the screen. Near an edge the player walks off-centre (even off the screen) instead of the view passing the band.
-	var reach := _follow_reach()
-	var side := _follow_clamp(reach.z - EDGE_CLEAR, w)
-	var ahead := _follow_clamp(reach.x - EDGE_CLEAR, h)
-	t.x = clampf(t.x, side, w - side)
-	t.z = clampf(t.z, ahead, maxf(h - 2.5, h * 0.5))
+	# The camera stops short of the edge band's outer rim, whatever the screen's shape and the ground's height: its
+	# view stays within EDGE_CLEAR tiles past the map on every side, so the band (world_landscape.gd RING,
+	# terrain_mesh.gd MARGIN) always fills the screen. Near an edge the player walks off-centre (even off the screen)
+	# instead of the view passing the band.
+	_cache_rims()
+	var stop := _clamp_follow(t, w, h)
+	t.x = stop.x
+	t.z = stop.y
 	_aim_camera(t + CAM_OFFSET, CAM_OFFSET, 0.12, instant)
 	# Track the hero's view-space depth even when the follow camera stops at a map boundary.
 	var subject := player.position if is_instance_valid(player) else cam_target

@@ -70,13 +70,13 @@ There is currently **no packaged macOS release or macOS export preset**. These e
 | Memory | 4 GB RAM | 6 GB RAM or more |
 | Graphics | Adreno 512 or equivalent, with full Vulkan 1.0 support | Adreno 650 or better, with working Vulkan drivers |
 | Free storage | 1 GB | 2 GB, including room for installation and updates |
-| Starting settings | 540p, Graphics **Min** | 720p, Graphics **Mid**; try 1080p on faster devices |
+| Starting settings | 360p, Graphics **Min** (chosen automatically) | 720p, Graphics **Mid**; try 1080p on faster devices |
 
 The APK is **ARM64 (`arm64-v8a`) only**; 32-bit Android and x86 Android devices are not included. It uses the Mobile renderer and landscape touch controls. An Android version alone does not establish Vulkan compatibility.
 
 ### Changing the settings
 
-Change **Resolution**, **Graphics**, **Fullscreen** and **Window size** in **Settings**, from the title screen or from **Start → Settings**. The game's defaults are 540p / Max, so lower-end devices should start with the settings above.
+Change **Resolution**, **Graphics**, **Fullscreen** and **Window size** in **Settings**, from the title screen or from **Start → Settings**. Desktop starts at 540p with **Max** graphics. Phones start at 540p with **Mid**, mid-range phones at 432p with **Mid**, and phones with older GPUs at 360p with **Min**; **Min** and **Mid** run at 30 fps, **High** (Mid's graphics) and **Max** at 60 (see [Phones](manual/settings-and-performance.md#phones)).
 
 Storage estimates cover the installed game and working space, not the source checkout, Godot editor or asset-import cache. Browser play has separate requirements under [Web version](manual/mobile-and-web.md#web-version-iphone-and-any-browser).
 

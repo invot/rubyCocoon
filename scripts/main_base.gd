@@ -14,7 +14,7 @@ const AirTemple = preload("res://scripts/world/air_temple.gd")
 const BATTLE_PATH := "res://scripts/battle/battle.gd"
 const PANEL_PATH := "res://scripts/battle/command_panel.gd"
 ## Resources the world's scripts preload that have to be loaded on the main thread (see _title_backdrop).
-const THREAD_SHY := ["res://scripts/gfx/terrain.gdshader", "res://scripts/gfx/water.gdshader"]
+const THREAD_SHY := ["res://scripts/gfx/terrain.gdshader", "res://scripts/gfx/terrain_cliff.gdshader", "res://scripts/gfx/water.gdshader"]
 ## project.godot's boot splash colour
 const SPLASH_COLOR := Color(0.012, 0.016, 0.098)
 const WorldDB = preload("res://scripts/data/world_db.gd")

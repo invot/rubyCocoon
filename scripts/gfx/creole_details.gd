@@ -290,8 +290,34 @@ static func quoins(k: VBld.Kit, x: float, way: float, y0: float, y1: float, zf: 
 		i += 1
 
 
+## Shops whose window shows a painted picture (tools/bake/make_shop_windows.py) instead of modelled shelves of goods.
+const PAINTED_WINDOWS := {"bookstore": "res://assets/exteriors/window_bookstore.png"}
+
+static var _window_mats := {}
+
+
+static func window_material(shop: String) -> StandardMaterial3D:
+	if not _window_mats.has(shop):
+		var picture: Texture2D = load(PAINTED_WINDOWS[shop])
+		var mat := StandardMaterial3D.new()
+		mat.albedo_texture = picture
+		mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+		mat.texture_repeat = false
+		mat.roughness = 0.9
+		# lamplit: it holds its colour in the gallery's shade
+		mat.emission_enabled = true
+		mat.emission_texture = picture
+		mat.emission_operator = BaseMaterial3D.EMISSION_OP_MULTIPLY
+		mat.emission = Color.WHITE
+		mat.emission_energy_multiplier = 0.25
+		# the picture's two halves are the two windows; UVs come in world units from the pane's top left corner
+		mat.uv1_scale = Vector3(1.0 / 3.08, -1.0 / 1.42, 1.0)
+		_window_mats[shop] = mat
+	return _window_mats[shop]
+
+
 ## A shop's window from va to vb over the wall section a..b of the ground floor at y: a panelled stall riser in the shop's colour, shelves
-## of its goods against a lamplit backing, and painted glazing bars with a glint on the glass.
+## of its goods against a lamplit backing (or a painted picture of them), and painted glazing bars with a glint on the glass.
 static func shopfront(hb, k: VBld.Kit, a: float, b: float, va: float, vb: float, y: float, zf: float, mat: Material, brand: Color, shop: String, rng: RandomNumberGenerator) -> void:
 	var span := b - a
 	if span < 0.05:
@@ -313,12 +339,24 @@ static func shopfront(hb, k: VBld.Kit, a: float, b: float, va: float, vb: float,
 		k.box("color", Vector3(px, y + 0.26, zf + 0.166), Vector3(w / panels - 0.26, 0.18, 0.012), deep.lightened(0.08))
 	k.box("color", Vector3(mid, y + 0.56, zf + 0.11), Vector3(w + 0.14, 0.08, 0.22), TRIM)
 	# the lit inside of the window
-	k.box("color", Vector3(mid, y + 1.3, zf + 0.012), Vector3(w, 1.42, 0.024), Color("#f4cf94"))
-	k.box("color", Vector3(mid, y + 1.82, zf + 0.026), Vector3(w, 0.38, 0.006), Color("#c99a6c"))
-	k.box("glow", Vector3(mid, y + 1.94, zf + 0.05), Vector3(0.14, 0.07, 0.04), WARM)
-	for shelf: float in [0.62, 1.12]:
-		k.box("color", Vector3(mid, y + shelf, zf + 0.075), Vector3(w - 0.06, 0.04, 0.11), Color("#8a5c38"))
-		goods(k, shop, x0 + 0.08, x1 - 0.08, y + shelf + 0.02, zf + 0.085, rng)
+	if PAINTED_WINDOWS.has(shop):
+		var key := "window_" + shop
+		k.material_overrides[key] = window_material(shop)
+		# the right-hand window takes the picture's right half
+		var from := Vector3(x0 - (w if mid > 0.0 else 0.0), y + 2.01, zf + 0.03)
+		k.poly(key, [Vector3(x0, y + 0.59, zf + 0.03), Vector3(x1, y + 0.59, zf + 0.03), Vector3(x1, y + 2.01, zf + 0.03), Vector3(x0, y + 2.01, zf + 0.03)],
+			Vector3.BACK, Color.WHITE, Vector3.RIGHT, from)
+		# its shelves are still rolled, into a kit that's thrown away, so the rest of the building comes out as before
+		var unused := VBld.Kit.new()
+		for shelf: float in [0.62, 1.12]:
+			goods(unused, shop, x0 + 0.08, x1 - 0.08, y + shelf + 0.02, zf + 0.085, rng)
+	else:
+		k.box("color", Vector3(mid, y + 1.3, zf + 0.012), Vector3(w, 1.42, 0.024), Color("#f4cf94"))
+		k.box("color", Vector3(mid, y + 1.82, zf + 0.026), Vector3(w, 0.38, 0.006), Color("#c99a6c"))
+		k.box("glow", Vector3(mid, y + 1.94, zf + 0.05), Vector3(0.14, 0.07, 0.04), WARM)
+		for shelf: float in [0.62, 1.12]:
+			k.box("color", Vector3(mid, y + shelf, zf + 0.075), Vector3(w - 0.06, 0.04, 0.11), Color("#8a5c38"))
+			goods(k, shop, x0 + 0.08, x1 - 0.08, y + shelf + 0.02, zf + 0.085, rng)
 	# the frame and glazing bars
 	for px: float in [x0, x1]:
 		k.box("color", Vector3(px, y + 1.32, zf + 0.1), Vector3(0.1, 1.46, 0.16), deep)

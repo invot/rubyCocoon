@@ -76,7 +76,7 @@ func _ready() -> void:
 	spiral_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
 	spiral_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var sm := ShaderMaterial.new()
-	sm.shader = load(SPIRAL_SHADERS[Prefs.graphics_quality])
+	sm.shader = load(SPIRAL_SHADERS[Prefs.look_tier()])
 	sm.set_shader_parameter("sparkle_atlas", load("res://assets/ui/battle_sparkle.png"))
 	spiral_rect.material = sm
 	spiral_rect.visible = false
@@ -106,7 +106,7 @@ func _on_prefs_changed() -> void:
 		UIKit.set_accent(Prefs.accent)
 		root.theme = UIKit.make_theme()
 	if is_instance_valid(spiral_rect) and not _spiral_busy \
-			and (spiral_rect.material as ShaderMaterial).shader.resource_path != SPIRAL_SHADERS[Prefs.graphics_quality]:
+			and (spiral_rect.material as ShaderMaterial).shader.resource_path != SPIRAL_SHADERS[Prefs.look_tier()]:
 		_prewarm_spiral()
 
 
@@ -114,7 +114,7 @@ func _on_prefs_changed() -> void:
 ## battle rather than stalling the swirl's first frames.
 func _prewarm_spiral() -> void:
 	var sm: ShaderMaterial = spiral_rect.material
-	var path: String = SPIRAL_SHADERS[Prefs.graphics_quality]
+	var path: String = SPIRAL_SHADERS[Prefs.look_tier()]
 	if sm.shader.resource_path != path:
 		sm.shader = load(path)
 	if auto or _spiral_busy or DisplayServer.get_name() == "headless":
@@ -644,11 +644,11 @@ func spiral_in(col: Color, t := 0.8, secondary := Color.TRANSPARENT, multicolor 
 	sm.set_shader_parameter("reveal", 0.0)
 	var vp := get_viewport().get_visible_rect().size
 	sm.set_shader_parameter("aspect", vp.x / maxf(1.0, vp.y))
-	var path: String = SPIRAL_SHADERS[Prefs.graphics_quality]
+	var path: String = SPIRAL_SHADERS[Prefs.look_tier()]
 	if sm.shader.resource_path != path:
 		sm.shader = load(path)
 	sm.set_shader_parameter("multicolor", multicolor)
-	var first_alpha := SPIRAL_FIRST_ALPHA if Prefs.graphics_quality == "max" else 1.0
+	var first_alpha := SPIRAL_FIRST_ALPHA if Prefs.render_tier() == "max" else 1.0
 	sm.set_shader_parameter("first_alpha", first_alpha)
 	_spiral_busy = true
 	spiral_rect.visible = true

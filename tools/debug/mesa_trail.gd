@@ -1,6 +1,7 @@
 extends RefCounted
 ## Walk the detour, battle Tuck for the tools, and exercise the repaired crossing and an older save.
 const Maps = preload("res://scripts/world/map_loader.gd")
+const MapGen = preload("res://scripts/world/map_gen.gd")
 const Elev = preload("res://scripts/world/elevation.gd")
 const Desert = preload("res://scripts/world/scaraba_desert.gd")
 const Beasts = preload("res://scripts/core/beasts.gd")
@@ -55,11 +56,22 @@ func _play(main) -> void:
 	await main._go("route4", WEST_BANK)
 	var long_way: int = await _walk(main, EAST_BANK)
 	_check(long_way > WEST_BANK.distance_to(EAST_BANK) * 3, "the far bank is reachable via the mountain detour")
+	# the straight climb from the east bank replaces the old canyon-head loop
+	var old_loop := [Vector2i(30, 18), Vector2i(30, 23), Vector2i(6, 34), Vector2i(6, 37), Vector2i(30, 37), Vector2i(32, 45)]
+	_check(old_loop.all(func(p: Vector2i) -> bool: return MapGen.get_t(main.world.map, p.x, p.y) != MapGen.PATH),
+		"the old canyon-head loop is no longer path")
+	var new_trail := [Vector2i(26, 48), Vector2i(26, 37), Vector2i(26, 25), Vector2i(26, 13), Vector2i(19, 11)]
+	_check(new_trail.all(func(p: Vector2i) -> bool: return MapGen.get_t(main.world.map, p.x, p.y) == MapGen.PATH),
+		"the straight north trail runs from the bridge landing to the mesa top")
+	var to_barn: int = await _walk(main, Vector2i(11, 11))
+	_check(to_barn > 0 and to_barn <= 60, "the straight trail reaches the kennel barn from the bridge in %d steps" % to_barn)
+	await main._go("route4", EAST_BANK)
 	await _walk(main, CAL_SPOT)
 	main.world.facing = Vector2i.UP
 	await main.world._interact()
 	_check(GameState.flag("mesa_builder_asked") and not GameState.flag(REPAIRED), "Cal points to the cave and still needs his tools")
-	await _walk(main, NORTH_END)
+	var to_desert: int = await _walk(main, NORTH_END)
+	_check(to_desert > 0 and to_desert <= 60, "the straight trail reaches the desert exit from Cal's landing in %d steps" % to_desert)
 	main.world._step(Vector2i.UP, false)
 	await main._settle("route5")
 	_check(main.world.map_id == "route5", "the north trail exit leads to the Scaraba Desert before repair")
@@ -192,7 +204,12 @@ func _shots(main, dir: String) -> void:
 			["bever-cave-lower", CAVE, Vector2i(9, 19)],
 			["bever-tuck", CAVE, Vector2i(8, 29)],
 			["mesa-repaired", "route4", Vector2i(18, 50)],
-			["mesa-top", "route4", Vector2i(30, 18)],
+			["mesa-landing", "route4", Vector2i(26, 48)],
+			["mesa-ramp", "route4", Vector2i(26, 25)],
+			["mesa-shelf", "route4", Vector2i(26, 36)],
+			["mesa-top", "route4", Vector2i(26, 18)],
+			["mesa-turn", "route4", Vector2i(19, 11)],
+			["mesa-barn", "route4", Vector2i(12, 11)],
 		["mesa-entry", "route4", Vector2i(12, 92)]]:
 		if view[0] == "mesa-repaired":
 			GameState.set_flag(REPAIRED)

@@ -54,7 +54,7 @@ static func mesh(name: String) -> Mesh:
 			wind_strength = WIND_TREES
 		else:
 			wind_strength = WIND_BUSHES
-		_leafy(m, wind_strength)
+		_leafy(m, wind_strength, name in BOTH_SIDES)
 	if name in WOODEN:
 		m = _wooden(m)
 	_meshes[name] = m
@@ -145,7 +145,12 @@ static func two_sided_foliage() -> Shader:
 	return _two_sided
 
 
-## Swap a plant's palette materials for the foliage shader, keeping each one's palette and whether it shows both sides.
+## Plants whose far faces are seen: flat leaf cards (shrub_4) and a crown with an opening that shows its inside
+## (bush_1). The packs call every plant two-sided; the rest hold their shape drawn from the front alone, which is
+## much cheaper on a phone.
+const BOTH_SIDES := ["shrub_4", "bush_1"]
+
+
 ## Supplied models of plain wood that wear the game's shared wood (voxel_textures.gd WOOD) instead of their pack's own
 ## grain, so they match the kit-built stairs, stalls, signs and benches around them.
 const WOODEN := ["fence"]
@@ -167,7 +172,8 @@ static func _wooden(m: Mesh) -> Mesh:
 	return out
 
 
-static func _leafy(m: Mesh, wind_strength: float) -> void:
+## Swap a plant's palette materials for the foliage shader, keeping each one's palette.
+static func _leafy(m: Mesh, wind_strength: float, both_sides: bool) -> void:
 	if not ResourceLoader.exists(LEAVES):
 		return
 	var bounds := m.get_aabb()
@@ -178,7 +184,7 @@ static func _leafy(m: Mesh, wind_strength: float) -> void:
 		var mat := ShaderMaterial.new()
 		mat.resource_name = "foliage"
 		mat.shader = FoliageShader
-		if src.cull_mode == BaseMaterial3D.CULL_DISABLED:
+		if both_sides and src.cull_mode == BaseMaterial3D.CULL_DISABLED:
 			mat.shader = two_sided_foliage()
 		mat.set_shader_parameter("atlas", src.albedo_texture)
 		mat.set_shader_parameter("leaves", load(LEAVES))

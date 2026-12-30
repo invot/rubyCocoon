@@ -29,10 +29,12 @@ const VT = preload("res://scripts/gfx/voxel_textures.gd")
 const Elev = preload("res://scripts/world/elevation.gd")
 const MapGen = preload("res://scripts/world/map_gen.gd")
 const TerrainShader = preload("res://scripts/gfx/terrain.gdshader")
+const CliffShader = preload("res://scripts/gfx/terrain_cliff.gdshader")
 const WaterShader = preload("res://scripts/gfx/water.gdshader")
 const Shoreline = preload("res://scripts/world/shoreline.gd")
 const GroundStore = preload("res://scripts/world/ground_store.gd")
 const GroundWarp = preload("res://scripts/world/ground_warp.gd")
+const GroundBake = preload("res://scripts/world/ground_bake.gd")
 
 const CHUNK := 16
 const MARGIN := 16
@@ -688,7 +690,9 @@ func build(parent: Node3D, tints: Array, water_col: Color, look: Dictionary, sto
 		for x in kinds.get_width():
 			if layer[_i(x - MARGIN, y - MARGIN)] == dark_layer:
 				dark[x + y * kinds.get_width()] = 255
-	mat.set_shader_parameter("dark_map", ImageTexture.create_from_image(GroundWarp.soften(dark, kinds.get_width(), kinds.get_height())))
+	var dark_map := ImageTexture.create_from_image(GroundWarp.soften(dark, kinds.get_width(), kinds.get_height()))
+	# the grass's patches and every border in the ground, drawn once rather than for every pixel of every frame
+	GroundBake.bake(parent, mat, kinds, dark_map)
 	_warp_texture = ImageTexture.create_from_image(warp_mask)
 	_wander(mat)
 	# plain vectors, already linear: a colour array would be converted from sRGB a second time
@@ -698,9 +702,12 @@ func build(parent: Node3D, tints: Array, water_col: Color, look: Dictionary, sto
 		lin.append(Vector3(l.r, l.g, l.b) / TEX_LEVEL)
 	mat.set_shader_parameter("tints", lin)
 	var soil := Color(look.get("soil", "#6a4a30")).srgb_to_linear()
-	mat.set_shader_parameter("turf_soil", Vector3(soil.r, soil.g, soil.b))
 	var cliff_mat: ShaderMaterial = mat.duplicate()
-	cliff_mat.set_shader_parameter("cliff", true)
+	cliff_mat.shader = CliffShader
+	# (duplicate() copies only what the ground's shader declares: the rest of what the cliffs read is set here)
+	cliff_mat.set_shader_parameter("kind_map", mat.get_shader_parameter("kind_map"))
+	cliff_mat.set_shader_parameter("noise_lattice", mat.get_shader_parameter("noise_lattice"))
+	cliff_mat.set_shader_parameter("turf_soil", Vector3(soil.r, soil.g, soil.b))
 	cliff_mat.set_shader_parameter("rock_layer", VT.GROUND_LAYERS.find("paving" if walls else "rock"))
 	var cl := Color(look.get("tint", "#a08a70")).srgb_to_linear()
 	cliff_mat.set_shader_parameter("cliff_tint", Vector3(cl.r, cl.g, cl.b) / TEX_LEVEL)
@@ -1350,7 +1357,8 @@ func _face(fv: PackedVector3Array, fn: PackedVector3Array, fc: PackedColorArray,
 		cols.append({"p": p, "foot": ft, "dir": dir, "end": k == 0 or k == n - 1, "turf": turf, "cliff": at_cliff,
 			"sheet": sheet, "rough": rough_face, "from_end": minf(u, 1.0 - u) * length})
 	# (flat faces already stand on the ground's own edge: they take one only where the low side rises past the high one)
-	if f.has("sides") or not flat:
+	# (only the ground's own faces say what's to either side: a cave builds faces here too, well_cave.gd)
+	if f.has("sides"):
 		_backing(fv, fn, fc, fu, fi, f, cols, turf and most <= turf_drop)
 	# the ground's edge runs straight from point to point while the face's columns wander with each of theirs
 	# (ground_warp.gdshaderinc): tuck the face's top in just under the ground, or a slit shows between them

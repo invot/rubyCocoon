@@ -202,7 +202,7 @@ The hero knows nothing about the scheme. You start in your own bedroom, upstairs
 - The town is a modern pirate cove: textured brown timber, varied pastel stucco, orange clay roofs, planted gardens and seaside cliffs. Crates and barrel staves use the same brown wood finish, with metal barrel hoops.
 - The temple Beast Center faces the square and the apothecary stands on land to the east. The only dock entrance is down the right-hand stairs.
 - A short pier holds a wooden neighbour's shack (a lived-in fisher's cabin inside, room `cove_dock_shack`) and ends at the **Old Gear Shack**. The plaster neighbour's home stands in a garden on land.
-- Every house has a path to its door. Crates and barrels sit on spare edge tiles, leaving walking lanes and doors clear. The strips behind the buildings, where the camera can't see anyone, are thickets of shrubs rather than lawn.
+- Every house has a path to its door. Crates and barrels sit on spare edge tiles, leaving walking lanes and doors clear. The strips behind the buildings, where the camera can't see anyone, are fenced-in back yards with lawn, flowers and garden furniture rather than thickets of shrubs.
 
 **The gear shack** (`s` on the map, room `shack`) has no second shore entrance, ships or boats. Nobody lives there, but a trainer left their starter gear behind:
 
@@ -308,10 +308,11 @@ Dustwell Oasis is an old western main street.
 - The lake north of town stays dry until you get the **Water Stone**, learn **Torrent** at the Temple of Tides, and cast it from the rock shelf over the lakebed's south end.
 - In the full game Captain Reed's riverboat then ferries you across the lake to its far (west) shore, where the Mesa Trail starts north to the Scaraba Desert. In the demo he offers the credits.
 
-**The missing trainers.** The first missing-trainer news is here in Dustwell. Nobody explains it on arrival; three things tell it:
+**The missing trainers.** The first missing-trainer news is here in Dustwell. Nobody explains it on arrival; four things tell it:
 
 - Missing posters on the porch posts and notice boards.
 - Kip, Junie and Tamsin, friends of Lio, Bea and Orin, searching the town (`story.gd` SEARCHERS, POSTERS).
+- Townsfolk, the cottage folk and Barkeep Dusty saying **Sheriff Grubb** has gone north to Scaraba to investigate the missing trainers and has found a lead there (`chatter_db.gd` DUSTWELL_NEWS, DUSTWELL_HOME, HOME_FOLK; `story.gd` _talk_villager, _searcher, card_ledger).
 - The jail's dopey **Deputy Rusk**, who asks you to catch Slim, the prisoner who walked out of his open cell.
 
 Slim is hiding behind the wagon on the dune shelf. He was framed with a trainer's flute in his saddlebag, and Barkeep Dusty's **Card Ledger** (a key item) proves he spent that night at the saloon's card table. Shown the ledger, the deputy clears Slim and asks you to help find the missing trainers and the real culprit, pointing you to Captain Dalton of the gate watch in Scaraba (flags `convict_asked`, `convict_found`, `slim_cleared`, `deputy_partner`).
@@ -320,7 +321,7 @@ Slim is hiding behind the wagon on the dune shelf. He was framed with a trainer'
 
 ### Mesa Trail
 
-The rope bridge over the canyon is out. From Captain Reed's landing, take the lower trail east and follow the switchbacks up four mesa shelves to the canyon's far (east) bank, then climb north and west across the head of the canyon to the top of the mesa, among dead trees and scrub, and on past Pip's Kennel Barn to the Scaraba Desert. Ranger Wren's optional cracked-boulder challenge is in a nook on the west spur, the path that climbs from the fork to the near bank of the broken bridge. The **Freight Tag** lies in the scree at the west end of the shelf just below the mesa top.
+The rope bridge over the canyon is out. From Captain Reed's landing, take the lower trail east and follow the switchbacks up four mesa shelves to the canyon's far (east) bank, then climb the straight trail cut north through the rock shelves to the top of the mesa, among dead trees and scrub. On top, turn west along the path to Pip's Kennel Barn; the way out north to the Scaraba Desert branches off the path on the way. Ranger Wren's optional cracked-boulder challenge is in a nook on the west spur, the path that climbs from the fork to the near bank of the broken bridge. The **Freight Tag** lies in the scree at the west end of the shelf just below the mesa top.
 
 **Bridge shortcut:** Bridgeman Cal is at the far end of the broken bridge. He lost his tools in the Scaraba Desert. From the desert's south entrance, head west to the first mesa and look for a cave at the foot of the cliff. Climb down the ladders, past roaming wild beasts and a chest with a **Potion**, to find Bever Tuck at the bottom. Beat Tuck to get the **Bridge Tools** and the **Diamond** if you haven't found it at the lone palm. Bring the tools back to Cal and the repaired rope bridge stays open in both directions.
 

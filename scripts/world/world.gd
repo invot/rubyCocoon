@@ -248,7 +248,17 @@ func prepare_arrival_view() -> void:
 		node.hide()
 		node.process_mode = Node.PROCESS_MODE_DISABLED
 		await _build_checkpoint()
+	_put_out_day_lamps()
 	_warm_shaders()
+
+
+## A weak phone lights no lamp under a bright sky. The glow barely shows in daylight, and everything a lamp reaches
+## draws with another shader variant, which those phones' drivers compile on the spot, seconds of it on a first visit.
+func _put_out_day_lamps() -> void:
+	if interior or not Prefs.is_weak_phone() or float(biome.get("sun_e", 0.0)) < 1.0:
+		return
+	for lamp: Light3D in find_children("*", "OmniLight3D", true, false):
+		lamp.hide()
 
 
 func _warm_shaders() -> void:
@@ -278,6 +288,9 @@ func _warm_shaders() -> void:
 	warm.add_child(specks)
 	specks.position = Vector3(-0.3, 0, 0)
 	specks.scale = Vector3.ONE * 0.0005
+	var lamps: Array = find_children("*", "Light3D", true, false).filter(
+		func(l): return (l is OmniLight3D or l is SpotLight3D) and l.visible) if cost_warm_lit else []
+	var lit_specks := {}  # the specks of whatever a lamp's light falls on
 	for gi in find_children("*", "GeometryInstance3D", true, false):
 		var mesh: Mesh = null
 		if gi is MeshInstance3D:
@@ -313,9 +326,13 @@ func _warm_shaders() -> void:
 		var batch: MultiMesh = gi.multimesh if gi is MultiMeshInstance3D else null
 		if batch != null:
 			key.append([batch.transform_format, batch.use_colors, batch.use_custom_data])
+		# (the hero walks past every lamp there is)
+		var lamplit := not lamps.is_empty() and ((player != null and player.is_ancestor_of(gi)) or _in_lamp_light(gi, lamps))
 		if seen.has(key):
+			if lamplit:
+				for made in seen[key]:
+					lit_specks[made] = true
 			continue
-		seen[key] = true
 		var speck: GeometryInstance3D
 		if batch != null:
 			var one := MultiMesh.new()
@@ -345,13 +362,23 @@ func _warm_shaders() -> void:
 			for binding in fade_bindings[gi]:
 				fading_speck.set_surface_override_material(binding["surface"], binding["faded"])
 			specks.add_child(fading_speck)
+			seen[key] = [speck, fading_speck]
+		else:
+			seen[key] = [speck]
+		if lamplit:
+			for made in seen[key]:
+				lit_specks[made] = true
 		if seen.size() >= WARM_LIMIT:
 			break
-	if cost_warm_lit:
-		# the same specks again, in a lamp's light (no shadow, as the street lanterns have none), out of reach of the first
-		var lit := specks.duplicate() as Node3D
+	if not lit_specks.is_empty():
+		# those a lamp reaches again, in a lamp's light (no shadow, as the street lanterns have none), out of reach of the
+		# first. Lighting all of them compiled dozens of variants no screen ever drew, seconds of it on a weak phone.
+		var lit := Node3D.new()
 		lit.position = Vector3(0.3, 0, 0)
+		lit.scale = specks.scale
 		warm.add_child(lit)
+		for made in lit_specks:
+			lit.add_child(made.duplicate())
 		var lamp := OmniLight3D.new()
 		lamp.position = lit.position
 		lamp.omni_range = 0.2
@@ -360,6 +387,15 @@ func _warm_shaders() -> void:
 	cost_warmup_stats = {"shared": cost_warmup_shared, "candidates_scanned": candidates,
 		"representatives": seen.size(), "hit_limit": seen.size() >= WARM_LIMIT}
 	_drop_warmup(warm)
+
+
+func _in_lamp_light(gi: GeometryInstance3D, lamps: Array) -> bool:
+	var box := gi.global_transform * gi.get_aabb()
+	for l: Light3D in lamps:
+		var reach: float = l.omni_range if l is OmniLight3D else (l as SpotLight3D).spot_range
+		if l.global_position.clamp(box.position, box.end).distance_to(l.global_position) <= reach:
+			return true
+	return false
 
 
 func _drop_warmup(specks: Node3D) -> void:
@@ -378,6 +414,9 @@ func spawn_at(key, face := Vector2i.ZERO) -> void:
 	# Older saves can land on a cliff or prop after a Mesa Trail or desert layout change.
 	if (map_id == "route4" or map.has("streamed_desert")) and Rect2i(0, 0, map["w"], map["h"]).has_point(p) and not _walkable(p):
 		p = _free_tile_near(p, false)
+	# A position saved inside one of Cocoon Cove's fenced-in back yards cannot walk out: come in at the town start.
+	if map_id == "caccoon" and map["spawns"].has("start") and p.x >= 0 and _walkable(p) and not _reachable(map["spawns"]["start"]).has(p):
+		p = map["spawns"]["start"]
 	if p.x < 0 or not _walkable(p):
 		p = map["spawns"].get("start", map["spawns"].values()[0] if map["spawns"].size() > 0 else Vector2i(map["w"] / 2, map["h"] / 2))
 	player_pos = p
@@ -1068,7 +1107,7 @@ func _build_room() -> void:
 					add_child(cl)
 	if open_air:
 		if roof_vista:
-			BelleriveRoofVista.build(self, w, h)
+			await BelleriveRoofVista.build(self, w, h)
 		else:
 			_build_tower_drop(k, w, h, wall_col, rng)
 	var mi := MeshInstance3D.new()

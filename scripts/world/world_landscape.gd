@@ -322,7 +322,7 @@ func _build_terrain() -> void:
 	var tints := []
 	for layer in VT.GROUND_LAYERS:
 		tints.append(Color({"grass": biome["ground"], "path": biome["path"], "plaza": biome["plaza"], "sand": biome["sand"],
-			"rock": rock_hex, "bed": Color(biome["sand"]).darkened(0.35).to_html(false), "lava_bed": "#3a2a28",
+			"rock": rock_hex, "bed": Color(biome["sand"]).darkened(0.16).to_html(false), "lava_bed": "#3a2a28",
 			"paving": biome.get("paving", "#9a948a"), "ice": "#cfeaf6",
 			"grass_dark": Color(biome["ground"]).darkened(0.3).lerp(Color("#1e5a3a"), 0.2).to_html(false)}[layer]))
 	# cliff faces: the biome's look; a town's stone retaining walls in the crags' rock, a little warmer, more of the

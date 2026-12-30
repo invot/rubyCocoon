@@ -36,6 +36,8 @@ func _size_headless_test_window() -> void:
 
 func _run_test() -> void:
 	var scene: String = _test["scene"]
+	Prefs.ignore_tier_limits = true
+	Prefs.apply()
 	if scene == "desktop-audit":
 		await load("res://tools/debug/desktop_audit.gd").new().run(self, _test)
 		get_tree().quit()
@@ -330,6 +332,16 @@ func _run_test() -> void:
 				back = hgt * 0.8
 			world.cam.position = Vector3(at.x, hgt, at.y + back)
 			world.cam.look_at(Vector3(at.x, 0, at.y), Vector3.UP)
+		if _test.has("vistacam"):
+			# (temp debug hook: x,y,z,tx,ty,tz[,fov])
+			while not is_instance_valid(world) or world.cam == null:
+				await get_tree().process_frame
+			world.cam_free = true
+			var v: Array = Array(String(_test["vistacam"]).split(",")).map(func(x): return float(x))
+			world.cam.position = Vector3(v[0], v[1], v[2])
+			world.cam.look_at(Vector3(v[3], v[4], v[5]), Vector3.UP)
+			if v.size() > 6:
+				world.cam.fov = v[6]
 		await get_tree().create_timer(wait).timeout
 	elif scene == "battle":
 		await _do_goto("route3", "south")
@@ -975,7 +987,8 @@ func _run_test() -> void:
 		world.player_pos = foot
 		world.player.position = world.tile_pos(foot)
 		world._step(stairs - foot, false)
-		await _wait(2.0)
+		# (the roof builds its own vista: settle on it rather than timing the load)
+		await _settle(roof)
 		assert(world.map_id == roof, "Sky Tower stairs must reach the roof")
 		print("upstairs: ", world.map_id, " at ", world.player_pos, " npcs ", world.npcs.values().map(func(n): return n.get("name", "")))
 		# Walk down through the shared stairwell, then back up before taking the flight.
@@ -984,10 +997,10 @@ func _run_test() -> void:
 		world.player_pos = landing
 		world.player.position = world.tile_pos(landing)
 		world._step(down - landing, false)
-		await _wait(2.0)
+		await _settle(lobby)
 		assert(world.map_id == lobby and world.player_pos == foot, "Sky Tower descent must return to the foot of the stairs")
 		world._step(stairs - foot, false)
-		await _wait(2.0)
+		await _settle(roof)
 		assert(world.map_id == roof, "Sky Tower stairs must remain usable after descending")
 		print("SKY TOWER STAIRS DONE: ascent, descent, ascent")
 		UI.auto_answers = [0]

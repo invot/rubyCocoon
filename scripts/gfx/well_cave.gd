@@ -707,11 +707,12 @@ func _darkened(vs: PackedVector3Array, cs: PackedColorArray) -> PackedColorArray
 	return out
 
 
-## The outdoor cliffs' material (terrain.gdshader, as terrain_mesh.gd build sets it), in grey, wearing the wide rock.
+## The outdoor cliffs' material (terrain_cliff.gdshader, as terrain_mesh.gd build sets it), in grey, wearing the wide
+## rock.
 func _cliff_material() -> ShaderMaterial:
 	var mat := ShaderMaterial.new()
-	mat.shader = preload("res://scripts/gfx/terrain.gdshader")
-	mat.set_shader_parameter("cliff", true)
+	mat.shader = preload("res://scripts/gfx/terrain_cliff.gdshader")
+	mat.set_shader_parameter("noise_lattice", preload("res://scripts/world/ground_bake.gd").lattice())
 	mat.set_shader_parameter("cliff_textured", true)
 	mat.set_shader_parameter("cliff_tex", load("res://assets/textures/surfaces/cliff_rock_wide.png"))
 	mat.set_shader_parameter("cliff_scale", Vector2(0.225, 0.225))

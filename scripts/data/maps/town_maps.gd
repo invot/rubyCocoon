@@ -58,9 +58,10 @@ const MAPS := {
 			# a full-size stucco home on the widest plot the terrace allows, its door left of centre like its western neighbour's
 			{"name": "UpperNeighborEast", "knockable": true, "x": 35, "y": 3, "w": 7, "d": 4, "cove_model": "house_2", "cove_stucco": "sky", "cove_door_dx": -1.0, "cove_max_height": 5.4},
 		],
-		# Thickets of shrubs fill the strips behind the town's buildings where the camera can't see anyone standing,
-		# so nothing there looks like open lawn.
-		"low_trees": [[17, 9, 10, 6], [29, 11, 7, 4], [43, 10, 8, 5], [3, 13, 11, 2], [31, 23, 2, 2]],
+		# Fenced-in gardens, not thickets, fill the strips where the camera can't see anyone standing (behind the
+		# library, Beast Center and apothecary, and the south edge of home's lawn): picket fences round lawn, flowers and
+		# garden furniture. The one low thicket left is the shrub clump beside the mascot statue.
+		"low_trees": [[31, 23, 2, 2]],
 		# one old, broad tree alone in the lawn south of home, with the town's crystal shard at its foot
 		"tall_trees": [[6, 26, 1, 1]],
 		# Three-tile garden ramps join the terrace to the town: by home, between the library and the Beast Center, and
@@ -71,16 +72,16 @@ const MAPS := {
 			"TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT",
 			"TTTTTZZZZZZZZTTTTTTTTT.zTTTTTzTTTT.TTTTTTTTTTTTTTTTTTT",
 			"TTTTTZZZZZZZZtzTTTTTT..zTTTTTz.TT..TTTTTTT.TTTTTTTTTTT",
-			"TTTTtZZZZZZZZfz.TTT....zTTTTTz.....TTTTTTT...TTTTTTTTT",
+			"TTTTtZZZZZZZZtz.TTT....zTTTTTz.....TTTTTTT...TTTTTTTTT",
 			"TTTTtZZZZZZZZtz........zf.,.fz.f...TTTTTTT...fTTTTTTTT",
-			"TTTTfZZZZZZZZfz........zzz,zzz.....f.,..f.......TTTTTT",
+			"TTTTtZZZZZZZZfz........zzz,zzz.....f.,..f.......TTTTTT",
 			"TTTTtZZZZZZZZ.,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,.....TTTTT",
-			"TTTTff.f,P,,,,,,,TTTTTTTTTT,,............,,.......TTTT",
-			"TTTtf.f....fff,,,TTTTTTTTTT,,............,,TTTTTTTTTTT",
-			"TTTttf.f.f.f.tz,,TTTTTTTTTT,,TTTTTTT.....,,TTTTTTTTTTT",
-			"TTTtft.f.f.fftz,,TTTTTTTTTT,,TTTTTTT.....,,TTTTTTTTTTT",
-			"TTTTTTTTTTTTTTz,,TTTTTTTTTT,,TTTTTTT.....,,TTTTTTTTTTT",
-			"TTTTTTTTTTTTTTt,,TTTTTTTTTT,,TTTTTTT.....,,TTTTTTTTTTT",
+			"TTTTff.f,P,,,,,,,zzzzzzzzzz,,............,,.......TTTT",
+			"TTTtf.f....fff,,,zf......fz,,zzzzzzz.....,,zzzzzzzTTTT",
+			"TTTttf.f.f.f.tz,,z.t....t.z,,zf...fz.....,,zf.f.fzTTTT",
+			"TTTzzzzzzzzzzzz,,z..f..f..z,,z.....z.....,,z.....zTTTT",
+			"TTTzf.f.f.f.fzz,,zf......fz,,z..f..z.....,,zf.f.fzTTTT",
+			"TTTzzzzzzzzzzzt,,zzzzzzzzzz,,zzzzzzz.....,,zzzzzzzTTTT",
 			"TTT..qqqqqqqqqq,,..KKKKKKK.,,CCCCCCC.....,,.AAAAAAAtTT",
 			"TTt..q.HHHHHH.q,,..KKKKKKK.,,CCCCCCC.....,,.AAAAAAAtTT",
 			"TTt..q.HHHHHH.q,,..KKKKKKK.,,CCCCCCC.....,,.AAAAAAAtTT",
@@ -125,8 +126,8 @@ const MAPS := {
 			"777222222222222222222222222222222222222222222222226666",
 			"77722222222222222222222222222222222222222222222222\\666",
 			"777222222222222^^2222222222^^222222222222^^22222222666",
-			"777222222222222^^2222222222^^2/1111\\22222^^2/1111\\2666",
-			"77/2222/1111\\22^^21\\2222222^^1111111\\2222^^21111116666",
+			"777222222222222^^2222222222^^222222222222^^22222222666",
+			"77/222222222222^^2222222222^^222222222222^^22222226666",
 			"666/1111111111111111111111111111111111\\/11111111111155",
 			"66/111111111111111111111111111111111111111111111111155",
 			"664111111111111111111111111111111111111111111111111155",
@@ -159,9 +160,14 @@ const MAPS := {
 		],
 		# Crates and barrels sit on spare edge tiles; these lanes stay clear of all furniture.
 		"prop_clearance": [[8, 21, 46, 2], [8, 9, 7, 1], [15, 8, 29, 1], [15, 9, 2, 12], [27, 9, 2, 12], [41, 9, 2, 12], [26, 6, 1, 2], [38, 6, 1, 2], [28, 22, 2, 7], [26, 27, 14, 2], [42, 23, 6, 2], [44, 25, 2, 14], [32, 37, 14, 2], [32, 35, 2, 7], [26, 39, 6, 2], [38, 36, 3, 2], [7, 21, 3, 2], [21, 20, 3, 2], [46, 21, 3, 2], [8, 19, 2, 2]],
-		"street_props": [[34, 36, "cove_crate", 2], [36, 36, "cove_crate", 1], [41, 36, "cove_barrel", 1], [25, 40, "cove_crate", 1], [30, 41, "cove_barrel", 1], [15, 23, "cove_barrel", 1], [6, 21, "cove_crate", 1], [24, 25, "cove_crate", 1], [40, 26, "cove_barrel", 1], [17, 16, "cove_crate", 1], [43, 20, "cove_crate", 1], [43, 16, "cove_barrel", 1], [13, 4, "cove_barrel", 1],
+		"street_props": [[34, 36, "cove_crate", 2], [36, 36, "cove_crate", 1], [41, 36, "cove_barrel", 1], [25, 40, "cove_crate", 1], [30, 41, "cove_barrel", 1], [15, 23, "cove_barrel", 1], [6, 21, "cove_crate", 1], [24, 25, "cove_crate", 1], [40, 26, "cove_barrel", 1], [17, 16, "cove_crate", 1], [43, 20, "cove_crate", 1], [43, 16, "cove_barrel", 1], [13, 7, "cove_barrel", 1],
 			# two-seat benches (two tiles wide) either side of the mascot's statue, west of the lane to the Beast Center, planters at the library's and Beast Center's fronts, a table at the pier's end
-			[26, 25, "bench", 1], [35, 25, "bench", 1], [19, 20, "planter", 1], [25, 20, "planter", 1], [29, 20, "planter", 1], [35, 20, "planter", 1], [27, 41, "cove_table", 1]],
+			[26, 25, "bench", 1], [35, 25, "bench", 1], [19, 20, "planter", 1], [25, 20, "planter", 1], [29, 20, "planter", 1], [35, 20, "planter", 1], [27, 41, "cove_table", 1],
+			# the fenced back yards: a bench, table and planter in the library's reading garden, crates and a barrel
+			# behind the Beast Center, a planter and barrel in the apothecary's herb garden (home's flower garden needs none)
+			[21, 13, "bench", 1], [23, 13, "cove_table", 1], [24, 12, "planter", 1],
+			[33, 13, "cove_crate", 2], [32, 12, "cove_barrel", 1],
+			[46, 12, "planter", 1], [44, 12, "cove_barrel", 1]],
 		"anchors": {"1": "elder", "2": "guard", "3": "mascot"},
 		"signs": [
 			"Cocoon Cove Library. Free world maps for travelers. The square is just east.",

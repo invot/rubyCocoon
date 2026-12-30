@@ -156,7 +156,9 @@ func build_set(id: String, parent: Node, bare := false, without: Array = []) -> 
 	# (a set goes up behind a swirl or a film that keeps moving: it gives way after each step of its room, not 50 ms)
 	set_world._build_slice_us = 8000
 	parent.add_child(set_world)
+	Prefs.lift_frame_cap(true)
 	await set_world.build(id, true)
+	Prefs.lift_frame_cap(false)
 	set_world.set_process(true)
 	return set_world
 

@@ -6,6 +6,12 @@ extends Node
 const SurfaceFinish = preload("res://scripts/gfx/surface_finish.gd")
 const GROUP := &"render_quality_nodes"
 const BASELINE := &"render_quality_baseline"
+const MSAA := {"min": Viewport.MSAA_DISABLED, "mid": Viewport.MSAA_2X, "max": Viewport.MSAA_4X}
+## How many pixels a simpler level of a far mesh may be off by before the engine stops using it.
+const LOD := {"min": 4.0, "mid": 2.0, "max": 1.0}
+## A phone screen hides the difference: Max takes half the samples, and Mid and Max draw far meshes coarser.
+const PHONE_MSAA := {"min": Viewport.MSAA_DISABLED, "mid": Viewport.MSAA_2X, "max": Viewport.MSAA_2X}
+const PHONE_LOD := {"min": 4.0, "mid": 4.0, "max": 2.0}
 var _quality := ""
 ## Measurement only (--scene=vo-perf --shadow_sweep, runbook step 008): false turns every light's shadows off
 ## without touching the other preset effects. Ordinary play never changes it.
@@ -63,9 +69,9 @@ func _register(node) -> void:
 
 
 func _refresh() -> void:
-	if _quality == Prefs.graphics_quality:
+	if _quality == Prefs.look_tier():
 		return
-	_quality = Prefs.graphics_quality
+	_quality = Prefs.look_tier()
 	for node in get_tree().get_nodes_in_group(GROUP):
 		_apply_node(node)
 
@@ -95,10 +101,10 @@ func set_diag_glow(on: bool) -> void:
 func _apply_node(node: Node) -> void:
 	var base: Dictionary = node.get_meta(BASELINE)
 	if node is SubViewport:
-		node.msaa_3d = diag_msaa if diag_msaa >= 0 else {"min": Viewport.MSAA_DISABLED, "mid": Viewport.MSAA_2X, "max": Viewport.MSAA_4X}[_quality]
+		var phone := Prefs.is_mobile()
+		node.msaa_3d = diag_msaa if diag_msaa >= 0 else (PHONE_MSAA if phone else MSAA)[_quality]
 		node.screen_space_aa = Viewport.SCREEN_SPACE_AA_DISABLED
-		# how many pixels a simpler level of a far mesh may be off by before the engine stops using it
-		node.mesh_lod_threshold = {"min": 4.0, "mid": 2.0, "max": 1.0}[_quality]
+		node.mesh_lod_threshold = (PHONE_LOD if phone else LOD)[_quality]
 	elif node is Light3D:
 		node.shadow_enabled = base["shadow"] and _quality != "min" and diag_shadows
 	elif node is Camera3D and node.attributes is CameraAttributesPractical:

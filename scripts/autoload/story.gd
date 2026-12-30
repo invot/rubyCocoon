@@ -1188,8 +1188,6 @@ func _talk_villager(world, n: Dictionary) -> void:
 		quest = "Have you seen Kelpwick? Darling little huts! Shame they've walled off the temple. I wanted a carving for my mantelpiece."
 	elif world.map_id == "kelpwick" and not GameState.flag("island_peace"):
 		quest = "Resort folk carried off the temple's shell lamps as souvenirs. Now the tide comes in crooked."
-	elif world.map_id == "dustwell" and not GameState.flag("trainers_freed"):
-		quest = "Seen the posters? Three new trainers, gone off the roads. Folks here won't let their kids past the trough."
 	elif world.map_id == "sundown":
 		# Scaraba's residents talk about what's changed (four states, scaraba_town.gd state())
 		var said: Array = ChatterDB.scaraba_lines(ScarabaTown.state(), GameState.flags, GameState.crests)
@@ -1211,9 +1209,14 @@ func _talk_villager(world, n: Dictionary) -> void:
 		var tip: String = ChatterDB.MASCOT_MOVE[rng.randi_range(0, ChatterDB.MASCOT_MOVE.size() - 1)]
 		lines.append(tip.replace("{mascot}", RaceDB.race_name(race)).replace("{move}", MoveDB.get_move(town["signature"])["name"]).replace("{lv}", str(MoveDB.SIGNATURE_LEVEL)))
 	elif r < 62 and ChatterDB.TOWNS.has(world.map_id):
-		lines = ChatterDB.pick(ChatterDB.TOWNS[world.map_id], rng)
+		var town_pool: Array = ChatterDB.dustwell_lines(GameState.flags) if world.map_id == "dustwell" else ChatterDB.TOWNS[world.map_id]
+		lines = ChatterDB.pick(town_pool, rng)
 	else:
 		lines = ChatterDB.pick(ChatterDB.QUIRKY, rng)
+	# Dustwell's own news rides along with whoever you stop to talk to: while the sheriff is away in Scaraba over the
+	# missing trainers, everyone has word of the lead he found there
+	if world.map_id == "dustwell" and not GameState.flag("trainers_freed") and not GameState.flag("jail_ambush"):
+		lines = lines + [ChatterDB.DUSTWELL_NEWS[rng.randi_range(0, ChatterDB.DUSTWELL_NEWS.size() - 1)]]
 	# and a casual hint about what to do next (it changes once you've done it)
 	var hints: Array = ChatterDB.hints(next_goal(), GameState.flags, GameState.crests)
 	if not hints.is_empty():
@@ -2492,15 +2495,18 @@ const SEARCHERS := [
 	{"name": "Kip", "facing": Vector2i(-1, 0), "look": {"skin": "#e8b890", "hair": "#d89a3a", "shirt": "#e8604a", "pants": "#3a4a6a", "hat": "#3a6a8a", "pack": true},
 		"lines": ["Have you seen Lio? Blue pack, messy hair, can't whistle to save his life.",
 			"We set out from home together this spring. We were meant to meet here at the trough. He never came.",
-			"Somebody found his flute in the sand on the Dune Road. He'd never leave it. Never."],
+			"Somebody found his flute in the sand on the Dune Road. He'd never leave it. Never.",
+			"Sheriff Grubb went up to Scaraba over the missing trainers. Word came back that he'd found a lead. I hope it leads him to Lio."],
 		"home": ["Lio's home! He says a trainer opened his cage with their own two hands.", "...That was you? I owe you a sarsaparilla. Several."]},
 	{"name": "Junie", "facing": Vector2i(0, 1), "look": {"skin": "#a8704a", "hair": "#2a1a14", "hair_style": 1, "body": "female", "shirt": "#f0a8c0", "pants": "#5a4a6a", "pack": true},
 		"lines": ["I'm putting up posters for Bea. One more and I'll have papered the whole town.",
-			"A wagon driver saw metal footprints round a Gearheart freight wagon out on the road. Metal! What walks on metal feet?"],
+			"A wagon driver saw metal footprints round a Gearheart freight wagon out on the road. Metal! What walks on metal feet?",
+			"Sheriff Grubb's gone to Scaraba to look into it. He sent word back that he found a lead. That's the first good news in weeks."],
 		"home": ["Bea wrote! She's home, and she says she's never going near a freight wagon again.", "I'm taking the posters down. Well. I'm leaving one up. For luck."]},
 	{"name": "Tamsin", "facing": Vector2i(0, 1), "look": {"skin": "#f0c8a0", "hair": "#8a3a20", "hair_style": 1, "body": "female", "shirt": "#f2c14e", "pants": "#3a5a4a", "hat": "#c86a3a", "pack": true},
 		"lines": ["Orin wrote to me every week. Then nothing.",
-			"Captain Dalton in Scaraba is asking questions. If you're heading north, would you tell him about Orin? Please?"],
+			"Captain Dalton in Scaraba is asking questions. If you're heading north, would you tell him about Orin? Please?",
+			"Sheriff Grubb went to Scaraba to investigate. He found a lead there, people say. I wish he'd send word what it is."],
 		"sheriff": ["Did Captain Dalton say anything? ...Bandits on the Mesa Trail, he thinks. I hope that's all it is."],
 		"home": ["Orin's letter came this morning. Four pages! Three of them are about you."]},
 ]
@@ -2651,7 +2657,8 @@ const CHURCH_BANDITS := [
 	{"name": "Bandit Hoss", "look": {"skin": "#c8946c", "hair": "#2a1a12", "shirt": "#6a3a3a", "pants": "#3a3036", "hat": "#2e2622", "outfit": "coat"},
 		"lines": ["This here church belonged to them elemental wizards once. It's ours now.",
 			"Trainers keep going missing, and who's behind it? Wizards. Wave their hands and folks just vanish. Stands to reason.",
-			"So we catch 'em. Any wizard shows a hood in Dustwell, we lock 'em up in there, nice and tight."],
+			"So we catch 'em. Any wizard shows a hood in Dustwell, we lock 'em up in there, nice and tight.",
+			"They say the sheriff's up in Scaraba over those missing trainers, chasing a lead. Let him chase it. The wizards we're after are right here."],
 		"again": ["Seen any wizards? Hooded robes, funny hand-waving. You tell us first, y'hear?"],
 		"flowing": ["Water's back in the well. Came gushing up out of nowhere, folks say.",
 			"Smells like wizard work to me. I find out who helped 'em, there'll be trouble."]},
@@ -2676,8 +2683,13 @@ func _church_bandit(n: Dictionary) -> void:
 
 ## At the saloon: once Slim has told you about the card game, Barkeep Dusty hands over the ledger that clears him.
 func card_ledger() -> void:
+	if GameState.flag("trainers_freed"):
+		await say(["The missing trainers are home, and the sheriff's back at his jail. Sit a spell, partner. You've earned it."], "Barkeep Dusty")
+		return
 	if not GameState.flag("convict_found") or GameState.flag("slim_cleared") or GameState.item_count("card_ledger") > 0:
-		await say(["And if you hear word of those missing trainers, you tell Captain Dalton up in Scaraba, y'hear?"], "Barkeep Dusty")
+		await say(["They say the Jackals hid everyone under the old church. Go on, partner. Bring the sheriff and those trainers home."]
+			if GameState.flag("jail_ambush") else
+			["Sheriff Grubb's up in Scaraba over those missing trainers. Word is he's found a lead, so if you hear anything, tell Captain Dalton up there, y'hear?"], "Barkeep Dusty")
 		return
 	await say(["Slim? Rusk's prisoner? He was at my card table the whole night those trainers went missing. Lost every hand, too.",
 		"It's all in my ledger. Here, take it to Rusk. That boy couldn't find his own hat if he was wearing it."], "Barkeep Dusty")

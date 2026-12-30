@@ -402,10 +402,10 @@ func _cliff_dressing(by_asset: Dictionary) -> void:
 
 ## The map's own small things (ground_details.gd): shells, petals, mushrooms, sherds and the rest.
 func _build_details() -> void:
-	var placed := GroundDetails.place(map, map_id, _ground_mesh, Prefs.graphics_quality == "min")
+	var placed := GroundDetails.place(map, map_id, _ground_mesh, Prefs.render_tier() == "min")
 	for mesh: Mesh in placed:
 		_multimesh(mesh, _wander_all(placed[mesh]), null, false)
-	if Prefs.graphics_quality == "min":
+	if Prefs.render_tier() == "min":
 		return
 	var edged := GroundDetails.edges(map, map_id, _ground_mesh, Color(String(cliff_look.get("tint", "#c09060"))),
 		Color(String(biome.get("tuft", "#5aa040"))))

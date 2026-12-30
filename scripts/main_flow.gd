@@ -59,7 +59,9 @@ func precompile_shaders() -> Dictionary:
 	_precompiler = ShaderPrecompile.new()
 	_precompiler.name = "ShaderPrecompile"
 	add_child(_precompiler)
+	Prefs.lift_frame_cap(true)
 	var stats: Dictionary = await _precompiler.run(view)
+	Prefs.lift_frame_cap(false)
 	print("Shader precompile: ", stats)
 	_precompiler.queue_free()
 	_precompiler = null
@@ -92,6 +94,7 @@ func wait_for_script(path: String) -> GDScript:
 
 
 func _load_world(id: String, spawn, demo := false, face := Vector2i.ZERO) -> void:
+	Prefs.lift_frame_cap(true)
 	if world != null:
 		world.keep_shaders()
 		world.retain_scenery()
@@ -138,6 +141,7 @@ func _load_world(id: String, spawn, demo := false, face := Vector2i.ZERO) -> voi
 	_cost_load_lap("arrival preparation and warmup setup")
 	world.set_process(true)
 	_cost_load_lap("enable world processing")
+	Prefs.lift_frame_cap(false)
 
 
 func _cost_load_lap(label: String) -> void:
