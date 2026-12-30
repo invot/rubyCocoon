@@ -41,6 +41,22 @@ const TRIM := Color("#f6f1e6")
 const STONE := Color("#ddd2bc")
 ## The town mascot's statue is cast in the metal its tier gets in world_db.gd (`statue_metal`).
 const STATUE_METAL := {"bronze": "#b8783e", "silver": "#c8ccd6", "gold": "#e0b040"}
+## The pack models and PSX surface textures the vista draws. They are asked for on worker threads before its build
+## starts (preload_async), so the build does not stall on each one's first load.
+const PACK_MODELS := ["tree_oak", "tree_dome", "tree_big", "tree_cypress", "palm", "dead_tree", "shrub_1", "shrub_3",
+	"shrub_4", "bush_1", "bush_2", "grass_leaf_1", "grass_leaf_2", "mountain_1", "mountain_4", "mountain_5", "mountain_7",
+	"rock_big", "rock_small", "field_rock", "stone_2", "stone_4", "lamp"]
+const SURFACE_TEXTURES := ["paint_grass", "paint_sand", "paint_plaza", "paint_paving", "paint_path", "cliff_sandstone",
+	"plaster", "tile", "brushed", "soft", "leaf"]
+
+
+## Starts the vista's model and texture loads on worker threads (world.gd calls this as the roof's build begins).
+static func preload_async() -> void:
+	var textures: Array = SURFACE_TEXTURES.duplicate()
+	for i in VT.WATER_FRAMES:
+		textures.append("water_%d" % i)
+	VA.preload_async(PACK_MODELS)
+	VT.preload_async(textures)
 
 
 ## The sky the roof looks out under: sea-blue overhead, sand-warm at the horizon, soft cream clouds.
@@ -71,11 +87,8 @@ static func apply_haze(env: Environment) -> void:
 
 ## Builds the whole vista under a new node and returns it (a coroutine: it hands the frame back between houses on a
 ## cooperative load, through `world._build_checkpoint()`).
-static var _preloaded := {}
 static func build(world: Node3D, w: int, h: int) -> Node3D:
-	var _xs := ["tree_dome", "tree_big", "tree_oak", "shrub_1", "shrub_3", "shrub_4", "bush_1", "bush_2", "tree_cypress", "grass_leaf_1", "grass_leaf_2", "mountain_1", "mountain_4", "dead_tree"]
-	for _n in _xs:
-		ResourceLoader.load_threaded_request("res://assets/nature/" + _n + ".res")
+	preload_async()
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 0x8e11e7
 	var root := Node3D.new()
@@ -84,34 +97,18 @@ static func build(world: Node3D, w: int, h: int) -> Node3D:
 	var c := Vector2(float(w) * 0.5, float(h) * 0.5)
 	var plants := {}
 	var avoid: Array = []
-	var _pt := Time.get_ticks_usec()
 	_add_ground(root)
-	print("VPROF ground ", (Time.get_ticks_usec() - _pt) / 1000.0); _pt = Time.get_ticks_usec()
 	_add_sea(root)
-	print("VPROF sea ", (Time.get_ticks_usec() - _pt) / 1000.0); _pt = Time.get_ticks_usec()
 	await _add_town(world, root, rng, plants, avoid)
-	print("VPROF town ", (Time.get_ticks_usec() - _pt) / 1000.0); _pt = Time.get_ticks_usec()
-	for _n in _xs:
-		var _s0 := Time.get_ticks_usec()
-		_preloaded[_n] = ResourceLoader.load_threaded_get("res://assets/nature/" + _n + ".res")
-		print("VX threaded get ", _n, " ", (Time.get_ticks_usec() - _s0) / 1000.0, " ms")
 	_add_grounds(root, rng, plants)
-	print("VPROF grounds ", (Time.get_ticks_usec() - _pt) / 1000.0); _pt = Time.get_ticks_usec()
 	_add_tower(root, c)
-	print("VPROF tower ", (Time.get_ticks_usec() - _pt) / 1000.0); _pt = Time.get_ticks_usec()
 	_add_quay(root, rng)
-	print("VPROF quay ", (Time.get_ticks_usec() - _pt) / 1000.0); _pt = Time.get_ticks_usec()
 	_add_woods(root, rng, plants, avoid)
-	print("VPROF woods ", (Time.get_ticks_usec() - _pt) / 1000.0); _pt = Time.get_ticks_usec()
 	_add_desert(root, rng, plants)
-	print("VPROF desert ", (Time.get_ticks_usec() - _pt) / 1000.0); _pt = Time.get_ticks_usec()
 	_add_mesas(root, rng)
-	print("VPROF mesas ", (Time.get_ticks_usec() - _pt) / 1000.0); _pt = Time.get_ticks_usec()
 	_flush_plants(root, plants)
-	print("VPROF flush ", (Time.get_ticks_usec() - _pt) / 1000.0); _pt = Time.get_ticks_usec()
 	for n in root.find_children("*", "GeometryInstance3D", true, false):
 		(n as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	print("VPROF shadows ", (Time.get_ticks_usec() - _pt) / 1000.0)
 	return root
 
 
@@ -755,37 +752,21 @@ static func _add_town(world: Node3D, root: Node3D, rng: RandomNumberGenerator, p
 		["bookstore", -2.6, 5.0, 0.06], ["cafe", 2.5, 4.8, -0.06], ["electronics", 7.6, 4.8, 0.08],
 		["house", 16.7, 4.4, 0.04], ["beast_gear", 21.6, 5.0, -0.06],
 	]
-	var _tt := Time.get_ticks_usec()
-	var _ty := 0.0
 	for spec in row:
-		var h0 := Time.get_ticks_usec()
 		_house(root, spec[0], spec[1], -10.05 + float(spec[3]), spec[2], 4.0, 0.0, rng)
-		var h1 := Time.get_ticks_usec()
 		await world._build_checkpoint()
-		var h2 := Time.get_ticks_usec()
-		_ty += (h2 - h1) / 1000.0
-		print("VPROF   house %s %.2f ms, checkpoint %.2f ms" % [spec[0], (h1 - h0) / 1000.0, (h2 - h1) / 1000.0])
-	var b0 := Time.get_ticks_usec()
 	# the next row north behind the street front: only their upper storeys show over the roofs
 	for at in [[-9.0, -15.9], [1.5, -15.9], [20.5, -15.9]]:
 		_backdrop(root, float(at[0]), float(at[1]), 0.0, rng, avoid)
-		var c0 := Time.get_ticks_usec()
 		await world._build_checkpoint()
-		_ty += (Time.get_ticks_usec() - c0) / 1000.0
-	print("VPROF   backdrops ", (Time.get_ticks_usec() - b0) / 1000.0)
-	b0 = Time.get_ticks_usec()
 	# the square's palms, standing clear at its four corners
 	for at in [[-14.6, -3.3, 4.6], [25.4, -3.3, 4.4], [25.4, 18.5, 4.8], [-14.6, 18.5, 4.4]]:
 		_tree(plants, "palm", at[0], at[1], GROUND + 0.05, at[2], rng)
-	print("VPROF   palms ", (Time.get_ticks_usec() - b0) / 1000.0)
-	b0 = Time.get_ticks_usec()
 	# the bronze mascot on its pedestal in the garden
 	_statue(root, -7.6, 13.2)
-	print("VPROF   statue ", (Time.get_ticks_usec() - b0) / 1000.0, " checkpoints total ", _ty)
 
 
 static func _statue(root: Node3D, x: float, z: float) -> void:
-	var _st := Time.get_ticks_usec()
 	var k := VBld.Kit.new()
 	k.soft = true
 	Finish.dress(k)
@@ -801,13 +782,11 @@ static func _statue(root: Node3D, x: float, z: float) -> void:
 	metal.metallic = 0.85
 	metal.roughness = 0.32
 	metal.metallic_specular = 0.7
-	var _s0 := Time.get_ticks_usec()
-	var rig: Node3D = BeastModel.rig(genes, 1.5)
-	print("VPROF     statue rig ", (Time.get_ticks_usec() - _s0) / 1000.0); _s0 = Time.get_ticks_usec()
+	# (cast in metal and only ever held still: its rig skips the lying-down measurements)
+	var rig: Node3D = BeastModel.rig(genes, 1.5, true)
 	if rig != null:
 		(rig as BeastRigScript).perch()
 		BeastModel.cast(rig, metal)
-		print("VPROF     statue cast ", (Time.get_ticks_usec() - _s0) / 1000.0)
 	else:
 		var m := MeshInstance3D.new()
 		m.mesh = VoxelBeast.mesh(genes)
@@ -817,7 +796,6 @@ static func _statue(root: Node3D, x: float, z: float) -> void:
 	rig.rotation.y = -PI / 2.0 + 0.4
 	rig.position = Vector3(x, GROUND + 0.76, z)
 	root.add_child(rig)
-	print("VPROF     statue total ", (Time.get_ticks_usec() - _st) / 1000.0)
 
 
 # ================================================================ the bell tower under the deck
@@ -906,7 +884,6 @@ static func _clock(k: VBld.Kit, at: Vector3, u: Vector3, v: Vector3, n: Vector3,
 
 # ================================================================ garden, park and promenade
 static func _add_grounds(root: Node3D, rng: RandomNumberGenerator, plants: Dictionary) -> void:
-	var _g0 := Time.get_ticks_usec()
 	# a walled lawn west of the square: statue, hedges, flowers and four oaks
 	var gx := -7.6
 	var gz := 13.2
@@ -942,7 +919,6 @@ static func _add_grounds(root: Node3D, rng: RandomNumberGenerator, plants: Dicti
 	for at in [[-3.9, -3.1, 4.2], [3.9, -3.1, 4.0], [-3.9, 3.1, 4.0], [3.9, 3.1, 4.2]]:
 		_tree(plants, "tree_oak", gx + at[0], gz + at[1], GROUND + 0.07, at[2], rng)
 
-	print("VPROF   grounds: garden ", (Time.get_ticks_usec() - _g0) / 1000.0); _g0 = Time.get_ticks_usec()
 	# the park east of the square: a fenced lawn with live oaks and flower beds
 	var px := 39.0
 	var pz := 3.0
@@ -965,10 +941,8 @@ static func _add_grounds(root: Node3D, rng: RandomNumberGenerator, plants: Dicti
 			if not fence.has(mask):
 				fence[mask] = []
 			(fence[mask] as Array).append(_tx(px - 5.5 + float(i), GROUND + 0.07, pz - 11.5 + float(j), 0.0, 1.0))
-	print("VPROF   grounds: fence loop prep ", (Time.get_ticks_usec() - _g0) / 1000.0, " masks ", fence.size()); _g0 = Time.get_ticks_usec()
 	for mask in fence:
 		_multimesh(root, Creole.garden_fence(int(mask)), fence[mask])
-	print("VPROF   grounds: fence meshes ", (Time.get_ticks_usec() - _g0) / 1000.0); _g0 = Time.get_ticks_usec()
 	for at in [[-3.2, -8.6, 4.6], [2.6, -7.0, 4.2], [-3.0, -2.4, 4.4], [3.4, 1.6, 4.8], [-2.8, 5.4, 4.2], [2.8, 8.2, 4.6], [-3.0, 9.4, 4.0]]:
 		_tree(plants, "tree_oak", px + at[0], pz + at[1], GROUND + 0.07, at[2], rng)
 	for at in [[3.6, -3.8, 4.6], [-3.6, -0.2, 4.2]]:
@@ -977,7 +951,6 @@ static func _add_grounds(root: Node3D, rng: RandomNumberGenerator, plants: Dicti
 		_flowers(plants, rng, px + at[0], pz + at[1], at[2], at[3], 30)
 	for i in 10:
 		_bush(plants, ["shrub_1", "shrub_3", "bush_1"][i % 3], px + rng.randf_range(-4.6, 4.6), pz + rng.randf_range(-10.4, 10.4), GROUND + 0.07, rng.randf_range(0.7, 1.05), rng)
-	print("VPROF   grounds: park trees etc ", (Time.get_ticks_usec() - _g0) / 1000.0)
 
 
 static func _add_quay(root: Node3D, rng: RandomNumberGenerator) -> void:
@@ -1018,59 +991,34 @@ static func _add_quay(root: Node3D, rng: RandomNumberGenerator) -> void:
 
 
 # ================================================================ woods between town and desert
-static var _prof_seen := {}
 static func _tree(plants: Dictionary, name: String, x: float, z: float, y: float, height: float, rng: RandomNumberGenerator) -> void:
-	var _t := Time.get_ticks_usec()
 	var s := VA.fit_scale(name, height)
-	var _t1 := Time.get_ticks_usec()
 	_push(plants, name, _tx(x, y - VA.aabb(name).position.y * s - 0.05, z, rng.randf() * TAU, s))
-	var _t2 := Time.get_ticks_usec()
-	if _t2 - _t > 800:
-		print("VPROF     slow _tree ", name, " first=", not _prof_seen.has(name), " fit ", (_t1 - _t) / 1000.0, " rest ", (_t2 - _t1) / 1000.0)
-	_prof_seen[name] = true
 
 
 static func _bush(plants: Dictionary, name: String, x: float, z: float, y: float, height: float, rng: RandomNumberGenerator) -> void:
-	var _t := Time.get_ticks_usec()
 	var s := VA.fit_scale(name, height)
-	var _t1 := Time.get_ticks_usec()
 	_push(plants, name, _tx(x, y - VA.aabb(name).position.y * s, z, rng.randf() * TAU, s))
-	var _t2 := Time.get_ticks_usec()
-	if _t2 - _t > 800:
-		print("VPROF     slow _bush ", name, " first=", not _prof_seen.has(name), " fit ", (_t1 - _t) / 1000.0, " rest ", (_t2 - _t1) / 1000.0)
-	_prof_seen[name] = true
 
 
 ## A rock or boulder of the pack, sized by `width` across and sunk a little into the ground at y.
 static func _rock(plants: Dictionary, name: String, x: float, z: float, y: float, width: float, rng: RandomNumberGenerator) -> void:
-	var _t := Time.get_ticks_usec()
 	var s := VA.fit_scale(name, -1.0, width)
 	_push(plants, name, _tx(x, y - VA.aabb(name).position.y * s - 0.045 * s, z, rng.randf() * TAU, s))
-	if Time.get_ticks_usec() - _t > 800:
-		print("VPROF     slow _rock ", name, " ", (Time.get_ticks_usec() - _t) / 1000.0)
 
 
 ## A tuft of dry straw grass standing on the sand at y.
 static func _tuft(plants: Dictionary, rng: RandomNumberGenerator, x: float, z: float, y: float) -> void:
-	var _t := Time.get_ticks_usec()
 	var key := "dry_grass_%d" % rng.randi_range(0, 1)
 	var s := rng.randf_range(0.9, 1.7)
 	var bb := VA.dry_grass(int(key.trim_prefix("dry_grass_"))).get_aabb()
-	var _t1 := Time.get_ticks_usec()
 	_push(plants, key, _tx(x, y - bb.position.y * s, z, rng.randf() * TAU, s))
-	var _t2 := Time.get_ticks_usec()
-	if _t2 - _t > 800:
-		print("VPROF     slow _tuft ", key, " first=", not _prof_seen.has(key), " mesh ", (_t1 - _t) / 1000.0, " rest ", (_t2 - _t1) / 1000.0)
-	_prof_seen[key] = true
 
 
 static func _flower(plants: Dictionary, rng: RandomNumberGenerator, x: float, z: float, y: float) -> void:
-	var _t := Time.get_ticks_usec()
 	var key := "flowers_%d" % rng.randi_range(0, 2)
 	var s := rng.randf_range(0.85, 1.25)
 	_push(plants, key, _tx(x, y, z, rng.randf() * TAU, s))
-	if Time.get_ticks_usec() - _t > 800:
-		print("VPROF     slow _flower ", key, " ", (Time.get_ticks_usec() - _t) / 1000.0)
 
 
 static func _flowers(plants: Dictionary, rng: RandomNumberGenerator, cx: float, cz: float, rx: float, rz: float, count: int) -> void:
@@ -1098,7 +1046,6 @@ static func _blocked(avoid: Array, x: float, z: float) -> bool:
 
 
 static func _add_woods(root: Node3D, rng: RandomNumberGenerator, plants: Dictionary, avoid: Array) -> void:
-	var _w0 := Time.get_ticks_usec()
 	var kinds := ["tree_oak", "tree_oak", "tree_oak", "tree_dome", "tree_dome", "tree_big", "tree_big", "tree_cypress", "palm", "palm"]
 	# the belt of woods behind town, thinning into glades, stopping at the wavy edge of the sand
 	for i in 640:
@@ -1117,7 +1064,6 @@ static func _add_woods(root: Node3D, rng: RandomNumberGenerator, plants: Diction
 		if z < -46.0 and rng.randf() < 0.4:
 			name = ["tree_cypress", "tree_dome", "tree_big"][rng.randi_range(0, 2)]
 		_tree(plants, name, x, z, GROUND, rng.randf_range(3.7, 5.5), rng)
-	print("VPROF   woods: belt ", (Time.get_ticks_usec() - _w0) / 1000.0); _w0 = Time.get_ticks_usec()
 	# scrub and undergrowth between the trunks and all along the wood's edge
 	var shrubs := ["shrub_1", "shrub_3", "shrub_4", "bush_1", "bush_2"]
 	for i in 520:
@@ -1128,7 +1074,6 @@ static func _add_woods(root: Node3D, rng: RandomNumberGenerator, plants: Diction
 		if absf(x - _road_x(z)) < 2.0 or _blocked(avoid, x, z):
 			continue
 		_bush(plants, shrubs[rng.randi_range(0, shrubs.size() - 1)], x, z, GROUND + 0.02, rng.randf_range(0.65, 1.25), rng)
-	print("VPROF   woods: scrub ", (Time.get_ticks_usec() - _w0) / 1000.0); _w0 = Time.get_ticks_usec()
 	# groves east and west of the town for the views to the sides, and a row of oaks along the wood's south skirt
 	for i in 90:
 		var x := rng.randf_range(54.0, 96.0)
@@ -1142,7 +1087,6 @@ static func _add_woods(root: Node3D, rng: RandomNumberGenerator, plants: Diction
 		if _blocked(avoid, x, z):
 			continue
 		_tree(plants, kinds[rng.randi_range(0, kinds.size() - 1)], x, z, GROUND, rng.randf_range(3.6, 5.2), rng)
-	print("VPROF   woods: groves ", (Time.get_ticks_usec() - _w0) / 1000.0); _w0 = Time.get_ticks_usec()
 	# tufts of straw grass creeping out of the wood onto the sand along the clearing's edge
 	for i in 300:
 		var x := rng.randf_range(-84.0, 98.0)
@@ -1150,12 +1094,10 @@ static func _add_woods(root: Node3D, rng: RandomNumberGenerator, plants: Diction
 		if absf(x - _road_x(z)) < 1.8 or _blocked(avoid, x, z):
 			continue
 		_tuft(plants, rng, x, z, GROUND + 0.045)
-	print("VPROF   woods: tufts ", (Time.get_ticks_usec() - _w0) / 1000.0); _w0 = Time.get_ticks_usec()
 	# trees on the far east and west margins of the town, for the peripheral view
 	for at in [[-30.0, 8.5, 4.4], [-29.0, 19.5, 4.0], [43.5, -2.0, 4.2], [46.0, 13.0, 4.4], [-22.0, 22.6, 4.2], [37.0, 22.6, 4.4], [-30.5, -4.5, 4.0], [41.0, -9.5, 4.2]]:
 		if not _blocked(avoid, at[0], at[1]):
 			_tree(plants, "palm" if absf(at[0]) > 35.0 else "tree_oak", at[0], at[1], GROUND + 0.05, at[2], rng)
-	print("VPROF   woods: margins ", (Time.get_ticks_usec() - _w0) / 1000.0)
 
 
 # ================================================================ the desert clearing in the north
@@ -1165,7 +1107,6 @@ static func _clump(x: float, z: float) -> float:
 
 
 static func _add_desert(root: Node3D, rng: RandomNumberGenerator, plants: Dictionary) -> void:
-	var _d0 := Time.get_ticks_usec()
 	var y := GROUND + 0.035
 	# boulders: grey sandstone heaps, thick in clumps, with open sand between them
 	var rocks := ["mountain_1", "mountain_4", "mountain_5", "mountain_7", "rock_big"]
@@ -1180,7 +1121,6 @@ static func _add_desert(root: Node3D, rng: RandomNumberGenerator, plants: Dictio
 			continue
 		var far := clampf((-z - 70.0) / 110.0, 0.0, 1.0)
 		_rock(plants, rocks[rng.randi_range(0, rocks.size() - 1)], x, z, y, rng.randf_range(1.4, 2.8) + far * rng.randf_range(0.0, 2.2), rng)
-	print("VPROF   desert: rocks ", (Time.get_ticks_usec() - _d0) / 1000.0); _d0 = Time.get_ticks_usec()
 	# cacti: the tall green kind of the north country, singly and in little groups
 	for i in 190:
 		var x := rng.randf_range(-110.0, 125.0)
@@ -1192,7 +1132,6 @@ static func _add_desert(root: Node3D, rng: RandomNumberGenerator, plants: Dictio
 		if rng.randf() > 0.14 + _clump(x, z) * 0.45:
 			continue
 		_tree(plants, "cactus_%d" % rng.randi_range(1, 3), x, z, y, rng.randf_range(1.5, 3.0), rng)
-	print("VPROF   desert: cacti ", (Time.get_ticks_usec() - _d0) / 1000.0); _d0 = Time.get_ticks_usec()
 	# low scrub, dead trees and pebbles
 	for i in 120:
 		var x := rng.randf_range(-110.0, 125.0)
@@ -1216,7 +1155,6 @@ static func _add_desert(root: Node3D, rng: RandomNumberGenerator, plants: Dictio
 		if rng.randf() > 0.5:
 			continue
 		_rock(plants, ["rock_small", "field_rock", "stone_2", "stone_4"][rng.randi_range(0, 3)], x, z, y, rng.randf_range(0.28, 0.62), rng)
-	print("VPROF   desert: scrub/dead/pebbles ", (Time.get_ticks_usec() - _d0) / 1000.0); _d0 = Time.get_ticks_usec()
 	# straw-coloured tufts of dry grass in drifts over the sand, thinning far out
 	for i in 1000:
 		var far := rng.randf()
@@ -1227,7 +1165,6 @@ static func _add_desert(root: Node3D, rng: RandomNumberGenerator, plants: Dictio
 		if rng.randf() > 0.75 - far * 0.45:
 			continue
 		_tuft(plants, rng, x, z, y)
-	print("VPROF   desert: tufts ", (Time.get_ticks_usec() - _d0) / 1000.0); _d0 = Time.get_ticks_usec()
 	# hand-placed accents in the near clearing so it reads at a glance: tall saguaros in little groups, and rock heaps
 	for at in [[1.0, -72.0, 3.0], [-11.0, -68.0, 2.6], [20.5, -70.0, 3.2], [26.0, -82.0, 2.6], [-18.0, -86.0, 3.0],
 			[38.0, -78.0, 2.8], [46.0, -98.0, 3.0], [10.0, -88.0, 2.6], [-3.0, -102.0, 3.0], [31.0, -108.0, 2.8]]:
@@ -1244,7 +1181,6 @@ static func _add_desert(root: Node3D, rng: RandomNumberGenerator, plants: Dictio
 			if bz > _sand_edge(bx) - 1.5 or absf(bx - _road_x(bz)) < 2.4:
 				continue
 			_rock(plants, rocks[rng.randi_range(0, rocks.size() - 1)], bx, bz, y, rng.randf_range(1.5, 2.6) + float(j) * 0.25, rng)
-	print("VPROF   desert: accents ", (Time.get_ticks_usec() - _d0) / 1000.0)
 
 
 # ================================================================ distant banded mesas

@@ -150,9 +150,11 @@ static var _measurements := {}
 static var _mount_meshes: Array[ArrayMesh] = []
 const RECIPE_CACHE_LIMIT := 96
 
-## A beast of this form (as "dino_3").
-func setup(f: String, as_ghost := false, skin_element := "") -> void:
-	_build({"frame": Races.canonical_form(f)}, as_ghost, skin_element)
+## A beast of this form (as "dino_3"). `still`: a rig that is only ever held still (a statue cast in metal,
+## beast_model.gd cast()): it skips the lying-down measurements, the slow part of a recipe's first build, and keeps no
+## shared measurements.
+func setup(f: String, as_ghost := false, skin_element := "", still := false) -> void:
+	_build({"frame": Races.canonical_form(f)}, as_ghost, skin_element, still)
 
 
 ## A merged beast of two forms, mixed by the seed: which gives the frame, which its colours, what the other gives.
@@ -160,9 +162,9 @@ func setup_merge(a: String, b: String, seed_n: int, as_ghost := false) -> void:
 	_build(Parts.merge_recipe(a, b, seed_n), as_ghost)
 
 
-## A merged beast from its recipe (as Parts.merge_recipe() gives it, and its genes keep it).
-func setup_recipe(recipe: Dictionary, as_ghost := false, skin_element := "") -> void:
-	_build(recipe, as_ghost, skin_element)
+## A merged beast from its recipe (as Parts.merge_recipe() gives it, and its genes keep it). `still`: see setup().
+func setup_recipe(recipe: Dictionary, as_ghost := false, skin_element := "", still := false) -> void:
+	_build(recipe, as_ghost, skin_element, still)
 
 
 ## How high it floats above the ground at rest, in its own units: 0 for a beast that stands.
@@ -359,7 +361,7 @@ func bounds() -> AABB:
 	return bb
 
 
-func _build(recipe: Dictionary, as_ghost: bool, skin_element := "") -> void:
+func _build(recipe: Dictionary, as_ghost: bool, skin_element := "", still := false) -> void:
 	recipe = Parts.normalize_recipe(recipe)
 	for c in get_children():
 		c.queue_free()
@@ -468,11 +470,14 @@ func _build(recipe: Dictionary, as_ghost: bool, skin_element := "") -> void:
 		_ko_feet = measures["ko_feet"]
 	else:
 		_measure(meshes, fi, blo, bhi)
-		_measure_lying()
-		_measurements[key] = {"feet": _feet.duplicate(true), "swing": _swing.duplicate(true),
-			"fold": _fold.duplicate(), "on_hands": _on_hands, "drop": _drop, "ground": _ground, "height": _height,
-			"glow": _glow_at.duplicate(true), "cast_from": cast_from, "lie_lift": _lie_lift, "ko_lift": _ko_lift,
-			"lie_feet": _lie_feet, "ko_feet": _ko_feet}
+		# (a held statue never lies down: it skips that measurement, and keeps no cache entry that a living beast of the
+		# same recipe would take for complete)
+		if not still:
+			_measure_lying()
+			_measurements[key] = {"feet": _feet.duplicate(true), "swing": _swing.duplicate(true),
+				"fold": _fold.duplicate(), "on_hands": _on_hands, "drop": _drop, "ground": _ground, "height": _height,
+				"glow": _glow_at.duplicate(true), "cast_from": cast_from, "lie_lift": _lie_lift, "ko_lift": _ko_lift,
+				"lie_feet": _lie_feet, "ko_feet": _ko_feet}
 	if ghost:
 		_add_smoke(blo, bhi)
 	_t = randf() * 10.0

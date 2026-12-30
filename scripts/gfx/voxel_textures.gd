@@ -29,6 +29,8 @@ const SurfaceFinish = preload("res://scripts/gfx/surface_finish.gd")
 static var _cache := {}
 static var _mats := {}
 static var _images := {}
+## PSX surface textures asked for ahead of time (preload_async) and still loading on worker threads: name -> path.
+static var _loading := {}
 ## One material of each kind drawn so far (see keep_shaders).
 static var _kept_kinds := {}
 
@@ -91,6 +93,18 @@ static func _kind_of(m: BaseMaterial3D) -> String:
 const WOOD_GRAINS := {"planks": "wood_board", "wood_dark": "wood_beam"}
 
 
+## Starts loading PSX surface textures on worker threads, for a map that knows it will need them shortly (its build
+## keeps the main thread busy while they come in). psx_image() takes them as usual, waiting only if one is not ready.
+static func preload_async(names: Array) -> void:
+	for key in names:
+		var name: String = WOOD_GRAINS.get(String(key), String(key))
+		if _images.has(name) or _loading.has(name):
+			continue
+		var path := PSX_DIR + name + ".png"
+		if ResourceLoader.exists(path) and ResourceLoader.load_threaded_request(path) == OK:
+			_loading[name] = path
+
+
 ## A PSX texture's image (uncompressed, no mipmaps), or null if there is none for `name`.
 static func psx_image(name: String) -> Image:
 	name = WOOD_GRAINS.get(name, name)
@@ -98,8 +112,14 @@ static func psx_image(name: String) -> Image:
 		return _images[name]
 	var path := PSX_DIR + name + ".png"
 	var img: Image = null
-	if ResourceLoader.exists(path):
-		var t: Texture2D = load(path)
+	var t: Texture2D = null
+	if _loading.has(name):
+		var pending: String = _loading[name]
+		_loading.erase(name)
+		t = ResourceLoader.load_threaded_get(pending) as Texture2D
+	elif ResourceLoader.exists(path):
+		t = load(path)
+	if t != null:
 		img = t.get_image()
 		if img.is_compressed():
 			img.decompress()

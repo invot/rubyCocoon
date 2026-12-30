@@ -333,21 +333,44 @@ const TIPS := [
 	"People say each of the four elemental temples hides a guardian beast of incredible power.",
 ]
 
-## Positions on the world map screen.
+## Selectable points in the 1448 x 1086 Rubia illustration, in journey order.
 const MAP_POS := {
-	"caccoon": Vector2(40, 420), "tidewater": Vector2(240, 420), "shellhaven": Vector2(415, 475), "kelpwick": Vector2(610, 475),
-	"dustwell": Vector2(130, 300), "sundown": Vector2(80, 170), "copperpick": Vector2(230, 80), "cogsworth": Vector2(430, 120),
-	"emberfall": Vector2(400, -50), "vinehollow": Vector2(650, -20), "riverbend": Vector2(610, 220), "gravenmoor": Vector2(825, 160),
+	"caccoon": Vector2(106, 766),
+	"route1": Vector2(274, 712),
+	"tidewater": Vector2(421, 673),
+	"isle_of_tides": Vector2(736, 969),
+	"shellhaven": Vector2(545, 915),
+	"route2": Vector2(708, 914),
+	"kelpwick": Vector2(933, 914),
+	"reef": Vector2(1031, 897),
+	"temple_water": Vector2(1185, 892),
+	"route3": Vector2(343, 588),
+	"dustwell": Vector2(174, 630),
+	"dustwell_channel": Vector2(235, 501),
+	"route4": Vector2(322, 443),
+	"route5": Vector2(243, 360),
+	"sundown": Vector2(355, 286),
+	"valkoog_road": Vector2(229, 280),
+	"valkoog": Vector2(123, 291),
+	"route5b": Vector2(336, 201),
+	"copperpick": Vector2(244, 198),
+	"route6": Vector2(490, 243),
+	"cogsworth": Vector2(706, 332),
+	"route7": Vector2(663, 221),
+	"temple_fire": Vector2(804, 202),
+	"emberfall": Vector2(589, 219),
+	"mount_cinder": Vector2(501, 130),
+	"route8": Vector2(898, 176),
+	"vinehollow": Vector2(1171, 170),
+	"route9": Vector2(1110, 289),
+	"temple_earth": Vector2(1180, 320),
+	"river": Vector2(1014, 330),
+	"riverbend": Vector2(962, 416),
+	"route10": Vector2(1132, 440),
+	"gravenmoor": Vector2(1300, 394),
 }
-const ROUTE_PATHS := {
-	"dustwell_channel": [Vector2(130, 300), Vector2(120, 276), Vector2(118, 261)],
-	"route4": [Vector2(112, 261), Vector2(102, 236), Vector2(94, 214)],
-	"route5": [Vector2(94, 214), Vector2(84, 194), Vector2(80, 170)],
-	"valkoog_road": [Vector2(80, 170), Vector2(46, 178)],
-	"route5b": [Vector2(80, 170), Vector2(150, 120), Vector2(230, 80)],
-	"reef": [Vector2(610, 475), Vector2(780, 470)],
-}
-## The ferry between Bellerive and Shellhaven (drawn on the map, travelled by boat).
+
+## The ferry between Bellerive and Shellhaven has no overland trail.
 const FERRY := ["tidewater", "shellhaven"]
 
 

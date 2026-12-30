@@ -72,7 +72,7 @@ const TAB_INTROS := [
 	"Find your songs, read what they do and practise playing them once you have a flute.",
 	"Check your items and equipment. Choose an item to use it, equip it or read about it.",
 	"Once you meet the Codex, come here to ask about the battle mechanics you've discovered.",
-	"Once the librarian gives you a map, explore Rubisa here and read about its towns.",
+	"Get a free map at the library to explore Rubia. Pick a town or trail to learn about it.",
 	"Adjust sound, graphics, controls and your interface gem. You can also return to the title here.",
 ]
 var tab := 1
@@ -98,6 +98,13 @@ var row_buttons: Array = []
 var focus_row := 0
 ## the Map tab's world map (world_map.gd)
 var map_view: Control
+## A separate instance on the modal stack when opened by a carrier.
+var flight_origin := ""
+var flight_cost := 0
+var flight_beast = null
+var _area_title: Label
+var _map_margin: MarginContainer
+var _confirming_flight := false
 var _t := 0.0
 var _keep_row := -1
 var _changing_row := false
@@ -122,7 +129,7 @@ func setup(_world, start_tab := "") -> Control:
 func _exit_tree() -> void:
 	_restore_tour_hud()
 	if UI.controls:
-		UI.controls.show_legend(false)
+		UI.controls.show_legend(not UI.stack.is_empty() and UI.stack.back().get_script() == get_script())
 
 
 func _ready() -> void:
@@ -165,6 +172,24 @@ func _build() -> void:
 		tab_strip.add_child(m)
 		markers.append(m)
 	tab_strip.visible = not storage_mode
+	if flight_origin != "":
+		for marker in markers:
+			marker.hide()
+		var title := "Fly"
+		if GameState.has_world_map():
+			if flight_cost > 0:
+				title = "Fare  %d gold   ·   You have %d" % [flight_cost, GameState.gold]
+			elif flight_beast != null:
+				title = "Fly with %s" % flight_beast.nickname
+		var bar := PanelContainer.new()
+		bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		bar.add_theme_stylebox_override("panel", UIKit.FrameBox.make("row", Color.TRANSPARENT, UIKit.book_paper(), false, Vector4(16, 0, 16, 0)))
+		bar.add_child(_h(title, UIKit.HEAD))
+		tab_strip.add_child(bar)
+		var back := _map_button("Back", _close_book)
+		back.size_flags_horizontal = Control.SIZE_SHRINK_END
+		back.custom_minimum_size = Vector2(160, TAB_H)
+		tab_strip.add_child(back)
 	paper = BookPaper.new()
 	book.add_child(paper)
 	window = PanelContainer.new()
@@ -236,6 +261,8 @@ func _layout() -> void:
 	right_col.size_flags_stretch_ratio = 1.0 - _left_share()
 	if is_instance_valid(_tour_tip):
 		_place_tour_tip.call_deferred()
+	if is_instance_valid(map_view):
+		_inset_map_details.call_deferred()
 
 
 ## The window's content padding with no box of its own (the paper behind it is the box).
@@ -256,6 +283,8 @@ func _place_spine() -> void:
 
 
 func _left_share() -> float:
+	if TABS[tab]["id"] == "map" and GameState.has_world_map():
+		return 0.50 if UI.is_touch() else 0.44
 	return LEFT_SHARE
 
 
@@ -324,7 +353,8 @@ func _open_tab(i: int) -> void:
 	if i != tab:
 		focus_row = 0
 	tab = i
-	last_tab = i
+	if flight_origin == "":
+		last_tab = i
 	_built_gem = UIKit.accent_name
 	_style_tabs()
 	_clear(left_box)
@@ -406,7 +436,8 @@ func _clear(c: Control) -> void:
 
 ## Puts a title, a scrolling list and (optionally) a detail area in the chosen panes.
 func _make_list(on: VBoxContainer, title: String, detail_on: VBoxContainer = null) -> void:
-	on.add_child(_pane_title(title))
+	if title != "":
+		on.add_child(_pane_title(title))
 	# with up / down buttons beside it once it runs past a page (see scroll_rail.gd)
 	var side := HBoxContainer.new()
 	side.add_theme_constant_override("separation", 6)
@@ -655,6 +686,10 @@ func on_input(ev: InputEvent) -> void:
 		if ev.is_action_pressed("ui_accept"):
 			_tour_next()
 		return
+	if flight_origin != "":
+		if ev.is_action_pressed("ui_cancel") or ev.is_action_pressed("menu"):
+			_close_book()
+		return
 	if ev.is_action_pressed("menu"):
 		_close_book()
 		return
@@ -700,7 +735,7 @@ func on_input(ev: InputEvent) -> void:
 ## Up from the top of a page (its first row, the Bag's top row of slots, the Map's northernmost town): the cursor goes
 ## back to the tab strip. Returns false where there are no tabs (the storage screen).
 func to_tabs() -> bool:
-	if storage_mode or mode != "list":
+	if storage_mode or flight_origin != "" or mode != "list":
 		return false
 	Sfx.play("select")
 	mode = "tabs"
@@ -1231,99 +1266,196 @@ func _codex_detail(c: VBoxContainer, id: String) -> void:
 
 
 # ================================================================ Map
-## The world map across the left page, with you marked on it; the town picked on it (by tap or the d-pad) is
-## described on the right. Once an air beast of yours can carry you (Places.own_flyer), you can fly from here to any
-## town you've visited.
+func _map_button(text: String, action: Callable) -> Button:
+	var button := Button.new()
+	button.text = text
+	button.focus_mode = Control.FOCUS_NONE
+	button.custom_minimum_size = Vector2(UIKit.row_h(), UIKit.row_h())
+	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	UIKit.plate_button(button)
+	button.pressed.connect(action)
+	return button
+
+
+func _map_arrow(direction: int) -> Button:
+	var button := Button.new()
+	button.flat = true
+	button.focus_mode = Control.FOCUS_NONE
+	button.custom_minimum_size = Vector2.ONE * UIKit.row_h()
+	var arrow = preload("res://scripts/ui/soft_arrow.gd").make(Vector2(direction, 0), UIKit.HEAD)
+	arrow.fill = 0.39
+	arrow.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	button.add_child(arrow)
+	button.pressed.connect(map_view.cycle.bind(direction))
+	return button
+
+
 func _tab_map() -> void:
-	left_box.add_child(_pane_title("Rubisa"))
-	if not GameState.flags.get("world_map", true):
-		left_box.add_child(_t_label("You don't have a map yet. Librarian Quill has a free one for you at Cocoon Cove Library, beside the path from home to the square.", UIKit.DIM))
+	if not GameState.has_world_map():
+		left_box.add_child(_pane_title("World Map"))
+		var reminder := _t_label("You need a World Map to fly. Pick one up for free from Librarian Quill at Cocoon Cove Library or from Skykeeper Aria at a Sky Tower.")
+		reminder.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		reminder.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		reminder.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		right_box.add_child(reminder)
 		return
-	map_view = WorldMap.new().setup(GameState.map_id)
+	var room: String = world.map.get("room_key", "") if is_instance_valid(world) and world.interior else ""
+	map_view = WorldMap.new().setup(GameState.map_id if flight_origin == "" else flight_origin, room)
 	map_view.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	map_view.focused.connect(_town_focused)
+	map_view.focused.connect(_area_focused)
 	map_view.activated.connect(_fly_to)
 	map_view.focus_entered.connect(func() -> void: mode = "list")
-	map_view.edge_up.connect(func() -> void: to_tabs())
-	left_box.add_child(map_view)
-	detail_box = right_box
-	_town_focused(map_view.town())
+	map_view.scroll_info.connect(_scroll_info)
+	right_box.add_child(map_view)
+
+	_area_title = _h("", UIKit.HEAD)
+	_area_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_area_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	left_box.add_child(_row_of([_map_arrow(-1), _area_title, _map_arrow(1)]))
+	left_box.add_child(UIKit.divider(0.0, "right"))
+	_make_list(left_box, "")
+	detail_box = VBoxContainer.new()
+	detail_box.add_theme_constant_override("separation", 8)
+	_map_margin = MarginContainer.new()
+	list_box.add_child(_map_margin)
+	_map_margin.add_child(detail_box)
+	_inset_map_details.call_deferred()
+	_area_focused(map_view.town())
 
 
-func _town_focused(t: String) -> void:
-	_clear(right_box)
-	right_scroll.scroll_vertical = 0
-	_town_detail(right_box, t)
+func _inset_map_details() -> void:
+	if not is_instance_valid(map_view) or not is_instance_valid(_map_margin):
+		return
+	var pad: Rect2 = UI.controls.cluster_zone(["up", "down", "left", "right"], 8.0)
+	var inset := maxi(0, ceili(pad.end.x - list_scroll.global_position.x))
+	_map_margin.add_theme_constant_override("margin_left", inset)
+
+
+func _scroll_info(direction: int) -> void:
+	if direction < 0 and list_scroll.scroll_vertical == 0:
+		to_tabs()
+	else:
+		list_scroll.scroll_vertical += direction * int(UIKit.row_h())
+
+
+func _area_heading(text: String) -> Label:
+	var heading := _h(text, UIKit.HEAD, UIKit.HEAD_SMALL)
+	heading.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	return heading
+
+
+func _area_focused(id: String) -> void:
+	_area_title.text = WorldMap.area_name(id)
+	var c := detail_box
+	_clear(c)
+	list_scroll.scroll_vertical = 0
+	if id == map_view.here:
+		c.add_child(_t_label("You are here.", UIKit.ACCENT))
+	if flight_origin != "":
+		if GameState.gold < flight_cost:
+			c.add_child(_t_label("You don't have enough gold for this flight."))
+		elif not GameState.visited.any(func(t): return t != flight_origin and WorldDB.is_town(t)):
+			c.add_child(_t_label("You haven't visited another town yet."))
+		elif not WorldDB.is_town(id) or id == flight_origin:
+			c.add_child(_t_label("Choose a town you've visited to fly there."))
+	if WorldDB.is_town(id):
+		_town_detail(c, id)
+		return
+	if WorldDB.ROUTES.has(id):
+		var road: Dictionary = WorldDB.ROUTES[id]
+		var start: String = road.get("via", road.from)
+		var end: String = road.to
+		if end == "":
+			end = {"reef": "temple_water", "valkoog_road": "valkoog", "dustwell_channel": "route4"}.get(id, "")
+		c.add_child(_area_heading("%s  ·  %s" % [WorldMap.area_name(start), WorldMap.area_name(end)]))
+		c.add_child(_t_label(WorldMap.Chart.NOTES[id]))
+		c.add_child(_t_label("Wild beasts Lv %d–%d" % road.lv, UIKit.DIM))
+	elif WorldMap.Chart.TEMPLES.has(id):
+		var element: String = WorldMap.Chart.TEMPLES[id]
+		var temple: Dictionary = WorldDB.TEMPLES[element]
+		c.add_child(_area_heading("%s temple  ·  %s" % [element.capitalize(), WorldDB.map_name(temple.route)]))
+		c.add_child(_t_label(WorldMap.Chart.NOTES[id]))
+		if GameState.songs.has(temple.song):
+			c.add_child(_t_label(SongDB.song_name(temple.song), UIKit.DIM))
+		if GameState.flag("guardian_" + element):
+			c.add_child(_t_label("Guardian befriended", UIKit.ACCENT))
+	else:
+		c.add_child(_area_heading("Landmark"))
+		c.add_child(_t_label(WorldMap.Chart.NOTES[id]))
 
 
 func _town_detail(c: VBoxContainer, t: String) -> void:
 	var info: Dictionary = WorldDB.TOWNS[t]
 	var here: bool = map_view.here == t
-	if not GameState.visited.has(t):
-		c.add_child(_h("Unexplored"))
-		c.add_child(_t_label("You haven't been here yet. Keep following the roads!", UIKit.DIM))
-		return
-	c.add_child(_h(info["name"]))
-	if here:
-		c.add_child(_t_label("You are here.", UIKit.ACCENT))
+	var visited := GameState.visited.has(t)
+	if not visited:
+		c.add_child(_t_label("You haven't visited this town yet.", UIKit.DIM))
 	elif WorldDB.ROUTES.has(map_view.here):
 		var r: Dictionary = WorldDB.ROUTES[map_view.here]
 		if t in [r["from"], r["to"]]:
 			c.add_child(_t_label("You're on the %s, which leads here." % r["name"], UIKit.ACCENT))
-	var flyer = Places.own_flyer()
-	if flyer != null and not here:
-		# (kept near the top, where it's in view without scrolling)
+	var flyer = flight_beast if flight_origin != "" else Places.own_flyer()
+	if visited and not here and (flight_cost > 0 or flyer != null):
 		if _can_fly():
-			var fly := Button.new()
-			fly.text = "Fly here"
-			fly.focus_mode = Control.FOCUS_NONE
-			UIKit.plate_button(fly)
-			fly.custom_minimum_size = Vector2(220, UIKit.row_h())
+			var fly := _map_button("Fly here", _fly_to.bind(t))
+			fly.custom_minimum_size.x = 220
 			fly.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-			fly.pressed.connect(_fly_to.bind(t))
+			fly.disabled = GameState.gold < flight_cost
 			c.add_child(fly)
-			c.add_child(_t_label("%s can carry you here.%s" % [flyer.nickname, "" if UI.is_touch() else " Press A to fly."], UIKit.DIM))
+			if flight_cost > 0:
+				var shops: Array = info.shops
+				c.add_child(_t_label("Lands at the Sky Tower." if "skytower" in shops else ("Lands near the Beast Center." if "center" in shops else "Lands by the arena."), UIKit.DIM))
+			elif flight_origin == "":
+				c.add_child(_t_label("%s can carry you here.%s" % [flyer.nickname, "" if UI.is_touch() else " Press A to fly."], UIKit.DIM))
 		else:
 			c.add_child(_t_label("Step outside, and %s can fly you here." % flyer.nickname, UIKit.DIM))
 	c.add_child(_spacer())
-	c.add_child(_t_label("%s  ·  Mascot: %s" % [String(info["size"]).capitalize(), RaceDB.race_name(info["mascot"])], UIKit.DIM))
+	c.add_child(_area_heading("%s  ·  Mascot %s" % [String(info["size"]).capitalize(), RaceDB.race_name(info.mascot)]))
 	c.add_child(_t_label(info["blurb"]))
 	var roads := []
 	for rid in WorldDB.ROUTES:
 		if t in [WorldDB.ROUTES[rid]["from"], WorldDB.ROUTES[rid]["to"]]:
 			roads.append(WorldDB.ROUTES[rid]["name"])
-	c.add_child(_t_label("Roads: " + ", ".join(roads), UIKit.DIM))
+	c.add_child(_t_label("Roads  ·  " + ", ".join(roads)))
 	var shops := []
 	for s in info["shops"]:
 		var place: String = info.get("place_names", {}).get(s, "Library" if t == "caccoon" and s == "bookstore" else String(s).replace("_", " ").capitalize())
 		if not s in ["house", "uncle"] and not shops.has(place):
 			shops.append(place)
 	shops.append_array(info.get("landmarks", []))
-	c.add_child(_t_label("Places: " + ", ".join(shops), UIKit.DIM))
+	c.add_child(_t_label("Places  ·  " + ", ".join(shops)))
 	if WorldDB.ARENAS.has(t):
 		var a: Dictionary = WorldDB.ARENAS[t]
 		var won: bool = GameState.crests.has(a["crest"])
 		c.add_child(_row_of([UIKit.icon(CREST_ICONS.get(a["crest"], "crest_empty") if won else "crest_empty"),
-			_w("%s %s
-%s" % [a["title"], a["leader"], "Crest won!" if won else "Not yet challenged"])]))
+			_t_label("%s %s\n%s" % [a["title"], a["leader"], "Crest won!" if won else "Not yet challenged"])]))
 
 
-## Flying needs open sky: not from indoors.
+## Only a paid carrier can depart from a tower roof, which is an interior map.
 func _can_fly() -> bool:
-	return world != null and not world.interior
+	return world != null and (flight_cost > 0 or not world.interior)
 
 
-## A visited town picked on the map (A, or Fly here): your air beast flies you there, once you say yes.
 func _fly_to(t: String) -> void:
-	var flyer = Places.own_flyer()
-	if flyer == null or not _can_fly() or t == map_view.here or not GameState.visited.has(t):
-		if flyer != null:
-			Sfx.play("error")
+	if _confirming_flight or not GameState.has_world_map() or not _can_fly():
 		return
-	if not await UI.ask("Fly to %s with %s?" % [WorldDB.map_name(t), flyer.nickname]):
+	if not WorldDB.is_town(t) or t == map_view.here or not GameState.visited.has(t) or GameState.gold < flight_cost:
 		return
-	await Places.fly_to(t)
-	close()
+	var question := "Fly to %s for %d gold?" % [WorldDB.map_name(t), flight_cost]
+	if flight_cost == 0:
+		var flyer = flight_beast if flight_origin != "" else Places.own_flyer()
+		if flyer == null or not GameState.party.has(flyer) or not Places.can_carry(flyer):
+			return
+		question = "Fly to %s with %s?" % [WorldDB.map_name(t), flyer.nickname]
+	_confirming_flight = true
+	var yes := await UI.ask(question)
+	_confirming_flight = false
+	if not yes or closed:
+		return
+	if flight_origin != "":
+		close(t)
+	elif await Places.fly_to(t):
+		close()
 
 
 # ================================================================ Settings

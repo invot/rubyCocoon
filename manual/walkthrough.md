@@ -10,7 +10,7 @@ Ruby Cocoon is played in one line, one area at a time. This walkthrough follows 
 
 Every road between towns narrows to one bottleneck with a puzzle, getting harder as you go; each map below describes its own.
 
-<img src="images/worldmap.jpg" width="640" alt="The world map on aged paper in the Start book: town markers, question marks for unexplored towns, and a flag where you are. Town names appear on the facing page."><br><sub>The world map on aged paper in the Start book: town markers, question marks for unexplored towns, and a flag where you are. Town names appear on the facing page.</sub>
+<img src="images/worldmap.jpg" width="640" alt="The Coastal Path glows on the map of Rubia on the right. Its endpoints and wild beast levels appear on the left."><br><sub>Use Left and Right to browse areas. Select a visited town to confirm a flight when you have a way to fly.</sub>
 
 ## Contents
 
@@ -220,7 +220,7 @@ Existing saves keep their map access and all seven buildings keep their saved in
    <img src="images/cove.jpg" width="640" alt="Cocoon Cove, the seaside hamlet where you start."><br><sub>Cocoon Cove, the seaside hamlet where you start.</sub>
 
 3. The Beast Center hatches it into a **level 1** beast.
-4. Scout Bram stands in the road to the Coastal Path until you have a beast of your own; talk to him once it has hatched and he steps aside.
+4. Get a free World Map from Librarian Quill at Cocoon Cove Library, on the way from home to the square. Once you have both a map and a hatched beast, speak to Scout Bram. He steps aside and opens the road to the Coastal Path.
 
 **Previous map:** [Prologue: Gearheart Tower and the nightmare](#prologue-gearheart-tower-and-the-nightmare) · **Next map:** [Coastal Path](#coastal-path)
 

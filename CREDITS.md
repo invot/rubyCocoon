@@ -472,18 +472,19 @@ See [provenance and triangle counts](licenses/supplied_switches.md).
 
 ## World map and location markers (`assets/ui/world_map/`)
 
+- **Rubia** uses original map art made for this project with OpenAI image generation and the supplied visual references. The journal and flight selector share the chart, trail overlay and cutouts in `assets/ui/world_map/rubia/`.
+
 - **Fantasy Map Assets Lite** by **Deface Games** (defacegames.com), user-supplied
   `Fantasy Map Assets LITE 230713.zip`: aged paper, compass, mountains, trees, cactus and waves.
   The included README permits use of the assets and icons with no attribution required;
   the original terms are preserved in `licenses/fantasy_map_assets_lite_readme.docx`.
 - **Map Legend Icons 2** by **SPOICAT**, user-supplied `Map Legend Icons 2.zip`,
-  **CC0 1.0 Universal**. City, Flag and Question markers are used on the map and for
+  **CC0 1.0 Universal**. City, Flag and Question markers were used for the earlier map and
   location notices. See `licenses/map_legend_icons_2.txt`.
 
-Changes: transparent padding trimmed and exports resized; decorative stamps recolored
-in warm ink and composited with custom geography by `tools/import/prepare_world_map.py`.
-Original downloaded archives are unchanged. The map has crisp irregular coastlines
-without an ink outline; water and artwork are masked to the paper's silhouette at runtime.
+The earlier map uses decorative stamps recolored in warm ink and composited with
+custom geography by `tools/import/prepare_world_map.py`. The original downloaded
+archives are unchanged.
 
 Typography: Fuzzy Bubbles and Noto Sans Old North Arabian from Google Fonts, licensed under SIL OFL 1.1; see `licenses/fuzzybubbles-OFL.txt` and `licenses/notosansoldnortharabian-OFL.txt`.
 

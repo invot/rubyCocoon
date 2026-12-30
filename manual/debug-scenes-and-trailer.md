@@ -183,7 +183,9 @@ godot --path . -- --scene=call --where=center --town=tidewater --who=mom --tip=0
 godot --path . -- --scene=mobile-menus --preview=map --explored=1 --wait=1 --shot=res://build/shots/map.png --shot_w=0 --prefs_path=res://build/map_preview/settings.cfg --save_dir=res://build/map_preview/saves/
 ```
 
-Use 1920x1080 on desktop, or 2400x1080 with `--touch` for the phone layout. Omit `--explored=1` to retain question marks for unreached towns. The supplied map artwork is rebuilt with `python tools/import/prepare_world_map.py` (Pillow), then `godot --headless --path . --import`; these are 2D UI assets, not world textures.
+Use 1920x1080 on desktop, or 2400x1080 with `--touch` for the phone layout. Omit `--explored=1` to test unvisited towns. All 33 areas remain available for inspection. The chart, dotted trails and transparent cutouts live in `assets/ui/world_map/rubia/`. Their origins are in `scripts/ui/rubia_chart.gd` and their cycling order is in `WorldDB.MAP_POS`.
+
+Run `--scene=rubia --save_dir=res://build/rubia_saves/ --prefs_path=res://build/rubia_prefs/settings.cfg` for the Cove exit, area selection, Sky Tower gift and both flight confirmations. Add `--prefix=desktop --shot_w=0` to capture the sequence in an existing `build/shots/rubia/` folder.
 
 ## Trailer
 

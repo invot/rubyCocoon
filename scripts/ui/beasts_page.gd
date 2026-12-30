@@ -293,7 +293,7 @@ func _do_action(id: String) -> void:
 			await Menus.equip_beast(beast)
 		"fly":
 			Sfx.play("confirm")
-			if await Places.fly_menu(GameState.map_id, 0, ""):
+			if await Places.fly_menu(GameState.map_id, 0, beast):
 				if is_instance_valid(book) and not book.closed:
 					book.close()
 				return

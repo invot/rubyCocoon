@@ -80,20 +80,17 @@ static func visit(world, employee: Node3D) -> bool:
 	# Release undelivered reservations before travel. They never left storage.
 	GameState.courier_request = {}
 	if service in [0, 3]:
+		# A pending ride from an older save can arrive before the player ever visits a desk.
+		if not GameState.has_world_map():
+			await UI.say(["Wait! You'll need a map for the flight. Here, take my spare."], KEEPER, null, employee)
+			Places.give_world_map()
 		var fare := Places.FLIGHT_COST * 2
 		if GameState.gold < fare:
 			await UI.say(["A courier ride costs %d gold. You don't have enough today." % fare], KEEPER, null, employee)
 		else:
 			await UI.say(["Where shall we take you? A courier ride costs %d gold." % fare], KEEPER, null, employee)
-			# Leave on the bird before the shared flight flash and map transition.
-			var dests: Array = GameState.visited.filter(func(t): return t != world.map_id)
-			var labels: Array = dests.map(func(t): return preload("res://scripts/data/world_db.gd").map_name(t))
-			if labels.is_empty():
-				await UI.say(["Visit another town first, then we'll take you there."], KEEPER, null, employee)
-			else:
-				var choice := await UI.choose("Ride · %d gold" % fare, labels)
-				if choice >= 0:
-					await world.courier_takeoff()
-					await Places.fly_to(String(dests[choice]), fare)
-					return true
+			var dest := await Places.pick_flight(world.map_id, fare)
+			if dest != "" and GameState.has_world_map() and GameState.gold >= fare:
+				await world.courier_takeoff()
+				return await Places.fly_to(dest, fare)
 	return false

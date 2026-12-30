@@ -33,15 +33,16 @@ static func ghostly(genes: Dictionary) -> bool:
 
 
 ## The beast's rig, scaled by its size times k, or null for genes drawn the old way.
-static func rig(genes: Dictionary, k := 1.0) -> Node3D:
+## `still`: for a statue cast in metal that is only ever held still (beast_rig.gd setup()).
+static func rig(genes: Dictionary, k := 1.0, still := false) -> Node3D:
 	if not rigged(genes):
 		return null
 	var r: Rig = Rig.new()
 	var skin_element := String(genes.get("skin_element", ""))
 	if genes.has("recipe"):
-		r.setup_recipe(genes["recipe"], ghostly(genes), skin_element)
+		r.setup_recipe(genes["recipe"], ghostly(genes), skin_element, still)
 	else:
-		r.setup(String(genes["form"]), ghostly(genes), skin_element)
+		r.setup(String(genes["form"]), ghostly(genes), skin_element, still)
 	var s := float(genes.get("size", 1.0)) * k
 	r.scale = Vector3(s, s, s)
 	return r

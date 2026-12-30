@@ -32,8 +32,19 @@ These are **provisional requirements for playing Ruby Cocoon**, not for developi
 
 - OS and graphics estimates follow the [Godot 4.7 exported-project baseline](https://docs.godotengine.org/en/4.7/about/system_requirements.html#exported-godot-project).
 - The [4.8 beta 3 validation report](docs/visual_overhaul/010c-godot-48-results.md) records tested targets and remaining gaps.
-- Hardware and free-space figures are estimates pending testing on lower-end PCs, Macs and Android devices. They are not a guarantee of 60 fps.
+- Hardware and free-space figures are mostly estimates, pending testing on lower-end PCs, Macs and more phones. They are not a guarantee of 60 fps.
+- Phones tested so far: a Motorola razr 2024 and a Samsung Galaxy A71.
 - [Performance measurements](docs/performance.md) come from a desktop Windows PC.
+
+### Supported devices
+
+| Device | How to play | Status |
+|---|---|---|
+| Windows 10 / 11 PC (x86-64) | [Download](../../releases/latest) | Supported |
+| Android phones and tablets (ARM64) | [APK download](../../releases/latest) | Supported; tested on the two phones above |
+| iPhone and iPad (iOS / iPadOS 16.4 or newer) | In the browser; see [Web version](manual/mobile-and-web.md#web-version-iphone-and-any-browser) | No native app; not yet verified on a device. The [public demo](https://demo.rubycoccon.pages.dev) is open; the full web game needs a password |
+| Desktop browsers with WebGL 2 | In the browser, as above | As above |
+| macOS and Linux | From source (see [Running it](#running-it)) | No packaged build |
 
 ### Windows
 
@@ -66,13 +77,23 @@ There is currently **no packaged macOS release or macOS export preset**. These e
 | Component | Minimum (estimated) | Recommended (estimated) |
 |---|---|---|
 | OS | Android 9.0 | Android 11 or newer |
-| Processor | Snapdragon 660 or equivalent, with a 64-bit ARM CPU and OS | Snapdragon 865 or better, or an equivalent chipset |
+| Processor | Snapdragon 730 (Galaxy A71) or equivalent, with a 64-bit ARM CPU and OS | Snapdragon 865 or better, or an equivalent chipset |
 | Memory | 4 GB RAM | 6 GB RAM or more |
-| Graphics | Adreno 512 or equivalent, with full Vulkan 1.0 support | Adreno 650 or better, with working Vulkan drivers |
+| Graphics | Adreno 618 (Galaxy A71) or equivalent, with full Vulkan 1.0 support | Adreno 650 or better, with working Vulkan drivers |
 | Free storage | 1 GB | 2 GB, including room for installation and updates |
-| Starting settings | 360p, Graphics **Min** (chosen automatically) | 720p, Graphics **Mid**; try 1080p on faster devices |
+| Starting settings | 360p, Graphics **Min** (chosen automatically) | 540p, Graphics **Mid** (chosen automatically) |
 
 The APK is **ARM64 (`arm64-v8a`) only**; 32-bit Android and x86 Android devices are not included. It uses the Mobile renderer and landscape touch controls. An Android version alone does not establish Vulkan compatibility.
+
+The game picks its starting settings from the graphics chip:
+
+| Phone | Graphics chips | Starts at |
+|---|---|---|
+| Older | Adreno below 640 and 700–709; Mali-T; Mali-G below G76, and G310; PowerVR | 360p, **Min** only |
+| Mid-range (such as the razr 2024) | Adreno 640–649 and 710–729; Mali-G76 to G78 and G510 to G615; Xclipse 500s | 432p, **Mid** |
+| Others, including unrecognised chips | | 540p, **Mid** |
+
+Chips older than the Galaxy A71's are untested. See [Phones](manual/settings-and-performance.md#phones) for what older phones can select.
 
 ### Changing the settings
 

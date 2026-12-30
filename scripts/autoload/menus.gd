@@ -565,9 +565,25 @@ func songs_menu() -> void:
 	await UI.choose("Songs (%d of %d)" % [GameState.songs.size(), SongDB.ORDER.size()], items, {"width": 520})
 
 
+## A map-only book, including when opened on top of the Beasts page.
+func flight_map(here: String, cost: int, beast = null) -> String:
+	var world = GameState.main.world
+	var shot: bool = is_instance_valid(world) and world.menu_shot_begin()
+	var book = GameState.main.loaded_script(BOOK_PATH).new()
+	book.flight_origin = here
+	book.flight_cost = cost
+	book.flight_beast = beast
+	book.setup(world, "map")
+	UI.push(book)
+	var dest = await book.done
+	if shot and is_instance_valid(world):
+		world.menu_shot_end()
+	return dest if dest is String else ""
+
+
 ## The world map is the Start book's Map tab.
 func world_map() -> void:
-	if not GameState.flags.get("world_map", true):
+	if not GameState.has_world_map():
 		await UI.say(["Librarian Quill has a free world map for you at Cocoon Cove Library, beside the path from home to the square."])
 		return
 	await pause_menu(GameState.main.world if GameState.main else null, "map")

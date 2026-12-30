@@ -726,6 +726,9 @@ func _build_room() -> void:
 	var open_air: bool = room.get("open", false)
 	# Bellerive's roof looks out over a painted vista of its own (bellerive_roof_vista.gd), not the generic drop
 	var roof_vista: bool = open_air and key == "skytower_top" and String(map.get("parent", "")) == "tidewater"
+	if roof_vista:
+		# the vista's models and textures load on worker threads while the room itself is built
+		BelleriveRoofVista.preload_async()
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR
 	env.background_color = Color("#0d0a10")

@@ -82,48 +82,142 @@ class Kit:
 
 	## A smooth round clump: foliage, produce, knobs.
 	func blob(mat: String, c: Vector3, radii: Vector3, col := Color.WHITE, sides := 9, rings := 5) -> void:
-		var at := func(i: int, j: int) -> Vector3:
-			var a := TAU * i / sides
-			var b := PI * j / rings - PI / 2.0
-			return Vector3(cos(a) * cos(b), sin(b), sin(a) * cos(b))
+		# (the sphere's points once, row by row: every corner of a quad is a point of the row before or after)
+		var rows := []
+		for j in rings + 1:
+			var b := PI * float(j) / float(rings) - PI / 2.0
+			var cb := cos(b)
+			var sb := sin(b)
+			var row := PackedVector3Array()
+			for i in sides + 1:
+				var a := TAU * float(i) / float(sides)
+				row.append(Vector3(cos(a) * cb, sb, sin(a) * cb))
+			rows.append(row)
+		var arr := _arrays(mat)
+		var vs: PackedVector3Array = arr[0]
+		var ns: PackedVector3Array = arr[1]
+		var cs: PackedColorArray = arr[2]
+		var us: PackedVector2Array = arr[3]
 		for i in sides:
 			for j in rings:
-				var n := [at.call(i, j), at.call(i + 1, j), at.call(i + 1, j + 1), at.call(i, j + 1)]
-				for t in [[0, 1, 2], [0, 2, 3]]:
-					_tri(mat, [c + n[t[0]] * radii, c + n[t[1]] * radii, c + n[t[2]] * radii], [n[t[0]], n[t[1]], n[t[2]]], col)
+				var na: Vector3 = rows[j][i]
+				var nb: Vector3 = rows[j][i + 1]
+				var nc: Vector3 = rows[j + 1][i + 1]
+				var nd: Vector3 = rows[j + 1][i]
+				var pa := c + na * radii
+				var pb := c + nb * radii
+				var pc := c + nc * radii
+				var pd := c + nd * radii
+				# (each triangle wound to face along its normals, as _tri does)
+				if (pb - pa).cross(pc - pa).dot(na + nb + nc) > 0.0:
+					vs.append(pa); vs.append(pc); vs.append(pb)
+					ns.append(na.normalized()); ns.append(nc.normalized()); ns.append(nb.normalized())
+					us.append(Kit.planar_uv(pa, na)); us.append(Kit.planar_uv(pc, nc)); us.append(Kit.planar_uv(pb, nb))
+				else:
+					vs.append(pa); vs.append(pb); vs.append(pc)
+					ns.append(na.normalized()); ns.append(nb.normalized()); ns.append(nc.normalized())
+					us.append(Kit.planar_uv(pa, na)); us.append(Kit.planar_uv(pb, nb)); us.append(Kit.planar_uv(pc, nc))
+				cs.append(col); cs.append(col); cs.append(col)
+				if (pc - pa).cross(pd - pa).dot(na + nc + nd) > 0.0:
+					vs.append(pa); vs.append(pd); vs.append(pc)
+					ns.append(na.normalized()); ns.append(nd.normalized()); ns.append(nc.normalized())
+					us.append(Kit.planar_uv(pa, na)); us.append(Kit.planar_uv(pd, nd)); us.append(Kit.planar_uv(pc, nc))
+				else:
+					vs.append(pa); vs.append(pc); vs.append(pd)
+					ns.append(na.normalized()); ns.append(nc.normalized()); ns.append(nd.normalized())
+					us.append(Kit.planar_uv(pa, na)); us.append(Kit.planar_uv(pc, nc)); us.append(Kit.planar_uv(pd, nd))
+				cs.append(col); cs.append(col); cs.append(col)
+		arr[0] = vs
+		arr[1] = ns
+		arr[2] = cs
+		arr[3] = us
 
 	## A flat-lying-on-the-wall torus facing +z, its sections coloured in turn (a life ring).
 	func ring(mat: String, c: Vector3, radius: float, tube: float, colours: Array, sides := 24) -> void:
-		var at := func(i: int, j: int) -> Array:
-			var a := TAU * i / sides
-			var b := TAU * j / 8.0
+		# (the torus's points once: sides + 1 round the ring, 9 round the tube for the seam to close)
+		var pos := []
+		var nrm := []
+		for i in sides + 1:
+			var a := TAU * float(i) / float(sides)
 			var out := Vector3(cos(a), sin(a), 0)
-			var n := out * cos(b) + Vector3.BACK * sin(b)
-			return [c + out * radius + n * tube, n]
+			var ring_pos := PackedVector3Array()
+			var ring_n := PackedVector3Array()
+			for j in 9:
+				var b := TAU * float(j) / 8.0
+				var n := out * cos(b) + Vector3.BACK * sin(b)
+				ring_pos.append(c + out * radius + n * tube)
+				ring_n.append(n)
+			pos.append(ring_pos)
+			nrm.append(ring_n)
+		var arr := _arrays(mat)
+		var vs: PackedVector3Array = arr[0]
+		var ns: PackedVector3Array = arr[1]
+		var cs: PackedColorArray = arr[2]
+		var us: PackedVector2Array = arr[3]
 		for i in sides:
 			var col: Color = colours[(i * 8 / sides) % colours.size()]
 			for j in 8:
-				var q := [at.call(i, j), at.call(i + 1, j), at.call(i + 1, j + 1), at.call(i, j + 1)]
-				for t in [[0, 1, 2], [0, 2, 3]]:
-					_tri(mat, [q[t[0]][0], q[t[1]][0], q[t[2]][0]], [q[t[0]][1], q[t[1]][1], q[t[2]][1]], col)
+				var pa: Vector3 = pos[i][j]
+				var pb: Vector3 = pos[i + 1][j]
+				var pc: Vector3 = pos[i + 1][j + 1]
+				var pd: Vector3 = pos[i][j + 1]
+				var na: Vector3 = nrm[i][j]
+				var nb: Vector3 = nrm[i + 1][j]
+				var nc: Vector3 = nrm[i + 1][j + 1]
+				var nd: Vector3 = nrm[i][j + 1]
+				if (pb - pa).cross(pc - pa).dot(na + nb + nc) > 0.0:
+					vs.append(pa); vs.append(pc); vs.append(pb)
+					ns.append(na.normalized()); ns.append(nc.normalized()); ns.append(nb.normalized())
+					us.append(Kit.planar_uv(pa, na)); us.append(Kit.planar_uv(pc, nc)); us.append(Kit.planar_uv(pb, nb))
+				else:
+					vs.append(pa); vs.append(pb); vs.append(pc)
+					ns.append(na.normalized()); ns.append(nb.normalized()); ns.append(nc.normalized())
+					us.append(Kit.planar_uv(pa, na)); us.append(Kit.planar_uv(pb, nb)); us.append(Kit.planar_uv(pc, nc))
+				cs.append(col); cs.append(col); cs.append(col)
+				if (pc - pa).cross(pd - pa).dot(na + nc + nd) > 0.0:
+					vs.append(pa); vs.append(pd); vs.append(pc)
+					ns.append(na.normalized()); ns.append(nd.normalized()); ns.append(nc.normalized())
+					us.append(Kit.planar_uv(pa, na)); us.append(Kit.planar_uv(pd, nd)); us.append(Kit.planar_uv(pc, nc))
+				else:
+					vs.append(pa); vs.append(pc); vs.append(pd)
+					ns.append(na.normalized()); ns.append(nc.normalized()); ns.append(nd.normalized())
+					us.append(Kit.planar_uv(pa, na)); us.append(Kit.planar_uv(pc, nc)); us.append(Kit.planar_uv(pd, nd))
+				cs.append(col); cs.append(col); cs.append(col)
+		arr[0] = vs
+		arr[1] = ns
+		arr[2] = cs
+		arr[3] = us
 
 	## One triangle with its own normals, wound to face along them.
 	func _tri(mat: String, p: Array, n: Array, col: Color) -> void:
 		var arr := _arrays(mat)
+		var vs: PackedVector3Array = arr[0]
+		var ns: PackedVector3Array = arr[1]
+		var cs: PackedColorArray = arr[2]
+		var us: PackedVector2Array = arr[3]
 		var face: Vector3 = n[0] + n[1] + n[2]
 		var order := [0, 1, 2]
 		if (p[1] - p[0]).cross(p[2] - p[0]).dot(face) > 0.0:
 			order = [0, 2, 1]
 		for i in order:
-			arr[0].append(p[i])
-			arr[1].append((n[i] as Vector3).normalized())
-			arr[2].append(col)
-			arr[3].append(Kit.planar_uv(p[i], n[i]))
+			vs.append(p[i])
+			ns.append((n[i] as Vector3).normalized())
+			cs.append(col)
+			us.append(Kit.planar_uv(p[i], n[i]))
+		arr[0] = vs
+		arr[1] = ns
+		arr[2] = cs
+		arr[3] = us
 
 	## A box with rounded edges: its faces drawn in from the corners, bevelled strips between them shading smoothly.
 	func _soft_box(mat: String, c: Vector3, s: Vector3, col: Color, bottom: bool) -> void:
 		var h := s * 0.5
 		var r := minf(0.05, minf(h.x, minf(h.y, h.z)) * 0.7)
+		var arr := _arrays(mat)
+		var vs: PackedVector3Array = arr[0]
+		var ns: PackedVector3Array = arr[1]
+		var cs: PackedColorArray = arr[2]
+		var us: PackedVector2Array = arr[3]
 		for axis in 3:
 			for side in [-1.0, 1.0]:
 				if axis == 1 and side < 0.0 and not bottom:
@@ -156,12 +250,34 @@ class Kit:
 					lean[u] += q.x * 0.8
 					lean[w] += q.y * 0.8
 					rim_n.append(lean.normalized())
-				_tri(mat, [inner[0], inner[1], inner[2]], [n, n, n], cc)
-				_tri(mat, [inner[0], inner[2], inner[3]], [n, n, n], cc)
+				var tris := [
+					[inner[0], inner[1], inner[2], n, n, n],
+					[inner[0], inner[2], inner[3], n, n, n],
+				]
 				for i in 4:
 					var j := (i + 1) % 4
-					_tri(mat, [inner[i], inner[j], rim[j]], [n, n, rim_n[j]], cc)
-					_tri(mat, [inner[i], rim[j], rim[i]], [n, rim_n[j], rim_n[i]], cc)
+					tris.append([inner[i], inner[j], rim[j], n, n, rim_n[j]])
+					tris.append([inner[i], rim[j], rim[i], n, rim_n[j], rim_n[i]])
+				for t in tris:
+					var pa: Vector3 = t[0]
+					var pb: Vector3 = t[1]
+					var pc: Vector3 = t[2]
+					var na: Vector3 = t[3]
+					var nb: Vector3 = t[4]
+					var nc: Vector3 = t[5]
+					if (pb - pa).cross(pc - pa).dot(na + nb + nc) > 0.0:
+						vs.append(pa); vs.append(pc); vs.append(pb)
+						ns.append(na.normalized()); ns.append(nc.normalized()); ns.append(nb.normalized())
+						us.append(Kit.planar_uv(pa, na)); us.append(Kit.planar_uv(pc, nc)); us.append(Kit.planar_uv(pb, nb))
+					else:
+						vs.append(pa); vs.append(pb); vs.append(pc)
+						ns.append(na.normalized()); ns.append(nb.normalized()); ns.append(nc.normalized())
+						us.append(Kit.planar_uv(pa, na)); us.append(Kit.planar_uv(pb, nb)); us.append(Kit.planar_uv(pc, nc))
+					cs.append(cc); cs.append(cc); cs.append(cc)
+		arr[0] = vs
+		arr[1] = ns
+		arr[2] = cs
+		arr[3] = us
 
 	## World-unit UVs, optionally running U along the beam instead of the default planar projection.
 	func box(mat: String, c: Vector3, s: Vector3, col := Color.WHITE, bottom := false, uv_axis := Vector3.ZERO) -> void:
@@ -179,6 +295,10 @@ class Kit:
 		if bottom:
 			faces.append([Vector3(0, -1, 0), [Vector3(-h.x, -h.y, h.z), Vector3(h.x, -h.y, h.z), Vector3(h.x, -h.y, -h.z), Vector3(-h.x, -h.y, -h.z)]])
 		var arr := _arrays(mat)
+		var vs: PackedVector3Array = arr[0]
+		var ns: PackedVector3Array = arr[1]
+		var cs: PackedColorArray = arr[2]
+		var us: PackedVector2Array = arr[3]
 		for f in faces:
 			var n: Vector3 = f[0]
 			var across := n.cross(uv_axis)
@@ -190,40 +310,58 @@ class Kit:
 			var d: Vector3 = c + q[2]
 			var e: Vector3 = c + q[3]
 			var tri := [a, b, d, a, d, e] if (b - a).cross(d - a).dot(n) < 0.0 else [a, d, b, a, e, d]
-			for v in tri:
-				arr[0].append(v)
-				arr[1].append(n)
-				arr[2].append(cc)
-				arr[3].append(Kit.planar_uv(v, n) if across == Vector3.ZERO else Vector2(v.dot(uv_axis), (v - c).dot(across)))
+			for v: Vector3 in tri:
+				vs.append(v)
+				ns.append(n)
+				cs.append(cc)
+				if across == Vector3.ZERO:
+					us.append(Kit.planar_uv(v, n))
+				else:
+					us.append(Vector2(v.dot(uv_axis), (v - c).dot(across)))
+		arr[0] = vs
+		arr[1] = ns
+		arr[2] = cs
+		arr[3] = us
 
 	## A flat polygon (3 or 4 corners, any order around its edge) facing `n`: roof slopes, gable ends, eaves.
 	## `uv_axis` runs along the texture's rows (roof tiles run along the ridge); world units, like the boxes.
 	func poly(mat: String, pts: Array, n: Vector3, col := Color.WHITE, uv_axis := Vector3.ZERO, uv_origin := Vector3.ZERO) -> void:
-		var arr := _arrays(mat)
 		n = n.normalized()
 		var cc := col
 		if mat != "glow":
 			# the same soft per-face shading the boxes get, by how much the face looks up or away
 			var sh := lerpf(0.82, 1.0, clampf(n.y * 0.5 + 0.5 + n.z * 0.15, 0.0, 1.0))
 			cc = Color(col.r * sh, col.g * sh, col.b * sh, col.a)
-		var tris := [[pts[0], pts[1], pts[2]]]
-		if pts.size() == 4:
-			tris.append([pts[0], pts[2], pts[3]])
 		var u_dir := uv_axis.normalized()
 		var v_dir := n.cross(u_dir).normalized() if u_dir != Vector3.ZERO else Vector3.ZERO
-		for t in tris:
-			var a: Vector3 = t[0]
-			var b: Vector3 = t[1]
-			var d: Vector3 = t[2]
-			var tri := [a, b, d] if (b - a).cross(d - a).dot(n) < 0.0 else [a, d, b]
-			for v in tri:
-				arr[0].append(v)
-				arr[1].append(n)
-				arr[2].append(cc)
-				if u_dir != Vector3.ZERO:
-					arr[3].append(Vector2((v - uv_origin).dot(u_dir), (v - uv_origin).dot(v_dir)))
-				else:
-					arr[3].append(Kit.planar_uv(v, n))
+		var arr := _arrays(mat)
+		var vs: PackedVector3Array = arr[0]
+		var ns: PackedVector3Array = arr[1]
+		var cs: PackedColorArray = arr[2]
+		var us: PackedVector2Array = arr[3]
+		var a: Vector3 = pts[0]
+		var b: Vector3 = pts[1]
+		var d: Vector3 = pts[2]
+		for t in (2 if pts.size() == 4 else 1):
+			if t == 1:
+				b = pts[2]
+				d = pts[3]
+			var flip: bool = (b - a).cross(d - a).dot(n) < 0.0
+			var p1: Vector3 = b if flip else d
+			var p2: Vector3 = d if flip else b
+			vs.append(a); vs.append(p1); vs.append(p2)
+			ns.append(n); ns.append(n); ns.append(n)
+			cs.append(cc); cs.append(cc); cs.append(cc)
+			if u_dir != Vector3.ZERO:
+				us.append(Vector2((a - uv_origin).dot(u_dir), (a - uv_origin).dot(v_dir)))
+				us.append(Vector2((p1 - uv_origin).dot(u_dir), (p1 - uv_origin).dot(v_dir)))
+				us.append(Vector2((p2 - uv_origin).dot(u_dir), (p2 - uv_origin).dot(v_dir)))
+			else:
+				us.append(Kit.planar_uv(a, n)); us.append(Kit.planar_uv(p1, n)); us.append(Kit.planar_uv(p2, n))
+		arr[0] = vs
+		arr[1] = ns
+		arr[2] = cs
+		arr[3] = us
 
 	func _arrays(mat: String) -> Array:
 		if not surf.has(mat):

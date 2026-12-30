@@ -5,6 +5,20 @@ const Manifest = preload("res://scripts/data/voxel_manifest.gd")
 const VT = preload("res://scripts/gfx/voxel_textures.gd")
 
 static var _meshes := {}
+## Pack models asked for ahead of time (preload_async) and still loading on worker threads: name -> path.
+static var _loading := {}
+
+
+## Starts loading pack models on worker threads, for a map that knows it will use them shortly (its build keeps the
+## main thread busy while they come in). mesh() takes them as usual, waiting only for one that is not ready yet.
+static func preload_async(names: Array) -> void:
+	for key in names:
+		var name := String(key)
+		if _meshes.has(name) or _loading.has(name):
+			continue
+		var path: String = Manifest.ASSETS.get(name, "")
+		if path != "" and ResourceLoader.exists(path) and ResourceLoader.load_threaded_request(path) == OK:
+			_loading[name] = path
 
 
 static func has(name: String) -> bool:
@@ -45,7 +59,14 @@ static func mesh(name: String) -> Mesh:
 		bm.size = Vector3(0.5, 0.5, 0.5)
 		_meshes[name] = bm
 		return bm
-	var m: Mesh = _recentered(load(path))
+	var loaded: Mesh = null
+	if _loading.has(name):
+		var pending: String = _loading[name]
+		_loading.erase(name)
+		loaded = ResourceLoader.load_threaded_get(pending) as Mesh
+	if loaded == null:
+		loaded = load(path)
+	var m: Mesh = _recentered(loaded)
 	if FOLIAGE.any(func(prefix: String) -> bool: return name.begins_with(prefix)):
 		var wind_strength := 0.0
 		if name.begins_with("grass_leaf_"):

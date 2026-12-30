@@ -535,10 +535,16 @@ Wild beasts roam the routes in plain sight; there are no random encounters (the 
   - Within that, a beast no stronger than your best one usually (70%) roams with more of its own kind, and the pack stands its ground; on roads with wild Lv 16+, stronger four-legged beasts, flyers and serpents sometimes run in packs too.
   - Each road's trainers are stronger than any wild beast on it. The early levels climb slowly: Coastal Path Lv 2-4, Isle Trail 4-7, Coral Reef 7-10, the Temple of Tides' puzzle rooms 10-12 (its guardian Lv 12, with one helper), Dune Road 10-13. Arena masters on that stretch: Marina Lv 9-10, then Nerissa Lv 10-11, who opens the reef.
 
-### Fast travel
+### The Rubia map and fast travel
 
-- **Sky Tower.** Hoobertus flies you to any town you’ve visited for a fee. In Kelpwick, take the wooded ramp behind the village. The door opens into the cargo workroom, where Skykeeper Aria runs the locker service. Walk into the foot of the spiral stair beside the door or tap it to climb to the lookout. Use the opening in the deck railing to come back down.
-- **Fly.** Once you own an air beast of **Lv 40+** (in your ring, not storage), pick a town you've visited on the Start book's Map page and choose **Fly here** (or press A) to travel there from anywhere outdoors. It asks first: A: Yes flies, B: No stays.
+Get the **World Map** from Librarian Quill at Cocoon Cove Library. Scout Bram checks for both the map and your first hatched beast before opening the Coastal Path.
+
+Open **Start → Map**. Left and Right cycle through every town, route, temple and landmark. The left page gives details about the area highlighted on the right. You can also point at the map or tap a sticker. The dotted lines show land routes. The ferry to the Isle of Tides travels by sea.
+
+Flights require a map and a town you’ve visited. Select an eligible town or choose **Fly here**, then confirm with A or cancel with B. Canceling keeps the map open and costs nothing.
+
+- **Sky Tower.** If you reach a tower without a map, Skykeeper Aria stops you at the desk and gives you one for free. The Hoobertus on the roof charges 120 gold. A SkyTower Inc courier ride costs twice as much. In Kelpwick, follow the wooded ramp behind the village to the cargo workroom and take the spiral stair to the lookout.
+- **Fly.** Outdoors, a conscious air beast of **Lv 40+** in your ring can carry you for free. Use **Fly** on its Beasts page or choose a destination on the journal map. Without a map, Fly opens a blank page explaining where to get one.
 
 Leave a push puzzle and come back to reset it; once solved, the blocks stay where you left them. Smaller elemental obstacles (driftwood, sand drifts, boulders, dust storms, ravines) still turn up off the main road.
 

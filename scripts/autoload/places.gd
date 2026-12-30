@@ -116,14 +116,20 @@ func open(b: Dictionary, world) -> void:
 
 
 # ================================================================ shops
-## The public library lends a permanent map, independently of egg and flute progress.
+func give_world_map() -> void:
+	if GameState.has_world_map():
+		return
+	GameState.set_flag("world_map")
+	Sfx.play("item")
+	UI.toast("Received the World Map!", "icon_map")
+
+
+## The public library gives a permanent map, independently of egg and flute progress.
 func library() -> void:
-	if not GameState.flags.get("world_map", true):
+	if not GameState.has_world_map():
 		await Story.say(["Heading out into the world? Take a map. Every traveler should have one."], KEEPERS["bookstore"])
-		GameState.set_flag("world_map")
-		Sfx.play("item")
-		UI.toast("Received the World Map!", "pin")
-		await Story.say(["Open Start and choose Map to see it, with you marked on it. New places fill in as you visit them."], KEEPERS["bookstore"])
+		give_world_map()
+		await Story.say(["Open Start and choose Map. Pick a place or a trail to see its name. You'll need this map to fly, too."], KEEPERS["bookstore"])
 	else:
 		await Story.say(["Your map has room for a whole journey. Shall we spread it out?"], KEEPERS["bookstore"])
 		if await UI.choose("Cocoon Cove Library", ["Read world map"], {"cancel_button": true}) == 0:
@@ -422,7 +428,7 @@ func hatchery() -> void:
 		await UI.beast_cinematic("hatch", b.growth_look(), {}, egg)
 		var lines := ["%s hatched from the egg! It's Lv 1, so train it up with care." % b.nickname]
 		if first:
-			lines.append("Your very first beast! Scout Bram is waiting on the east road. He'll show you how battles work before you head out.")
+			lines.append("Your very first beast! Show Scout Bram on the east road." if GameState.has_world_map() else "Your very first beast! Pick up a free map from the library before you see Scout Bram on the east road.")
 			lines.append("If your beasts ever get tired, rest them at the healing font over there. It's free!")
 		if RaceDB.is_legendary(b.race):
 			lines.append("A legendary beast! When it merges, about 80% of the child will come from it.")
@@ -653,9 +659,18 @@ func kennel_drop_off(world, town: String) -> void:
 		"The kennel thanks you with %d gold for its keep... I mean, for your kindness!" % gift], "Kennel Keeper Pip")
 
 
-## The Sky Tower: climb to the platform where a great bird flies you to any town you've visited.
+## Aria calls out from the staffed desk on arrival, even if the player heads straight for the stairs.
+func tower_map() -> void:
+	if GameState.has_world_map():
+		return
+	await Story.say(["Just a moment! You'll need a map to fly with us.",
+		"Here, take this one. It's on the house. Point to a town you've visited and our Hoobertus will take you there."], KEEPERS["skytower"])
+	give_world_map()
+
+
 ## Skykeeper Aria's ticket desk in the Sky Tower's lobby.
 func skytower_desk() -> void:
+	await tower_map()
 	# the first time, she gives you the company's number and how its couriers work (phone.gd: no calling it before)
 	if not GameState.flag(Phone.SKYTOWER_FLAG):
 		await Story.say(["Welcome to SkyTower Inc! First time with us? Then take our number. Any phone in the land can reach us.",
@@ -681,9 +696,14 @@ func skytower_desk() -> void:
 
 ## The Hoobertus on the Sky Tower's roof flies you to any town you've visited.
 func skytower(b: Dictionary) -> void:
+	# Kelpwick's outdoor stair and saves on the roof can bypass the lobby.
+	if not GameState.has_world_map():
+		await Story.say(["Skykeeper Aria calls you down to the ticket desk for a map."])
+		GameState.main.goto_map(b["interior"], "entry")
+		return
 	var town: String = b.get("town", GameState.map_id)
 	await Story.say(["The Hoobertus ruffles its feathers and lowers a wing for you to climb aboard."])
-	await fly_menu(town, FLIGHT_COST, "")
+	await fly_menu(town, FLIGHT_COST)
 
 
 ## Your own air beast (Lv FLY_LEVEL+) carrying you. Returns the beast or null.
@@ -699,33 +719,38 @@ func can_carry(x) -> bool:
 	return x.element == "air" and x.level >= FLY_LEVEL and x.hp > 0
 
 
-## Lets the player pick a visited town and flies there. Returns true if a flight happened.
-func fly_menu(here: String, cost: int, who: String) -> bool:
-	var dests := GameState.visited.filter(func(t): return t != here)
-	if dests.is_empty():
-		await Story.say(["You haven't visited any other towns yet."], who)
-		return false
-	var items := []
-	for t in dests:
-		var shops: Array = WorldDB.TOWNS[t]["shops"]
-		var lands := "Lands at the Sky Tower." if shops.has("skytower") else ("Lands near the Beast Center." if shops.has("center") else "Lands by the arena.")
-		items.append({"text": WorldDB.map_name(t), "right": ("%d g" % cost) if cost > 0 else "",
-			"desc": lands + "\n" + String(WorldDB.TOWNS[t]["blurb"]),
-			"disabled": GameState.gold < cost})
-	var c: int = await UI.choose("Fly to...   (%d gold)" % GameState.gold if cost > 0 else "Fly to...", items, {"width": 460})
-	if c < 0:
-		return false
-	await fly_to(dests[c], cost)
-	return true
+## All three flight services use the book's map. The courier takes off before the transition.
+func pick_flight(here: String, cost: int, beast = null) -> String:
+	if UI.auto:
+		if not GameState.has_world_map() or GameState.gold < cost:
+			return ""
+		var dests := GameState.visited.filter(func(t): return t != here and WorldDB.is_town(t))
+		if dests.is_empty():
+			return ""
+		var answer := await UI.choose("Fly to...", dests)
+		return dests[answer] if answer >= 0 and answer < dests.size() else ""
+	return await Menus.flight_map(here, cost, beast)
 
 
-## The flight itself (for `cost` gold): from a Sky Tower's roof, or on your own air beast from the Start book's map.
-func fly_to(dest: String, cost := 0) -> void:
+func fly_menu(here: String, cost: int, beast = null) -> bool:
+	var dest := await pick_flight(here, cost, beast)
+	if dest.is_empty():
+		return false
+	return await fly_to(dest, cost)
+
+
+## Check the actual departure too, before spending gold or queuing a transition.
+func fly_to(dest: String, cost := 0) -> bool:
+	if not GameState.has_world_map() or not WorldDB.is_town(dest) or not GameState.visited.has(dest):
+		return false
+	if dest == GameState.map_id.get_slice("#", 0) or cost < 0 or GameState.gold < cost:
+		return false
 	GameState.gold -= cost
 	Sfx.play("fly")
 	await UI.flash(Color("#e8f8ff"), 2)
 	GameState.main.goto_map(dest, "skytower")
 	UI.toast("Flying to %s..." % WorldDB.map_name(dest), "town")
+	return true
 
 
 # ================================================================ electronics

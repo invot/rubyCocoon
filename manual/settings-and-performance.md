@@ -113,7 +113,8 @@ New Game's character creator, Continue and Load Game wind in the multicolour swi
 
 ### Repeated work
 
-- Beast animation measurements are shared by recipe, with a bounded cache. The creator updates changed choices and reuses its swatch styles.
+- Beast animation measurements are shared by recipe, with a bounded cache. The creator updates changed choices and reuses its swatch styles. A rig only ever held still (a statue cast in metal: `BeastModel.rig(genes, k, true)`, `bellerive_roof_vista.gd` `_statue`) skips the lying-down measurements, the slow part of a recipe's first build, and keeps no shared measurement entry; its rest pose is unchanged.
+- Bellerive's Sky Tower roof starts its vista's pack models and PSX surface textures on worker threads before the room's own build goes on (`bellerive_roof_vista.gd` `preload_async()`, called from `world.gd` `_build_room`; `voxel_assets.gd` / `voxel_textures.gd` `preload_async(`, then `mesh()` / `psx_image()` take the finished load). Other maps with a heavy vista or room can do the same.
 - Battle ring glyphs and encounter sweeps are baked by `tools/bake/bake_battle_art.gd` (`-- --verify` checks exact image and audio data), so the first encounter does not paint or synthesize them. These are UI graphics and generated audio, not new world textures.
 - Footstep and encounter sounds warm during loading, and the music cache retains three recent tracks while active crossfades keep their streams.
 - Battles use the world's two shadow splits and 30-unit range; live portraits follow the graphics preset's MSAA.

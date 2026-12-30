@@ -2,7 +2,7 @@ extends Node
 ## Story events, quests, NPC conversations, field moves, trainer battles and wild encounters.
 ##
 ## Quest flags (GameState.flags):
-##   intro_done, got_egg, has_starter            - the first egg and the first hatch (opens the Coastal Path)
+##   intro_done, got_egg, has_starter, world_map - the first hatch and Quill’s map let Bram open the Coastal Path
 ##   lesson_attack/defend/potions/sling, tutorial_done   - the Coastal Path's teachers (Mae gives the Codex: has_codex)
 ##   flute_lesson_done                             - the first wild beast beaten after the flute (it always leaves an egg)
 ##   shell_heard, kelp_heard, island_peace         - the Isle of Tides: Kelpwick shut the reef against Shellhaven's
@@ -305,7 +305,7 @@ func extra_npcs(map: Dictionary) -> Array:
 			# your first beast; then he steps aside onto the verge (bram_step_aside)
 			var bram := {"kind": "story", "id": "guard", "name": "Scout Bram", "pos": _at(map, "guard", plaza + Vector2i(8, 1)), "look": GUARD_LOOK, "facing": Vector2i(-1, 0)}
 			var lanes := _bram_lanes(map)
-			if not GameState.flag("bram_sendoff") and lanes.size() == 2:
+			if not _bram_cleared() and lanes.size() == 2:
 				bram["pos"] = lanes[0]
 				bram["blocks"] = lanes
 				bram["blocking"] = true
@@ -443,6 +443,19 @@ func extra_npcs(map: Dictionary) -> Array:
 	return out
 
 
+## Older saves may have been sent off before a map was required.
+func _bram_cleared() -> bool:
+	return GameState.flag("bram_sendoff") and GameState.has_world_map()
+
+
+func _bram_map_hint() -> void:
+	var lines := ["Hold up! Get a map from Cocoon Cove Library first. I don't want you to get lost!",
+		"Quill will give you one for free. Look for the library on the path from your house to the square."]
+	if not GameState.flag("has_starter"):
+		lines.append("And hatch that egg at the Beast Center before you go." if GameState.flag("got_egg") else "You'll need a beast too. Ask Elder Rowan in the plaza for an egg.")
+	await say(lines, "Scout Bram")
+
+
 ## The two road tiles one step in from Cocoon Cove's east exit, north lane first (where Scout Bram stands guard).
 func _bram_lanes(map: Dictionary) -> Array:
 	var edge: Array = map.get("openings", {}).get("east", []).duplicate()
@@ -483,7 +496,7 @@ func npc_has_news(n: Dictionary) -> bool:
 		"rafe_neighbor":
 			return not GameState.has_flute() and not GameState.flag("met_rafe_neighbor")
 		"guard":
-			return GameState.flag("has_starter") and not GameState.flag("bram_sendoff")
+			return GameState.flag("has_starter") and not _bram_cleared()
 		"chief_shell":
 			return not GameState.flag("shell_heard") and not GameState.flag("island_peace")
 		"chief_kelp":
@@ -641,6 +654,8 @@ func _relic_count() -> int:
 func on_map_enter(world) -> void:
 	var id: String = world.map_id
 	world.busy = true
+	if world.interior and world.map.get("room_key", "") == "skytower" and not GameState.has_world_map():
+		await Places.tower_map()
 	if id == "cogsworth" and not GameState.flag("mothers_met"):
 		await load("res://scripts/story/family_film.gd").play("friendship")
 		GameState.set_flag("mothers_met")
@@ -726,6 +741,10 @@ func _lessons_done() -> bool:
 
 ## Called before an exit (map edge, door mat or stairs) is used. Returning false cancels the step.
 func can_use_exit(world, ex: Dictionary) -> bool:
+	# A save on the far side of Bram's two occupied tiles must still pass his check.
+	if world.map_id == "caccoon" and ex["to"] == "route1" and not GameState.has_world_map():
+		await _bram_map_hint()
+		return false
 	if not BuildEdition.allows_map(ex["to"]):
 		await say(["The demo's journey ends at Dustwell. You can keep exploring and battling in the places you've reached."])
 		return false
@@ -1261,6 +1280,8 @@ func next_goal() -> String:
 	for step in [["got_egg", "egg"], ["has_starter", "hatch"]]:
 		if not GameState.flag(step[0]):
 			return step[1]
+	if GameState.map_id.get_slice("#", 0) == "caccoon" and not GameState.has_world_map():
+		return "world_map"
 	if not GameState.flag("tutorial_done"):
 		var bf := _bridge_flag()
 		# the footbridge mended: Old Hal's egg waits in his cabin
@@ -1652,7 +1673,9 @@ func _talk_story(world, n: Dictionary) -> void:
 			else:
 				await say(["Elder Rowan is waiting for you in the plaza.", "I'm so proud of you, %s." % GameState.player_name], "Mom")
 		"guard":
-			if GameState.flag("has_starter") and not GameState.flag("bram_sendoff"):
+			if not GameState.has_world_map():
+				await _bram_map_hint()
+			elif GameState.flag("has_starter") and not GameState.flag("bram_sendoff"):
 				await say(["Hey, you hatched it! Look at that little %s. It has your nose." % GameState.party[0].nickname,
 					"All right, I'll get out of your way. Along the Coastal Path, the trainers will each teach you a bit of battling. Everyone who passes gets a lesson. Rules are rules. Mostly my rules.",
 					"Your uncle's waiting in Bellerive at the end of the path. Off you go, champ!"], "Scout Bram")

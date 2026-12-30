@@ -10,7 +10,7 @@ The **Edition** column marks what the exported demo includes. The demo allows th
 
 | # | Objective | Gate | What it opens | Edition |
 |---|---|---|---|---|
-| 1 | Pick up the journal, leave home and choose a starter egg. | Take the journal from the bedroom floor; get an egg from Elder Rowan (`got_egg`) and hatch it at the Beast Center (`has_starter`). | Cocoon Cove, Scout Bram stepping aside, and the Coastal Path. | Demo + full |
+| 1 | Pick up the journal, hatch a starter and collect the World Map. | Take the journal from the bedroom floor, get an egg from Elder Rowan (`got_egg`) and hatch it at the Beast Center (`has_starter`). Librarian Quill gives a free map (`world_map`) before or after the hatch. | Show Scout Bram both to open the Coastal Path (`bram_sendoff`). | Demo + full |
 | 2 | Complete the Coastal Path lessons and mend the creek footbridge. | Beat Tilly, Dale, Kit and Mae (`lesson_attack`, `lesson_defend`, `lesson_potions`, `lesson_sling`; then `tutorial_done`); ask Old Hal (`builder_asked`), take five logs (`bridge_log`) and lay them at the footbridge. | Bellerive; wild encounters, potions, the slingshot and the Codex; Old Hal's Driblo egg (`builder_egg`). | Demo + full |
 | 3 | Get your father's flute and learn Weaken in Bellerive. | Talk to Neighbor Nell, then Uncle Rafe; play Weaken back (`has_flute` and the Weaken song). | Songs and arena entry; the first wild beast after this always leaves an egg (`flute_lesson_done`). | Demo + full |
 | 4 | Win Bellerive's arena and passage to the Isle of Tides. | The arena door and Captain Gull both require a flute. Beat Tide Captain Marina for the Wave Crest. | Bellerive Shanty and Captain Gull's ferry to Shellhaven. | Demo + full |

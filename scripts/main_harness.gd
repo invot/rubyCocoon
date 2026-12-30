@@ -63,6 +63,10 @@ func _run_test() -> void:
 		if _test.get("quit", "1") == "1":
 			get_tree().quit()
 		return
+	if scene == "rubia":
+		await load("res://tools/debug/rubia.gd").new().run(self, _test)
+		get_tree().quit()
+		return
 	if scene == "sky-courier":
 		await load("res://tools/debug/sky_courier.gd").new().run(self, _test)
 		if _test.get("quit", "1") == "1":
@@ -2771,6 +2775,13 @@ func _flow_test() -> void:
 	await _wait(1.5)
 	print("east exits with a beast: ", world.map["exits"].values().filter(func(e): return e["to"] == "route1").size(),
 		"  guard has news: ", Story.npc_has_news(_npc("guard")), "  hint: ", Story.next_goal())
+	_step("Scout Bram needs a map", [])
+	await Story.talk(world, _npc("guard"))
+	if GameState.flag("bram_sendoff"):
+		push_error("Scout Bram let a traveler through without a map")
+	await _go(MapLoader.interior_of("caccoon", "bookstore"), "entry")
+	await Places.library()
+	await _go("caccoon", "bookstore")
 	_step("Scout Bram sends you off", [])
 	await Story.talk(world, _npc("guard"))
 	await _go("route1", "west")

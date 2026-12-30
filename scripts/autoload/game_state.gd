@@ -874,6 +874,11 @@ func set_flag(key: String, v = true) -> void:
 	flags[key] = v
 
 
+## Journeys from before Quill's gift had map access and no ownership flag.
+func has_world_map() -> bool:
+	return bool(flags.get("world_map", true))
+
+
 func visit(map: String) -> void:
 	if WorldDB.is_town(map) and not visited.has(map):
 		visited.append(map)
