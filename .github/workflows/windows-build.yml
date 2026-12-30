@@ -1,6 +1,7 @@
-# Every push to main/master builds the full game (Web, Windows, Android: the "latest" release and production Pages),
-# then, in the same job, the separate public demo (the demo Pages alias). One job, so Godot, the asset import and the
-# quick checks run once. A demo failure doesn't undo the full-game publish, which has already happened.
+# A push to main/master with [build] in any of its commit messages builds the full game (Web, Windows, Android: the
+# "latest" release and production Pages), then, in the same job, the separate public demo (the demo Pages alias).
+# Other pushes are skipped. One job, so Godot, the asset import and the quick checks run once. A demo failure doesn't
+# undo the full-game publish, which has already happened.
 # Also runs by hand from the Actions tab ("Run workflow"). The quick checks (tools/run_tests.sh quick) run first; if
 # they fail, nothing is published.
 name: Windows, Android and Web build
@@ -13,9 +14,9 @@ on:
 permissions:
   contents: write
 
-# a newer push replaces a build still running
+# a newer build replaces one still running; a push without [build] gets its own group, so it cancels nothing
 concurrency:
-  group: windows-build
+  group: ${{ (github.event_name == 'workflow_dispatch' || contains(join(github.event.commits.*.message, ' '), '[build]')) && 'windows-build' || github.run_id }}
   cancel-in-progress: true
 
 env:
@@ -24,6 +25,8 @@ env:
 
 jobs:
   windows:
+    # same test as the concurrency group above
+    if: github.event_name == 'workflow_dispatch' || contains(join(github.event.commits.*.message, ' '), '[build]')
     runs-on: ubuntu-latest
     timeout-minutes: 75
     steps:

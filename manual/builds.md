@@ -31,7 +31,8 @@ The Windows preset embeds the [Ruby Cocoon icon](../icon.png) at all six Windows
 
 ## GitHub builds
 
-Every push to `main` or `master` runs one job on GitHub (`.github/workflows/windows-build.yml`): it builds the full
+A push to `main` or `master` with `[build]` in any of its commit messages runs one job on GitHub
+(`.github/workflows/windows-build.yml`); other pushes are skipped. The job builds the full
 game for Web, Windows and Android, then the separate public Web demo, reusing the same import and quick checks.
 Godot exports headless on Linux after the quick checks and publishes the full native downloads as "Latest build".
 Successful runs on `main` also publish the full Web game to production Pages, and the demo steps that follow update

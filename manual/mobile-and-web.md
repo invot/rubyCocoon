@@ -68,7 +68,7 @@ For the isolated overhaul runtime benchmark, run `python tools/perf/vo_web.py ex
 
 ### Automatic web deployment and authentication
 
-The [build workflow](../.github/workflows/windows-build.yml) runs on every push to `main` (the current default branch) or `master`, and can also run manually.
+The [build workflow](../.github/workflows/windows-build.yml) runs on a push to `main` (the current default branch) or `master` when one of its commit messages contains `[build]`, and can also run manually.
 
 - **Demo steps:** after the full game is published, the same job checks progression and builds `dist/web_demo/` with the **Web Demo** preset's baked-in `demo` feature. It deploys to the existing `rubycoccon` Pages project with `--branch=demo`, updating [demo.rubycoccon.pages.dev](https://demo.rubycoccon.pages.dev). It reuses the same Cloudflare secrets as the full build.
 - **Artifacts:** the demo and full Web packages are separate Actions artifacts (`RubyCocoon-web-demo` and `RubyCocoon-web`). A failed demo check or export prevents that demo deployment.
