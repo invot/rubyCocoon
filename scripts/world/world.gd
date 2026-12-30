@@ -414,9 +414,6 @@ func spawn_at(key, face := Vector2i.ZERO) -> void:
 	# Older saves can land on a cliff or prop after a Mesa Trail or desert layout change.
 	if (map_id == "route4" or map.has("streamed_desert")) and Rect2i(0, 0, map["w"], map["h"]).has_point(p) and not _walkable(p):
 		p = _free_tile_near(p, false)
-	# A position saved inside one of Cocoon Cove's fenced-in back yards cannot walk out: come in at the town start.
-	if map_id == "caccoon" and map["spawns"].has("start") and p.x >= 0 and _walkable(p) and not _reachable(map["spawns"]["start"]).has(p):
-		p = map["spawns"]["start"]
 	if p.x < 0 or not _walkable(p):
 		p = map["spawns"].get("start", map["spawns"].values()[0] if map["spawns"].size() > 0 else Vector2i(map["w"] / 2, map["h"] / 2))
 	player_pos = p

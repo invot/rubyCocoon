@@ -994,12 +994,12 @@ func first_free_slot() -> int:
 	return -1
 
 
-## The most recently saved slot (-1 if none).
+## The most recently saved slot (-1 if none). A ready-made test save isn't one: Continue is for your own journey.
 func latest_slot() -> int:
 	var best := -1
 	var best_t := -1.0
 	for i in SLOT_COUNT:
-		if slot_loadable(i):
+		if slot_loadable(i) and String(slot_info(i).get("preset", "")) == "":
 			var t := float(slot_info(i).get("saved_at", 0.0))
 			if t > best_t:
 				best_t = t
@@ -1052,7 +1052,8 @@ func slot_info(i: int) -> Dictionary:
 	var saved_at := float(d.get("saved_at", 0.0))
 	return {
 		"name": d.get("player_name", "Andrew"), "place": place, "play_time": float(d.get("play_time", 0.0)),
-		"saved_at": saved_at, "date": Time.get_datetime_string_from_unix_time(int(saved_at) + int(Time.get_time_zone_from_system().get("bias", 0)) * 60, true).substr(0, 16) if saved_at > 0 else "",
+		"saved_at": saved_at, "date": Time.get_datetime_string_from_unix_time(int(saved_at) + int(Time.get_time_zone_from_system().get("bias", 0)) * 60, true).substr(0, 16) if saved_at > 0 else String(d.get("preset_label", "")),
+		"preset": String(d.get("preset", "")),
 		"crests": (d.get("crests", []) as Array).size(), "party": party_txt,
 		"summary": "%s  ·  %d crest%s  ·  %s" % [d.get("player_name", "Andrew"), (d.get("crests", []) as Array).size(),
 			"" if (d.get("crests", []) as Array).size() == 1 else "s", ", ".join(party_txt.slice(0, 3)) if not party_txt.is_empty() else "no beasts yet"],
@@ -1098,7 +1099,8 @@ func _migrate_legacy() -> void:
 
 
 ## Writes the game into `slot` (default: its own slot), with an optional snapshot image.
-func save_game(slot := -2, shot: Image = null) -> bool:
+## `extra`: keys laid over what's written (preset_saves.gd marks its ready-made saves with them).
+func save_game(slot := -2, shot: Image = null, extra := {}) -> bool:
 	if slot == -2:
 		slot = current_slot
 	if slot < 0 or slot >= SLOT_COUNT:
@@ -1122,6 +1124,7 @@ func save_game(slot := -2, shot: Image = null) -> bool:
 		"preferred_ring_side": preferred_ring_side,
 		"saved_at": Time.get_unix_time_from_system(),
 	}
+	d.merge(extra, true)
 	var path := slot_path(slot)
 	var temp_path := path + ".tmp"
 	var f := FileAccess.open(temp_path, FileAccess.WRITE)
@@ -1325,7 +1328,8 @@ func load_game(slot := -2) -> bool:
 	if d.is_empty() or int(d.get("version", 1)) < SAVE_VERSION:
 		return false
 	new_game(d.get("player_name", "Andrew"), d.get("hero", {}))
-	current_slot = slot
+	# (a ready-made test save stays as it is: saving from it takes another slot)
+	current_slot = -1 if d.has("preset") else slot
 	gold = int(d.get("gold", 0))
 	kennels = _kennels_from_dict(d.get("kennels", {}))
 	lucky_battles = int(d.get("lucky_battles", 0))

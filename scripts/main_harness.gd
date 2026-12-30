@@ -332,16 +332,6 @@ func _run_test() -> void:
 				back = hgt * 0.8
 			world.cam.position = Vector3(at.x, hgt, at.y + back)
 			world.cam.look_at(Vector3(at.x, 0, at.y), Vector3.UP)
-		if _test.has("vistacam"):
-			# (temp debug hook: x,y,z,tx,ty,tz[,fov])
-			while not is_instance_valid(world) or world.cam == null:
-				await get_tree().process_frame
-			world.cam_free = true
-			var v: Array = Array(String(_test["vistacam"]).split(",")).map(func(x): return float(x))
-			world.cam.position = Vector3(v[0], v[1], v[2])
-			world.cam.look_at(Vector3(v[3], v[4], v[5]), Vector3.UP)
-			if v.size() > 6:
-				world.cam.fov = v[6]
 		await get_tree().create_timer(wait).timeout
 	elif scene == "battle":
 		await _do_goto("route3", "south")

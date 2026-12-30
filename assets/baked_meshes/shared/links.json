@@ -14,16 +14,13 @@
 	"res://assets/baked_meshes/shared/standard_material_3d_42.res": {
 		"albedo_texture": "res:res://assets/props/iron_fence.res::ImageTexture_uv3pu"
 	},
-	"res://assets/baked_meshes/shared/standard_material_3d_53.res": {
+	"res://assets/baked_meshes/shared/standard_material_3d_50.res": {
 		"albedo_texture": "res:res://assets/props/ice_block.res::ImageTexture_e0nha"
 	},
 	"res://assets/baked_meshes/shared/standard_material_3d_8.res": {
-		"albedo_texture": "planks_v"
+		"albedo_texture": "wood_grain"
 	},
 	"res://assets/baked_meshes/shared/standard_material_3d_9.res": {
 		"albedo_texture": "res:res://assets/props/stone_fence.res::ImageTexture_q6w64"
-	},
-	"res://assets/baked_meshes/shared/standard_material_3d_wood_fence.res": {
-		"albedo_texture": "wood_grain"
 	}
 }

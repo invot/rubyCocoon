@@ -59,9 +59,10 @@ const MAPS := {
 			{"name": "UpperNeighborEast", "knockable": true, "x": 35, "y": 3, "w": 7, "d": 4, "cove_model": "house_2", "cove_stucco": "sky", "cove_door_dx": -1.0, "cove_max_height": 5.4},
 		],
 		# Fenced-in gardens, not thickets, fill the strips where the camera can't see anyone standing (behind the
-		# library, Beast Center and apothecary, and the south edge of home's lawn): picket fences round lawn, flowers and
-		# garden furniture. The one low thicket left is the shrub clump beside the mascot statue.
-		"low_trees": [[31, 23, 2, 2]],
+		# library, Beast Center and apothecary): picket fences round lawn, flowers and garden furniture. Home's south
+		# lawn is open, with one fence along the path. Low thickets: the shrub clump beside the mascot statue, and one on
+		# home's lawn where the house below would hide the player.
+		"low_trees": [[31, 23, 2, 2], [8, 13, 4, 2]],
 		# one old, broad tree alone in the lawn south of home, with the town's crystal shard at its foot
 		"tall_trees": [[6, 26, 1, 1]],
 		# Three-tile garden ramps join the terrace to the town: by home, between the library and the Beast Center, and
@@ -79,9 +80,9 @@ const MAPS := {
 			"TTTTff.f,P,,,,,,,zzzzzzzzzz,,............,,.......TTTT",
 			"TTTtf.f....fff,,,zf......fz,,zzzzzzz.....,,zzzzzzzTTTT",
 			"TTTttf.f.f.f.tz,,z.t....t.z,,zf...fz.....,,zf.f.fzTTTT",
-			"TTTzzzzzzzzzzzz,,z..f..f..z,,z.....z.....,,z.....zTTTT",
-			"TTTzf.f.f.f.fzz,,zf......fz,,z..f..z.....,,zf.f.fzTTTT",
-			"TTTzzzzzzzzzzzt,,zzzzzzzzzz,,zzzzzzz.....,,zzzzzzzTTTT",
+			"TTT...........z,,z..f..f..z,,z.....z.....,,z.....zTTTT",
+			"TTT.f.f.TTTTf.z,,zf......fz,,z..f..z.....,,zf.f.fzTTTT",
+			"TTT.....TTTT..t,,zzzzzzzzzz,,zzzzzzz.....,,zzzzzzzTTTT",
 			"TTT..qqqqqqqqqq,,..KKKKKKK.,,CCCCCCC.....,,.AAAAAAAtTT",
 			"TTt..q.HHHHHH.q,,..KKKKKKK.,,CCCCCCC.....,,.AAAAAAAtTT",
 			"TTt..q.HHHHHH.q,,..KKKKKKK.,,CCCCCCC.....,,.AAAAAAAtTT",

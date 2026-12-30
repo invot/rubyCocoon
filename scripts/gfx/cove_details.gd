@@ -265,9 +265,9 @@ static func make(mesh: Mesh, xf: Transform3D, door: Vector3, key: String, hut: b
 		# corrugated sheets just over the shack's roof boards
 		for plane in planes:
 			for t in plane["world"]:
-				var lift: Vector3 = plane["n"] * 0.03
+				var lift: Vector3 = plane["n"] * 0.01
 				batch.tri("detail_tinroof", t[0] + lift, t[1] + lift, t[2] + lift, plane["n"], Color.WHITE)
-	_roof_edges(batch, planes, hut, temple, trim(paint))
+	_roof_edges(batch, shell, planes, hut, temple, trim(paint))
 	if not hut:
 		_footings(batch, shell, door, rng)
 		if not temple:
@@ -349,8 +349,20 @@ static func _balcony(batch: Batch, at: Vector3, width: float, paint: Color, rng:
 		_plants(batch, pot + Vector3(0, 0.12, 0), 0.26, rng, blooms)
 
 
-## Painted boards along the eaves and gable edges, rounded caps over the ridges and hips.
-static func _roof_edges(batch: Batch, planes: Array, hut: bool, temple: bool, paint: Color) -> void:
+## Whether the kit's own roof already stands over the edge from `a` to `b` (ridge tiles of its own), which a cap laid
+## there would be buried in and poke through.
+static func _covered(shell: Shell, a: Vector3, b: Vector3) -> bool:
+	var hits := 0
+	for i in 5:
+		var p := a.lerp(b, (i + 0.5) / 5.0)
+		var got := shell.hit(p + Vector3.UP * 0.6, p + Vector3.UP * 0.04)
+		if not got.is_empty() and got[1] == "roof":
+			hits += 1
+	return hits >= 3
+
+
+## Painted boards along the eaves and gable edges, rounded caps over the ridges and hips that have no tiles of their own.
+static func _roof_edges(batch: Batch, shell: Shell, planes: Array, hut: bool, temple: bool, paint: Color) -> void:
 	var edges := {}
 	for index in planes.size():
 		var own := {}
@@ -385,7 +397,8 @@ static func _roof_edges(batch: Batch, planes: Array, hut: bool, temple: bool, pa
 		var basis := Basis(x, plane["n"], x.cross(plane["n"]).normalized())
 		var from_middle: float = v.dot(mid - _middle(plane))
 		if owners.size() > 1 or (level and from_middle < -0.05):
-			batch.tube("detail_trim", a + Vector3.UP * 0.05, b + Vector3.UP * 0.05, 0.09, cap)
+			if not _covered(shell, a, b):
+				batch.tube("detail_trim", a + Vector3.UP * 0.05, b + Vector3.UP * 0.05, 0.09, cap)
 		elif level and from_middle > 0.05:
 			batch.box("detail_trim", mid + Vector3.DOWN * 0.05 + v * 0.02, Vector3(length + 0.04, 0.11, 0.07), board, basis)
 		elif not level:
@@ -628,21 +641,13 @@ static func crate_mesh() -> Mesh:
 	if not _props.has("crate"):
 		var box := BoxMesh.new()
 		box.size = Vector3(0.72, 0.72, 0.72)
-		box.subdivide_width = 3
-		box.subdivide_height = 3
-		box.subdivide_depth = 3
 		var arr := box.get_mesh_arrays()
 		var vs: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
 		var ns: PackedVector3Array = arr[Mesh.ARRAY_NORMAL]
 		var uvs := PackedVector2Array()
-		var h := 0.36
-		var r := 0.07
 		for i in vs.size():
-			# the inner two cuts of each edge move out to where its rounding starts
+			# each face takes the whole painting; the cube stands on the ground
 			var p := vs[i]
-			for axis in 3:
-				if absf(p[axis]) > 0.01 and absf(p[axis]) < h - 0.01:
-					p[axis] = signf(p[axis]) * (h - r)
 			var n := ns[i].abs()
 			var u := Vector2(p.x, -p.y)
 			if n.x > 0.5:
@@ -650,29 +655,24 @@ static func crate_mesh() -> Mesh:
 			elif n.y > 0.5:
 				u = Vector2(p.x, p.z)
 			uvs.append(u / 0.72 + Vector2(0.5, 0.5))
-			var inner := p.clamp(Vector3.ONE * -(h - r), Vector3.ONE * (h - r))
-			var out := (p - inner).normalized()
-			ns[i] = out
-			vs[i] = inner + out * r + Vector3(0, h, 0)
+			vs[i] = p + Vector3(0, 0.36, 0)
 		arr[Mesh.ARRAY_VERTEX] = vs
-		arr[Mesh.ARRAY_NORMAL] = ns
 		arr[Mesh.ARRAY_TANGENT] = null
 		arr[Mesh.ARRAY_TEX_UV] = uvs
 		var mesh := ArrayMesh.new()
 		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
-		mesh.surface_set_material(0, crate_material(0))
+		mesh.surface_set_material(0, crate_material())
 		_props["crate"] = mesh
 	return _props["crate"]
 
 
-static func crate_material(which: int) -> StandardMaterial3D:
-	var name: String = ["crate_wood", "crate_green", "crate_blue"][posmod(which, 3)]
-	if not _props.has(name):
+static func crate_material() -> StandardMaterial3D:
+	if not _props.has("crate_wood"):
 		var mat := StandardMaterial3D.new()
-		mat.albedo_texture = load(TEX + name + ".png")
+		mat.albedo_texture = load(TEX + "crate_wood.png")
 		mat.roughness = 0.9
-		_props[name] = mat
-	return _props[name]
+		_props["crate_wood"] = mat
+	return _props["crate_wood"]
 
 
 ## A plank bench with a slatted back, facing +z, two tiles long.

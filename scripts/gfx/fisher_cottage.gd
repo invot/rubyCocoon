@@ -13,6 +13,7 @@ const Props = preload("res://scripts/gfx/harbor_props.gd")
 const LOOKS := {
 	"fish": {"wall": Color("#f0c66a"), "roof": Color("#c8604a"), "accent": Color("#3f8f94")},
 	"gear": {"wall": Color("#e59078"), "roof": Color("#3f8286"), "accent": Color("#2f6f8a")},
+	"home": {"wall": Color("#8fa6ba"), "roof": Color("#c8604a"), "accent": Color("#3f8f94"), "shutter": Color("#c24a42")},
 }
 
 const WALL_H := 2.45
@@ -84,7 +85,7 @@ static func build(b: Dictionary, door_lx: float, variant := "fish") -> Node3D:
 ## upstairs windows laid out evenly, a little balcony over the door, the gable in the roof above, and the plot's
 ## spare ground planted thick.
 static func _build_home(b: Dictionary, door_lx: float) -> Node3D:
-	var look: Dictionary = LOOKS["fish"]
+	var look: Dictionary = LOOKS["home"]
 	var w: float = b["w"]
 	var d: float = b["d"]
 	var hw := minf(3.0, w / 2.0 - absf(door_lx) - 0.35)
@@ -141,9 +142,9 @@ static func _balcony(k, front: float, look: Dictionary) -> void:
 	for i in 9:
 		var x := -half + 0.05 + i * (half * 2.0 - 0.1) / 8.0
 		Props.beam(k, Vector3(x, y, lip - 0.04), Vector3(x, y + 0.5, lip - 0.04), 0.022, Props.CREAM)
-	Props.beam(k, Vector3(-half, y + 0.52, lip - 0.04), Vector3(half, y + 0.52, lip - 0.04), 0.04, look["accent"])
+	Props.beam(k, Vector3(-half, y + 0.52, lip - 0.04), Vector3(half, y + 0.52, lip - 0.04), 0.04, Props.CREAM)
 	for side in [-1.0, 1.0]:
-		Props.beam(k, Vector3(side * half, y + 0.52, front), Vector3(side * half, y + 0.52, lip - 0.04), 0.035, look["accent"])
+		Props.beam(k, Vector3(side * half, y + 0.52, front), Vector3(side * half, y + 0.52, lip - 0.04), 0.035, Props.CREAM)
 		var pot := Vector3(side * 0.55, y + 0.03, front + 0.22)
 		Props.lathe(k, pot, [Vector2(0.08, 0.0), Vector2(0.11, 0.17)], Color("#c8604a"), 10)
 		_bush(k, pot + Vector3(0, 0.22, 0), 0.13, Props.RED if side < 0.0 else Color("#f6a0b8"))
@@ -315,12 +316,12 @@ static func _door(k, x: float, front: float, locked: bool) -> void:
 
 static func _front_window(k, p: Vector3, look: Dictionary) -> void:
 	Windows.paint(k, p, Vector3.BACK, 0.56, 0.66, Props.CREAM, Props.LAMPLIT)
-	var accent: Color = look["accent"]
+	var shutter: Color = look.get("shutter", look["accent"])
 	for side in [-1.0, 1.0]:
 		var x: float = p.x + side * 0.54
-		k.box("color", Vector3(x, p.y, p.z + 0.05), Vector3(0.24, 0.76, 0.07), accent)
+		k.box("color", Vector3(x, p.y, p.z + 0.05), Vector3(0.24, 0.76, 0.07), shutter)
 		for i in 4:
-			k.box("color", Vector3(x, p.y - 0.24 + i * 0.16, p.z + 0.095), Vector3(0.17, 0.045, 0.02), accent.lightened(0.22))
+			k.box("color", Vector3(x, p.y - 0.24 + i * 0.16, p.z + 0.095), Vector3(0.17, 0.045, 0.02), shutter.lightened(0.22))
 	# the flower box under the sill
 	var y := p.y - 0.55
 	k.box("planks", Vector3(p.x, y, p.z + 0.15), Vector3(0.84, 0.17, 0.22), Props.WOOD)

@@ -1009,7 +1009,7 @@ func _street_mesh(name: String) -> Mesh:
 	if name == "planter":
 		return load("res://assets/interiors/plant_tall.res") if ResourceLoader.exists("res://assets/interiors/plant_tall.res") else null
 	if name in ["crate", "crate_open"]:
-		# one painted crate with rounded edges, as Cocoon Cove's cargo
+		# one plain painted cube, as Cocoon Cove's cargo
 		return CoveDetails.crate_mesh()
 	if name in HouseBuilder.KAYKIT:
 		# the crates and barrels are KayKit's (tools/import/import_kaykit.gd), in that pack's own warm wood
@@ -1201,8 +1201,6 @@ func _build_street_props() -> void:
 			mi.position.x += (span - 1) / 2.0
 			if bb.size.z > bb.size.x:
 				mi.rotation.y += PI / 2.0
-		if style == "pirate_cove" and e[2] == "cove_crate":
-			mi.material_override = CoveDetails.crate_material(t.x + t.y)
 		add_child(mi)
 		# a second crate on top now and then
 		if e[2] in ["crate", "crate_open", "cove_crate"] and (int(e[3]) > 1 if e.size() > 3 else rng.randf() < 0.4):
@@ -1210,7 +1208,6 @@ func _build_street_props() -> void:
 			top.mesh = _street_mesh("cove_crate" if e[2] == "cove_crate" else "crate")
 			if style == "pirate_cove" and e[2] == "cove_crate":
 				top.mesh = mesh
-				top.material_override = CoveDetails.crate_material(t.x + t.y + 1)
 			top.scale = mi.scale * 0.85
 			top.rotation.y = mi.rotation.y + rng.randf_range(-0.6, 0.6)
 			if e[2] == "cove_crate":

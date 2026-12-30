@@ -42,6 +42,8 @@ func _title() -> void:
 	UI.root.add_child(stage)
 	UI.root.move_child(stage, 0)
 	_title_backdrop()
+	# (ready-made test saves in every Android build, for now)
+	load("res://scripts/data/preset_saves.gd").install()
 	await get_tree().process_frame
 	if _test.get("title_precompile", "1") == "1":
 		precompile_shaders()
@@ -49,7 +51,8 @@ func _title() -> void:
 		var items := []
 		# (--saves=0: a test run shows the title as a first launch would)
 		if GameState.has_save() and _test.get("saves", "1") == "1":
-			items.append("Continue")
+			if GameState.latest_slot() >= 0:
+				items.append("Continue")
 			items.append("Load Game")
 		items.append("New Game")
 		items.append("Settings")

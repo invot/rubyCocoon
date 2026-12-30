@@ -170,10 +170,10 @@ static func _rope_coil(k: VBld.Kit, at: Vector3, r: float) -> void:
 		S.circle(k, "color", at + Vector3(0, 0.025 + 0.012 * i, 0), Vector3.UP, r - 0.04 * i, 0.025, ROPE, 16)
 
 
-## A rounded crate with a lighter lid.
+## A plain crate with a lighter lid.
 static func _crate(k: VBld.Kit, at: Vector3, s: float) -> void:
-	S.rbox(k, "planks", at + Vector3(0, s / 2.0, 0), Vector3(s, s, s), s * 0.14, HONEY)
-	S.rbox(k, "planks", at + Vector3(0, s, 0), Vector3(s * 1.08, s * 0.16, s * 1.08), s * 0.07, DECK)
+	k.box("planks", at + Vector3(0, s / 2.0, 0), Vector3(s, s, s), HONEY)
+	k.box("planks", at + Vector3(0, s, 0), Vector3(s * 1.08, s * 0.16, s * 1.08), DECK)
 
 
 # ---------------------------------------------------------------- the boats

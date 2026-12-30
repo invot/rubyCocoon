@@ -19,6 +19,8 @@ const POSTED := {"iron_fence": {"post": 0.06, "low": 0.15, "below": 0.482}}
 const PLINTHS := {"iron_fence": "iron_fence_base"}
 const SINK := {"iron_fence": 0.12}
 const EPS := 0.0001
+## Cut corners nearer than this are one corner when an end is capped (the clipped slivers leave doubles under 0.001 apart).
+const WELD := 0.0015
 static var _meshes := {}
 static var _sources := {}
 
@@ -264,12 +266,10 @@ static func _cap(segs: Array, outward: float, src: Dictionary) -> Array:
 	var points := {}
 	var links := {}
 	for seg: Array in segs:
-		var ka := _key(seg[0][0])
-		var kb := _key(seg[1][0])
+		var ka := _weld(points, seg[0])
+		var kb := _weld(points, seg[1])
 		if ka == kb:
 			continue
-		points[ka] = seg[0]
-		points[kb] = seg[1]
 		for pair in [[ka, kb], [kb, ka]]:
 			if not links.has(pair[0]):
 				links[pair[0]] = []
@@ -326,6 +326,18 @@ static func _cap(segs: Array, outward: float, src: Dictionary) -> Array:
 				tri = [tri[0], tri[2], tri[1]]
 			out.append(tri)
 	return out
+
+
+## The key of the outline corner at `corner`, taking an earlier one within WELD for it: left as two, the double makes a
+## loop at the foot of an open outline, so no corner reads as its end and only one side of the end face gets filled.
+static func _weld(points: Dictionary, corner: Array) -> Vector2i:
+	var at := Vector2(corner[0].z, corner[0].y)
+	for k: Vector2i in points:
+		if at.distance_to(Vector2(points[k][0].z, points[k][0].y)) < WELD:
+			return k
+	var key := _key(corner[0])
+	points[key] = corner
+	return key
 
 
 static func _key(p: Vector3) -> Vector2i:
