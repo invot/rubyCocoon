@@ -1,5 +1,7 @@
 extends "res://scripts/world/world_roaming.gd"
 
+const BelleriveRoofVista = preload("res://scripts/gfx/bellerive_roof_vista.gd")
+
 
 
 func build(id: String, cooperative := false) -> void:
@@ -686,6 +688,8 @@ func _build_room() -> void:
 	var dark: bool = bool(room.get("dark", false)) or key.begins_with("crypt") or key in ["hideout", "temple_fire"]
 	# an open-air room (the Sky Tower's roof): sky and sunshine, railings instead of walls
 	var open_air: bool = room.get("open", false)
+	# Bellerive's roof looks out over a painted vista of its own (bellerive_roof_vista.gd), not the generic drop
+	var roof_vista: bool = open_air and key == "skytower_top" and String(map.get("parent", "")) == "tidewater"
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR
 	env.background_color = Color("#0d0a10")
@@ -710,16 +714,24 @@ func _build_room() -> void:
 		env.ambient_light_energy = 0.2
 	if open_air:
 		env.background_mode = Environment.BG_SKY
-		env.sky = OutdoorLight.sky(biome)
-		OutdoorLight.ambient(env, biome)
-		# haze only on the town far below, not on the platform
-		env.fog_enabled = true
-		env.fog_mode = Environment.FOG_MODE_DEPTH
-		env.fog_light_color = Color(biome["sky_hz"])
-		env.fog_density = 0.75
-		env.fog_depth_begin = 18.0
-		env.fog_depth_end = 70.0
-		env.fog_sky_affect = 0.0
+		if roof_vista:
+			env.sky = BelleriveRoofVista.sky()
+			OutdoorLight.ambient(env, biome)
+			# a long warm haze over the far town, woods and desert, leaving the deck and its people crisp
+			env.fog_enabled = true
+			env.fog_mode = Environment.FOG_MODE_DEPTH
+			BelleriveRoofVista.apply_haze(env)
+		else:
+			env.sky = OutdoorLight.sky(biome)
+			OutdoorLight.ambient(env, biome)
+			# haze only on the town far below, not on the platform
+			env.fog_enabled = true
+			env.fog_mode = Environment.FOG_MODE_DEPTH
+			env.fog_light_color = Color(biome["sky_hz"])
+			env.fog_density = 0.75
+			env.fog_depth_begin = 18.0
+			env.fog_depth_end = 70.0
+			env.fog_sky_affect = 0.0
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	env.tonemap_white = 2.2
 	env.glow_enabled = true
@@ -1055,7 +1067,10 @@ func _build_room() -> void:
 					cl.position = center + Vector3(0, top + 0.45, 0)
 					add_child(cl)
 	if open_air:
-		_build_tower_drop(k, w, h, wall_col, rng)
+		if roof_vista:
+			BelleriveRoofVista.build(self, w, h)
+		else:
+			_build_tower_drop(k, w, h, wall_col, rng)
 	var mi := MeshInstance3D.new()
 	mi.mesh = k.mesh()
 	add_child(mi)

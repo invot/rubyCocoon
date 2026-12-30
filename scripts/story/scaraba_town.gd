@@ -659,4 +659,6 @@ static func _shelves() -> Node3D:
 			add.call(Vector3(w, h, 0.28), Vector3(x + w / 2.0, 0.115 + 0.52 * row + h / 2.0, 0), paints[k % paints.size()])
 			x += w + 0.04
 			k += 1
+	# (stretched to cover the arch frame behind it)
+	root.scale = Vector3(1.2, 1.2, 1.0)
 	return root
