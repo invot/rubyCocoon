@@ -173,7 +173,9 @@ Most rooms are `stage` rooms with a fixed camera, an open front, and the blue en
 
 ## Towns
 
-`"exit_woods": {"north": [from, to], ...}` stands tall trees across a side's road out past the map edge, at that depth range, so a road's far end is hidden (Bellerive's Dune Road approach); on the desert lands (biomes with `"boulders"`) a rockfall of sandstone boulders fills the road instead (Dustwell's north road). Both are exempt from the road-clear backdrop check, and the follow camera counts the cover as `EDGE_COVER` tiles high (`world_characters.gd` `_cache_rims`), so it may pan up to that edge.
+`"exit_woods": {"north": [from, to], ...}` stands tall trees across a side's road out past the map edge, at that depth range, so a road's far end is hidden (Bellerive's Dune Road approach); on the desert lands (biomes with `"boulders"`) a rockfall of sandstone boulders fills the road instead. Both are exempt from the road-clear backdrop check, and the follow camera counts the cover as `EDGE_COVER` tiles high (`world_characters.gd` `_cache_rims`), so it may pan up to that edge.
+
+`"north_climb": [rise, most]` takes the north road on uphill past the map edge instead (`elevation.gd`): the ground in the road's columns rises `rise` tiles per tile up to `most`, between the walls the edge band carries on, so the road leaves the top of the screen with no end in sight (Dustwell's canyon road). The follow camera counts the climb, so it may pan up to the north edge.
 
 Towns follow one plan: a main row of buildings with their backs to the tree line, a boulevard along their doors that the town's entrances lead straight onto, and a plaza with the statue in the middle. Shops sit around the plaza and houses at the ends. Big towns have a second row well to the south, behind deep back gardens (six rows behind two-storey shops).
 

@@ -255,7 +255,7 @@ static func _parse(id: String, src: Dictionary, flags: Dictionary) -> Dictionary
 	m["haze"] = bool(src.get("haze", false))
 	_keep_floods(m, src, flood)
 	for key in ["ornate_bridges", "bridge_rise", "bridge_camber", "bridge_rails", "tall_trees", "low_trees", "rock_scatter",
-			"natural_edges", "rugged_cliffs", "cliff_dressing", "exit_woods"]:
+			"natural_edges", "rugged_cliffs", "cliff_dressing", "exit_woods", "north_climb"]:
 		if src.has(key):
 			m[key] = src[key]
 	var rng := RandomNumberGenerator.new()
