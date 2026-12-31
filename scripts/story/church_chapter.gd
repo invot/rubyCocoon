@@ -293,7 +293,7 @@ static func _beaver_talk(world) -> void:
 		return
 	GameState.set_flag("undercroft_beavers")
 	await Story.say(["Pebble! The third strongest beaver in the whole well! You came back!", "And you brought friends. And a ladder. We heard the chewing stop upstairs."], "Pebble")
-	await Story.say(["The well's gone quiet since the water came back. Too quiet. No dams to build, no trainers to fight.", "We're coming with you. Our teeth are good for more than dams."], "Nub")
+	await Story.say(["The well's gone quiet since the water came back. No dam to mind, and Rosa stopped paying.", "Dale says go find friends who don't pay in chair legs. We're coming with you. Our teeth are good for more than dams."], "Nub")
 	var others: Array = world.npcs.values().filter(func(n): return n.get("id", "") == "church_beaver")
 	for n in others:
 		world.remove_npc(n)

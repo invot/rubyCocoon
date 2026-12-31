@@ -627,6 +627,9 @@ func _rosa(world, n: Dictionary) -> void:
 			await say(["The lake's full, the barrels are gathering dust, and the band took their instruments. Try Cogsworth if you're looking for them."], n["name"])
 		else:
 			await say(["The lake's full and my barrels are gathering dust. If you're looking for the band, try the desert."], n["name"])
+		if GameState.flag("river_restored") and GameState.flag("dale_heard"):
+			await say(["Rosa is folding a page from her ledger into a little paper boat."])
+			await say(["It's an old page. Nothing owing on it. ...You tell anybody, it's two gold."], n["name"])
 	elif not GameState.flag("well_restored"):
 		await say(["Welcome to the Oasis, sugar. Water's two gold a cup.",
 			"The well? It's dry. It's empty. Nobody lives down there. Why would anybody live down a well?",
@@ -636,6 +639,8 @@ func _rosa(world, n: Dictionary) -> void:
 	elif not GameState.flag("river_restored"):
 		await say(["Yes, there's water in the well again. Until the lake fills, the far shore still needs my barrels.",
 			"As for the band, they owe me three summers of rent and water. I have it all down in the ledger."], n["name"])
+		if GameState.flag("dale_heard"):
+			await say(["...You went down there. Is he eating?", "Never mind. Forget I asked."], n["name"])
 	elif GameState.item_count(Rubywave.DIAMOND) > 0:
 		await say(["The lake's full. I couldn't get two copper for a cup of water now.",
 			"The Rubywave Five still owe me three summers of rent and water. Every coin of it's in my ledger, and I don't forget a coin."], n["name"])
@@ -2719,7 +2724,7 @@ func _slim(world, n: Dictionary) -> void:
 # ---------------------------------------------------------------- the bandits at the old church
 ## The elemental mages' old church on Dustwell's square, taken over by a gang who blame the mages for the missing
 ## trainers and lock up any they catch. Two of them guard its barred door. Hoss tells you whose church it was and why
-## they hunt mages; Clem that the mages used to hide down the town well, until it ran dry and giant beavers moved in
+## they hunt mages; Clem that the mages used to hide down the town well, until giant beavers moved in and it ran dry
 ## (the way into the Dustwell Well, docs/dustwell-water-arc.md). Neither knows about Dale, and the hero keeps his secret.
 const CHURCH_BANDITS := [
 	{"name": "Bandit Hoss", "look": {"skin": "#c8946c", "hair": "#2a1a12", "shirt": "#6a3a3a", "pants": "#3a3036", "hat": "#2e2622", "outfit": "coat"},
@@ -2732,7 +2737,7 @@ const CHURCH_BANDITS := [
 			"Smells like wizard work to me. I find out who helped 'em, there'll be trouble."]},
 	{"name": "Bandit Clem", "look": {"skin": "#e0b48c", "hair": "#8a5a2a", "shirt": "#a8743a", "pants": "#4a3a2e", "hat": "#5a3e26", "outfit": "coat"},
 		"lines": ["Wizards ain't dumb, I'll give 'em that. Whenever we came looking, they'd hide down the town well.",
-			"Then the well went dry. Bone dry. And something moved in down there.",
+			"Then something moved in down there, and the well went dry. Bone dry.",
 			"Giant beavers. Teeth like shovels, tails like boat paddles. We ain't going down there.",
 			"And neither are you, if you got any sense."],
 		"again": ["You hear chewing from that well at night? That's the beavers. Big ones. I ain't going near it."],
@@ -2954,38 +2959,45 @@ const BEAVER_SIDE_SIGHT := 2
 ## handing over what opens the next part of the well: Pebble's planks mend bridge 1, Nub's key opens Dibble's door,
 ## Dibble's rope mends bridges 2 and 3, Crumb's ladder replaces the fallen one down to floor 4, and Velvet, the last,
 ## tells you about the wizard they've all been protecting.
+## Rosa hired all five to dam the spring so she could sell water (docs/story-direction.md). Their parting words let it
+## out a piece at a time, and they stayed for Dale.
 const WELL_BEAVERS := [
 	{"name": "Pebble", "gift": "well_wood", "facing": Vector2i.RIGHT, "sight": BEAVER_SIGHT,
 		"lines": ["Halt! Nobody gets past the third strongest beaver in this whole well.", "That's me. Pebble. Third strongest. Look it up."],
 		"won": ["Ow. Okay. Third strongest is still a medal, you know.",
 			"Here, take these planks. I chewed them myself. There's a broken bridge east of here that could use them.",
-			"Don't tell the others I helped."],
+			"Don't tell the others I helped. And don't tell the boss. She docks us."],
 		"again": "Third strongest. Still. Nobody can take that away from me."},
 	{"name": "Nub", "gift": "well_key", "facing": Vector2i.DOWN, "sight": BEAVER_SIGHT,
 		"lines": ["You climbed all the way up here to see the third strongest beaver? I'm flattered.", "Now battle me."],
 		"won": ["Fine. FINE. You can have the key.",
 			"It opens the boarded door off the great chamber. Dibble's in there, and Dibble says Dibble is the third strongest.",
-			"Dibble lies."],
+			"Dibble lies.",
+			"Lost key. That's two chair legs off my pay. She writes it all down in a book."],
 		"again": "I'm still the third strongest. Losing a key doesn't change that."},
 	{"name": "Dibble", "gift": "well_rope", "facing": Vector2i.LEFT, "sight": BEAVER_SIGHT,
 		"lines": ["Nub gave you the key? Typical Nub.", "I'm the third strongest beaver, by the way. The real one. Accept no imitations."],
 		"won": ["Ugh. Take my rope, then. It's long enough for both broken bridges down here.",
 			"It's very good rope. Third-strongest-beaver rope.",
 			"...Okay. Maybe I'm not the third strongest beaver.",
-			"Maybe I'm the third of something else. Some group out there that's missing its third. It happens."],
+			"Maybe I'm the third of something else. Some group out there that's missing its third. It happens.",
+			"It was a good job, you know. Build a dam, sit by it, get paid in chair legs. Then we got to know the neighbour."],
 		"again": "That was my best rope. Third best, but still."},
 	{"name": "Crumb", "gift": "well_ladder", "facing": Vector2i.RIGHT, "sight": BEAVER_SIGHT,
 		"lines": ["Hey! How did you get over the bridge? Never mind.", "Third strongest beaver. Me. Battle!"],
 		"won": ["Okay, okay, you win.",
 			"That ladder in the great chamber? We knocked it over so nobody could get down to the bottom.",
+			"Boss's orders. Nobody goes down, and nothing comes up. Especially water.",
 			"Here's a new one. I built it. Please be careful with it."],
 		"again": "Third strongest AND a carpenter. Write that down."},
 	{"name": "Velvet", "gift": "", "facing": Vector2i.LEFT, "sight": BEAVER_SIGHT,
 		"lines": ["I'm... the third strongest beaver. And you're not going any further."],
 		"won": ["...All right. You can go on. But listen.",
-			"Behind me there's a wizard. A water wizard. We've been looking after him, all of us.",
-			"We dammed the water so nobody would come down the well looking for it. And then nobody came at all. That's how he wanted it.",
-			"He's kind. He fixed Crumb's tail once. Please don't hurt him. Please."],
+			"We didn't dam the spring for fun. Rosa hired us. Clog up the well, she said, and keep everybody out.",
+			"Dry well, thirsty town. Thirsty town, two gold a cup.",
+			"Behind me there's a wizard. A water wizard. She said the dam was to keep him safe, since nobody goes down a dry well.",
+			"Maybe that's true too. Things can be two things. I'm a beaver, not a lawyer.",
+			"We took the job for the chair legs. We stayed for him. He fixed Crumb's tail once. Please don't hurt him. Please."],
 		"again": "You won't hurt him. Will you?"},
 ]
 ## Every beaver battles with the same two beasts: Quillets, the spiky little earth echidnas (the user's rule). The
@@ -3242,7 +3254,8 @@ func _well_door() -> bool:
 	return true
 
 
-## Dale, at the bottom of the well. He hid there on purpose, with the beavers to keep people away. In one talk he casts
+## Dale, at the bottom of the well. He hid there on purpose; his big sister Rosa hired the beavers to keep people away,
+## and sold the town water while its spring was dammed. He never asked, and owns that. In one talk he casts
 ## a spell that wakes the spring the beavers dammed: the dry ravines under the bridges run again, a waterfall pours
 ## down the rock behind his bridge and the town's well fills (well_restored; well_cave.gd _ravines). That is his
 ## demonstration. Then he senses the gift in you, explains what it is (most people can hold a stone and feel nothing;
@@ -3252,7 +3265,10 @@ func _well_door() -> bool:
 func _dale(_world, n: Dictionary) -> void:
 	var nm := "Dale"
 	if GameState.flag("well_restored"):
-		if GameState.learned_spell("torrent") and GameState.has_spell_stone("torrent"):
+		if GameState.flag("river_restored"):
+			await say(["The lake's full. I can hear it from down here. ...Is Rosa all right?",
+				"I should go up and see her. Not yet. Soon. I might take her a boat."], nm)
+		elif GameState.learned_spell("torrent") and GameState.has_spell_stone("torrent"):
 			await say(["Listen to that. Water, all the way up the shaft. And now you've got Torrent too. The river north is waiting for it.",
 				"Thank you for keeping quiet about me."], nm)
 		else:
@@ -3263,9 +3279,20 @@ func _dale(_world, n: Dictionary) -> void:
 	if not GameState.flag("dale_met"):
 		GameState.set_flag("dale_met")
 		await say(["Velvet let you through? Then you didn't hurt my beavers. Much.",
-			"I'm Dale. Rosa's my sister. I expect she told you nobody lives down here.",
-			"She's been keeping people away from this well for years. People came asking me to do things with water. Bigger and bigger things. So I came down here, where nobody would look."], nm)
-	await say(["So the town's thirsty. The beavers built their dam where the spring comes up, and the spring's been sulking under it ever since.",
+			"Well. Rosa's beavers. She pays them. I just mend their tails.",
+			"I'm Dale. Rosa's my big sister. I expect she told you nobody lives down here.",
+			"People used to come asking me to do things with water. Bigger and bigger things. I couldn't seem to say no.",
+			"So I came down here three summers ago, and Rosa stood at the top and said no for me.",
+			"...You've come from town. What's a cup of water going for up there?"], nm)
+		await say(["You tell him. Two gold."])
+		await say(["...Two gold.",
+			"She said the dam was so nobody would have a reason to come down here. And nobody did.",
+			"I never asked what everyone upstairs was drinking. It was so quiet. I think I didn't want to know."], nm)
+		await say(["The town ran dry once before, when we were small. A man sold water off a wagon, and we could stretch to one cup a day.",
+			"She'd take a sip and pass it to me. I was grown before I worked out she never swallowed.",
+			"When the rain came back, she folded the water man's bills into boats, and we raced them down the gutter.",
+			"She swore we'd never be thirsty again. She meant us. She stopped counting anybody else."], nm)
+	await say(["So the town's thirsty. The beavers built their dam right where the spring comes up, and it's been sulking under there ever since.",
 		"It doesn't need breaking. It needs asking. Watch."], nm)
 	# Dale's spell wakes the spring: the ravines, the waterfall behind his bridge and the town's well all run again
 	GameState.set_flag("well_restored")
@@ -3277,6 +3304,7 @@ func _dale(_world, n: Dictionary) -> void:
 		"Far above, the water climbs the shaft towards the town."])
 	UI.toast("Dustwell's well is flowing again!")
 	await say(["There. Asked, not ordered. The beavers' dam is still standing, and the town has its water.",
+		"I could have done that any morning for three summers. Don't let me off for that one.",
 		"...And there's water in you. I felt the whole well lean towards you when you walked in. You have the gift, don't you?"], nm)
 	await say(["I can feel how much of it, too. A trace. Most people can hold a stone all their lives and feel nothing at all. A handful of us can stir a cup without one.",
 		"Put a stone in that hand and the cup becomes a spring. The stone doesn't make the magic; it carries it."], nm)
@@ -3291,7 +3319,8 @@ func _dale(_world, n: Dictionary) -> void:
 		"The temple hides, past Kelpwick. Ask for Keeper Nerine."], nm)
 	await say(["You won't need to walk. The spring's stream runs along the foot of that cliff, out of the well to the sea, and washes up on the temple's isle.",
 		"There are steps down to it, by the chest. My old rowboat's tied at the bottom. Let the water take you. It knows the way."], nm)
-	await say(["One more thing. Please, tell no one I'm here. Rosa knows, and she'll keep it to herself. Nobody else."], nm)
+	await say(["One more thing. Please, tell no one I'm here. Rosa knows. She'll be furious about the water, and she'll keep me secret anyway.",
+		"The well was only half her trade. Fill that river and the rest goes too. Go easy on her. She's still my sister."], nm)
 	await GameState.main.reload_map()
 
 

@@ -173,8 +173,22 @@ Validation: final isolated story suite 10/10 passed; final appearance, custom me
 
 ## Dustwell and the water mages
 
-Rosa sells water while the well is dry and holds the Rubywave Five to their contract. Beneath the well, five beavers have sealed Dale behind their dam. Dale recognizes the guardian song and hears the water answer the hero. Breaking the source dam together restores the town well. Refilling the lake ends Rosa’s water monopoly. The hero brings her a diamond from Scaraba Desert to pay the band’s debt, and the musicians help reveal the trail before heading to Cogsworth.
+Rosa hired five beavers to clog the well so she could sell water, and holds the Rubywave Five to their contract. Dale, Rosa's younger brother, hid at the bottom of the well from people who asked for ever bigger water magic. Rosa turned them away, then told him the beavers' dam would keep the well uninteresting. It did, and it also made the town buy from her. Dale never asked what the town was drinking. Dale recognizes the guardian song and hears the water answer the hero. Breaking the source dam together restores the town well. Refilling the lake ends Rosa’s water monopoly. The hero brings her a diamond from Scaraba Desert to pay the band’s debt, and the musicians help reveal the trail before heading to Cogsworth.
 
 Dale demonstrates the magic, senses the hero's trace of it, and sends them back past Kelpwick to the Temple of Tides. The carved panel in the drained falls chamber answers that trace and opens. In their sanctuary, Keeper Nerine gives the hero the temple's one Water Stone, teaches Water and Torrent at the floor fountain, and shows what the stone can do. At the lip of Dustwell's north channel, Torrent raises the river and floats Captain Reed's boat. Boarding takes the hero across to the Mesa Trail in the full game. The demo offers credits or continued exploration.
 
 Other trainers remember playing the guardian song perfectly and being refused. The missing trainers have a separate trail through the posters in Dustwell, the search in Scaraba, and the rescue in the church under Dustwell (`trainers_freed`); Gearheart Tower's freight cages hold the buyers' other captives (`tower_cages_opened`).
+
+### Rosa and Dale foreshadow Matt and Jared
+
+The Dustwell water arc is a small, early version of the brothers' story. No line in Dustwell mentions Matt or Jared; the player should only connect them later.
+
+| Dustwell | Brothers |
+| --- | --- |
+| Rosa, the older sibling, turns a water shortage into a business. | Matt, the older brother, turns the research into profit. |
+| Dale, the gifted younger sibling, gets the quiet he wants and does not ask what it costs. | Jared gets the funding he wants and accepts harm to keep it. |
+| Rosa passed Dale the only cup and never swallowed. | The fries shared with their mother. |
+| Rosa folded the water man's bills into boats; after the lake fills she folds her own ledger page. | The toy spaceships and Matt's invitation to play. |
+| Rosa protects Dale and harms the town with the same dam. | Matt's capacity for care survives his fixation on accumulation. |
+
+Delivery: the beavers let the hire out a piece at a time (Velvet states it outright), Dale tells the childhood memory before waking the spring and takes his share of the blame, and Rosa only hints (asking whether Dale is eating, then folding the boat). Neither story excuses the harm.
