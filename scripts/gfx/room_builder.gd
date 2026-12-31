@@ -1,5 +1,7 @@
 extends "res://scripts/gfx/room_builder_dressing.gd"
 
+const JailProps = preload("res://scripts/gfx/jail_props.gd")
+
 
 
 ## The rooms that build themselves another way (a round chamber, an open deck, a cavern): built here, and true.
@@ -46,7 +48,9 @@ func _build_steps() -> Array[Callable]:
 		out.append(_scaraba_wall_textiles)
 	if room.has("stage_gear"):
 		out.append(ConcertHall.dress_stage.bind(self))
-	if room.get("art_walls", false):
+	if room.get("jail", false):
+		out.append(JailProps.dress.bind(self))
+	elif room.get("art_walls", false):
 		out.append(_art_walls)
 	elif parlour:
 		out.append(_parlour_decor)

@@ -408,6 +408,8 @@ func _place(kind: String, group: Array) -> void:
 		return
 	if kind in ["hot_tub", "hot_tub_sign", "ice_maker", "plant_table", "luggage"]:
 		return # Built by _hotel_details.
+	if kind.begins_with("cell_") or kind == "wood_stove":
+		return # Built by jail_props.gd.
 	var k: Dictionary = KINDS.get(kind, {})
 	var layout := furniture_layout(map, kind, group)
 	var lo: Vector2i = layout["lo"]

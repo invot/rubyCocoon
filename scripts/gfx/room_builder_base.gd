@@ -82,6 +82,9 @@ const KINDS := {
 	"mirror": {"m": []},
 	"hot_tub": {"m": []}, "hot_tub_sign": {"m": []}, "ice_maker": {"m": []}, "plant_table": {"m": []},
 	"luggage": {"m": []},
+	# Dustwell Jail's own pieces (jail_props.gd)
+	"cell_bars": {"m": []}, "cell_door": {"m": []}, "cell_door_open": {"m": []}, "cell_bucket": {"m": []},
+	"wood_stove": {"m": []},
 	"counter_gate": {"m": [], "free": true},
 	"counter": {"m": ["counter"], "fill": true, "top": ["cup", "bottle", "plate_2", "milk", "apple", "el_microwave", "el_toaster", "", ""]},
 	"kitchen_sink": {"m": ["kitchen_sink"], "fill": true},

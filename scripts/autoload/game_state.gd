@@ -1465,6 +1465,9 @@ func load_game(slot := -2) -> bool:
 	# now. A journey that heard Dale out before then has its well flowing.)
 	if flag("dale_heard"):
 		set_flag("well_restored")
+	# The town well's padlock: a journey that had already been down the well finds it unlocked.
+	if flag("well_restored") or flag("well_beaver_0") or flag("beaver_defeated_0") or String(d.get("map_id", "")).begins_with("dustwell#7"):
+		set_flag("well_unlocked")
 	# The caves' redesign (3 December 2026): one stone per element, and a stone channels the gift rather than ranking
 	# it. The temple's old rank 2 Tide Stone is gone; a journey that carried it keeps a Water Stone instead.
 	if not d.get("single_stones", false):

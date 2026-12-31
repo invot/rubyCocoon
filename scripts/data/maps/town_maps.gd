@@ -495,7 +495,7 @@ const MAPS := {
 		# and the jail in a row along Main Street, the town well west of the square where the oasis pool dried up, the
 		# old church south-east of the square (the bandits', Story: church_bandit_0..1 at its door), missing-trainer
 		# posters about town (Story: poster_0..3), friends of the missing trainers looking for them (searcher_0..2), and
-		# Slim (convict).
+		# Slim (convict) once he's cleared.
 		"style": "frontier",
 		"rock_scatter": 0.0,
 		"backdrop_boulders": false,
@@ -528,7 +528,7 @@ const MAPS := {
 			"15": {"name": "Cooper’s Shed", "frontier": "yard_shed", "paint": "gold"},
 			"16": {"name": "Harness Shed", "frontier": "yard_shed", "paint": "coral", "frontier_roof": "#757b70"}},
 		"anchor_tiles": {"church_bandit_0": Vector2i(38, 19), "church_bandit_1": Vector2i(40, 19)},
-		# water troughs by the saloon, a wagon east of the church (Slim hides behind it), barrels and crates
+		# water troughs by the saloon, a wagon east of the church (Slim waits behind it once cleared), barrels and crates
 		"street_props": [[14, 6, "water_trough", 1], [20, 6, "barrel", 1], [36, 6, "crate", 2], [44, 16, "wagon", 1],
 			[44, 8, "water_trough", 1], [32, 16, "barrel", 1],
 			[48, 19, "frontier_garden_bed", 1], [58, 21, "frontier_garden_bed", 1], [68, 20, "frontier_garden_bed", 1],

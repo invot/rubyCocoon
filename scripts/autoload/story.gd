@@ -392,10 +392,11 @@ func extra_npcs(map: Dictionary) -> Array:
 					var who := i if i < 3 else -1
 					out.append({"kind": "story", "id": "poster", "name": "", "pos": _at(map, "poster_%d" % i, plaza), "poster": who,
 						"scene": Frontier.poster_board(who, home), "still": true, "facing": Vector2i(0, 1)})
-			# Slim, the jail's escaped prisoner: hiding behind the wagon once the deputy has asked you to find him
-			if _has_anchor(map, "convict") and GameState.flag("convict_asked"):
+			# Slim, the jail's escaped prisoner: back in town by the wagon once cleared (until then he's down the well,
+			# _well_people)
+			if _has_anchor(map, "convict") and GameState.flag("slim_cleared"):
 				out.append({"kind": "story", "id": "convict", "name": "Slim", "pos": _at(map, "convict", plaza), "look": SLIM_LOOK,
-					"facing": Vector2i(0, 1) if GameState.flag("slim_cleared") else Vector2i(-1, 0), "story": true})
+					"facing": Vector2i(0, 1), "story": true})
 			# two bandits barring the old church's door (CHURCH_BANDITS); after Grubb's report they're inside
 			for i in (CHURCH_BANDITS.size() if not GameState.flag("grubb_report") else 0):
 				if _has_anchor(map, "church_bandit_%d" % i):
@@ -630,6 +631,8 @@ func _rosa(world, n: Dictionary) -> void:
 		await say(["Welcome to the Oasis, sugar. Water's two gold a cup.",
 			"The well? It's dry. It's empty. Nobody lives down there. Why would anybody live down a well?",
 			"So there's no reason to go climbing down to look. Buy a nice cup of water instead."], n["name"])
+		if _needs_town_well_key():
+			await say(["Besides, it's padlocked. Deputy Rusk over at the jail has the key, and that boy couldn't find his own hat."], n["name"])
 	elif not GameState.flag("river_restored"):
 		await say(["Yes, there's water in the well again. Until the lake fills, the far shore still needs my barrels.",
 			"As for the band, they owe me three summers of rent and water. I have it all down in the ledger."], n["name"])
@@ -808,6 +811,13 @@ func can_enter(world, b: Dictionary) -> bool:
 				# Scaraba's old well (interior_maps.gd well_scaraba): no beavers, just a small cave and a chest
 				return await ask("The old well is bone dry. A rope ladder hangs down into the dark. Climb down?")
 			if b.get("well", false):
+				if not GameState.flag("well_unlocked"):
+					if GameState.item_count("town_well_key") == 0:
+						await say(["The town well is bone dry, and a chain and padlock hold its hatch shut. Somebody must have the key."])
+						return false
+					await say(["You turn Deputy Rusk's key in the padlock, and the chain rattles loose."])
+					GameState.set_flag("well_unlocked")
+					GameState.remove_item("town_well_key")
 				# once Dale's lesson has the spring running again, the well is full, but the ladder still hangs down its side
 				# (docs/dustwell-water-arc.md)
 				if GameState.flag("well_restored"):
@@ -1310,6 +1320,8 @@ func next_goal() -> String:
 			return "dustwell_arrival"
 		if not GameState.flag("met_rosa") and not GameState.flag("well_beaver_0"):
 			return "visit_rosa"
+		if _needs_town_well_key() and not GameState.flag("well_beaver_0"):
+			return "well_lock"
 		# down the well, beaver by beaver, to Dale (docs/dustwell-water-arc.md)
 		for step in [["well_beaver_0", "well"], ["well_bridge_1", "well_planks"], ["well_beaver_1", "well_nub"],
 				["well_beaver_2", "well_door"], ["well_bridge_3", "well_rope"], ["well_beaver_3", "well_crumb"],
@@ -1583,7 +1595,7 @@ func _talk_story(world, n: Dictionary) -> void:
 		"deputy":
 			await _deputy()
 		"convict":
-			await _slim(n)
+			await _slim(world, n)
 		"church_bandit":
 			await _church_bandit(n)
 		"lever":
@@ -2569,23 +2581,39 @@ func _searcher(n: Dictionary) -> void:
 
 # ---------------------------------------------------------------- the deputy and the escaped prisoner
 ## Deputy Rusk locked up Slim, a drifter, for the missing trainers (a trainer's flute turned up in his saddlebag), and
-## Slim walked out of an open cell. The deputy asks you to catch him (convict_asked); Slim, hiding behind the wagon by
-## the old church, swears he was framed and was at the saloon's card table all that night (convict_found); Barkeep Dusty's
-## card ledger proves it (the key item card_ledger); shown to the deputy, it clears Slim (slim_cleared), and the deputy
-## asks you to help find the missing trainers and whoever really took them (deputy_partner): Captain Dalton first.
+## Slim walked out of an open cell and down the town well. The deputy asks you to catch him (convict_asked) and hands you
+## the key to the well's padlock (the key item town_well_key; using it sets well_unlocked, so this is also the main line's
+## way down to Dale). Slim, standing guard over the first ladder down, notices you within SLIM_NOTICE tiles, comes over,
+## swears he was framed and was at the saloon's card table all that night (convict_found), and warns you about the
+## beavers; Barkeep Dusty's card ledger proves it (the key item card_ledger); shown to the deputy, it clears Slim (slim_cleared), who comes back up to the wagon by the old
+## church, and the deputy asks you to help find the missing trainers and whoever really took them (deputy_partner):
+## Captain Dalton first.
 const SLIM_LOOK := {"skin": "#c89070", "hair": "#3a2a20", "shirt": "#8a9a5a", "pants": "#5a4a3a", "hat": "#7a5a3a", "outfit": "coat"}
 const DEPUTY := "Deputy Rusk"
+## How near (in tiles, any direction) Slim notices you down the well.
+const SLIM_NOTICE := 3
 
 
 ## Whether the deputy has something new to say (or to ask).
 func deputy_waiting() -> bool:
 	if GameState.flag("trainers_freed") or (ScarabaCastle.live and GameState.flag("jail_ambush")):
 		return false
-	if not GameState.flag("convict_asked"):
+	if not GameState.flag("convict_asked") or _needs_town_well_key():
 		return true
 	if GameState.item_count("card_ledger") > 0 and not GameState.flag("slim_cleared"):
 		return true
 	return GameState.flag("slim_cleared") and not GameState.flag("deputy_partner")
+
+
+## Whether the town well is still padlocked and you don't have the deputy's key to it.
+func _needs_town_well_key() -> bool:
+	return not GameState.flag("well_unlocked") and GameState.item_count("town_well_key") == 0
+
+
+func _give_town_well_key() -> void:
+	GameState.receive_item("town_well_key")
+	UI.pickup("town_well_key")
+	await say(["Deputy Rusk hands you the %s." % ItemDB.item_name("town_well_key")])
 
 
 ## Deputy Rusk, minding Dustwell Jail (one empty cell more than he'd like).
@@ -2604,11 +2632,16 @@ func _deputy() -> void:
 		await say(["Oh! A visitor! Nobody visits the jail. Except prisoners. And they don't visit so much as... stay.",
 			"Sheriff Grubb's up in Scaraba over those missing trainers, so the jail's shut but for me. That's why the cells are closed.",
 			"Well, they're meant to stay. I had one! Slim. Caught him red-handed with a missing trainer's flute in his saddlebag.",
-			"Then I went for a sarsaparilla and I may have left the cell door open. A little. All the way."], DEPUTY)
+			"Then I went for a sarsaparilla and I may have left the cell door open. A little. All the way.",
+			"Last I saw, his boots were headin' down the town well."], DEPUTY)
 		if await ask("Help Deputy Rusk catch his escaped prisoner?", DEPUTY):
 			GameState.set_flag("convict_asked")
 			await say(["You will? Hot diggity! Slim can't have got far. He walks slow. He's got the bow legs.",
-				"Tall fella, green coat, hat. Sort of hat-shaped hat. Check round town, partner!"], DEPUTY)
+				"Tall fella, green coat, hat. Sort of hat-shaped hat."], DEPUTY)
+			if _needs_town_well_key():
+				await say(["I padlocked that well when the beavers moved in. Slim's skinny enough to squeeze past. You ain't.",
+					"So here's the key. Don't lose it. It's the only one, on account of I lost the other one."], DEPUTY)
+				await _give_town_well_key()
 		else:
 			await say(["Aw. Well, if you change your mind, I'll be right here. Guarding the cells. Very carefully, from now on."], DEPUTY)
 		return
@@ -2623,6 +2656,11 @@ func _deputy() -> void:
 			"But that means whoever really took those trainers is still out there, laughing at me. With their metal feet."], DEPUTY)
 		await _deputy_partner()
 		return
+	# (asked before the well had its padlock: hand the key over now)
+	if _needs_town_well_key() and not GameState.flag("slim_cleared"):
+		await say(["Slim went down the town well, and I've had it padlocked since the beavers moved in. Here's the key, partner."], DEPUTY)
+		await _give_town_well_key()
+		return
 	if GameState.flag("slim_cleared") and not GameState.flag("deputy_partner"):
 		await _deputy_partner()
 		return
@@ -2634,7 +2672,7 @@ func _deputy() -> void:
 		await say(["You found Slim? And he says he didn't do it? Well, they all say that. Mostly. Unless there's proof.",
 			"Proof's a real fine thing. I'd look at proof all day, if somebody brought me some."], DEPUTY)
 	else:
-		await say(["Any sign of Slim? Green coat, hat. Bow legs. Looks guilty. Well, looked guilty. Looks like a fella, mostly."], DEPUTY)
+		await say(["Any sign of Slim? He went down the town well. Green coat, hat. Bow legs. Looks guilty. Well, looked guilty."], DEPUTY)
 
 
 ## The deputy asks you to help him find the missing trainers and whoever really took them.
@@ -2651,7 +2689,7 @@ func _deputy_partner() -> void:
 
 
 ## Slim: hiding from the deputy (framed, he says), then a free man.
-func _slim(n: Dictionary) -> void:
+func _slim(world, n: Dictionary) -> void:
 	if GameState.flag("trainers_freed") and GameState.flag("slim_cleared"):
 		await say(["They got the real ones. The church crew, the freight, all of it. Rusk says my record's clean as a new hat.",
 			"I'm keeping the hat. It's grown on me."], n["name"])
@@ -2663,12 +2701,21 @@ func _slim(n: Dictionary) -> void:
 	if GameState.item_count("card_ledger") > 0:
 		await say(["You got Dusty's ledger? Go show Rusk, quick, before he trips over his own badge and locks himself up."], n["name"])
 		return
+	if GameState.flag("convict_found"):
+		await say(["Still here. Get Dusty's ledger from the Oasis Saloon and show it to Rusk. I ain't climbin' up till he's seen it."], n["name"])
+		return
 	GameState.set_flag("convict_found")
 	await say(["Whoa, whoa! Don't holler for the deputy! I never took nobody!",
 		"Somebody stuffed a trainer's flute in my saddlebag while I slept, and Rusk found it. Some luck.",
 		"The night that trainer went missing, I was at Dusty's card table in the saloon till sunup. Lost my boots. Lost my hat.",
 		"Dusty writes down every hand in his ledger. Ask him! It'll say I was there all night."], n["name"])
 	await say(["And another thing: that night a big freight wagon rolled through, clank, clank. Metal footprints all round it, come morning."], n["name"])
+	await say(["Watch yourself if you go deeper. There's beavers down here. Big ones.",
+		"Every last one stops you to say they're the third strongest. They can't all be third.",
+		"Way I figure it, they're protectin' somebody."], n["name"])
+	# (out of the ladder's way)
+	if world.map.get("anchors", {}).has("convict_aside"):
+		await world.step_aside(n, world.map["anchors"]["convict_aside"])
 
 
 # ---------------------------------------------------------------- the bandits at the old church
@@ -2964,6 +3011,13 @@ const DALE_LOOK := {"robe": "hooded", "element": "water", "hair": "#8a7a6a", "sk
 ## Dale.
 func _well_people(map: Dictionary) -> Array:
 	var out := fixtures(map)
+	# Slim, down the well until the card ledger clears him: across the first ladder down until he's had his say, then
+	# beside it
+	if _has_anchor(map, "convict") and GameState.flag("convict_asked") and not GameState.flag("slim_cleared"):
+		var blocking := not GameState.flag("convict_found") and not GameState.flag("well_beaver_0")
+		out.append({"kind": "story", "id": "convict", "name": "Slim", "pos": map["anchors"]["convict" if blocking else "convict_aside"],
+			"look": SLIM_LOOK, "facing": Vector2i.RIGHT if blocking else Vector2i.DOWN, "still": true, "story": true,
+			"spots": true, "notice_radius": SLIM_NOTICE, "notice_flag": "convict_found"})
 	for i in WELL_BEAVERS.size():
 		if not _has_anchor(map, "beaver_%d" % i):
 			continue

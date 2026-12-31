@@ -1229,7 +1229,7 @@ static func _interior(id: String, flags: Dictionary) -> Dictionary:
 		var p := Vector2i(int(fixture[0]), int(fixture[1]))
 		# (the spa's sign hangs on the platform's railing, so its tile stays walkable; world.gd reads it from "furniture";
 		# the healing spring itself is walked into by its front steps and soaked in, world.gd _soak)
-		if not fixture[2] in ["hot_tub_sign", "hot_tub"]:
+		if not fixture[2] in ["hot_tub_sign", "hot_tub", "cell_door_open"]:
 			MapGen.set_t(m, p.x, p.y, MapGen.FURN)
 		m["furniture"][p] = fixture[2]
 	for swimmer in room.get("swimmers", []):

@@ -79,7 +79,7 @@ const BASE_ROOMS := {
 		"encounter": {"races": [12, 15, 18, 21, 66], "lv": [15, 19], "roam": true},
 		"doors": {"A": "well_nook", "B": "well_bever3", "C": "well_bever4", "E": "well_hall"},
 		"anchors": {"0": "chest:spirit_drop#10", "1": "chest:mega_potion#11", "2": "chest:revival_seed#12"},
-		"anchor_tiles": {"fallen_ladder": Vector2i(23, 16)}, "ladder_flag": "well_ladder_set",
+		"anchor_tiles": {"fallen_ladder": Vector2i(23, 16), "convict": Vector2i(22, 6), "convict_aside": Vector2i(21, 6)}, "ladder_flag": "well_ladder_set",
 		"rows": [
 			"####################################D############",
 			"##################################/.P.\\##########",
@@ -932,18 +932,30 @@ const BASE_ROOMS := {
 			"#############",
 		],
 	},
-	## Dustwell Jail: Deputy Rusk (1) behind the front desk, the two cells' doors shut behind him (they're empty, and
-	## staff only).
+	## Dustwell Jail, an old western lock-up (jail_props.gd): two iron-barred cells along the back, each with a cot and a
+	## barred window (Slim's, the second, still hanging open), and Deputy Rusk (1) by his desk beside the rifle rack and
+	## the wood stove.
 	"jail": {
-		"wall": "#e2c48a", "rug": "#7a3a2a", "stage": true, "zone": "back", "npcs": {"1": "deputy"},
+		"wall": "#3e2414", "floor_colour": "#b08a68", "rug": "#7a3a2a", "stage": true, "zone": "wood", "jail": true, "npcs": {"1": "deputy"},
+		"fixtures": [
+			[1, 1, "cot"], [5, 1, "cot"], [3, 1, "cell_bucket"], [7, 1, "cell_bucket"],
+			[4, 1, "cell_bars"], [4, 2, "cell_bars"], [8, 1, "cell_bars"], [8, 2, "cell_bars"],
+			[1, 3, "cell_bars"], [2, 3, "cell_door"], [3, 3, "cell_bars"], [4, 3, "cell_bars"], [5, 3, "cell_bars"],
+			[6, 3, "cell_door_open"], [7, 3, "cell_bars"], [8, 3, "cell_bars"],
+			[9, 1, "barrel"], [11, 1, "wood_stove"], [8, 4, "desk"], [9, 4, "desk"], [1, 4, "barrel"], [1, 6, "bench"], [2, 6, "bench"],
+			[11, 6, "crate"],
+		],
+		"jail_walls": {"windows": [[2, 0], [6, 0]], "rifles": [10, 0], "keys": [12, 4, -1, 0],
+			"posters": [[0, 4, 1, 0], [0, 5, 1, 0], [9, 0, 0, 1]]},
 		"rows": [
-			"###Z###Z###",
-			"#FF..1...O#",
-			"#CCCCCCCCCw",
-			"#.........w",
-			"#ht.......#",
-			"#ht......PD",
-			"###########",
+			"#############",
+			"#...........#",
+			"#...........#",
+			"#...........#",
+			"#.........1.#",
+			"#.........PD#",
+			"#...........#",
+			"#############",
 		],
 	},
 	## The dojo: a mat floor, the sensei (1) behind his desk; the locker room is locked.
