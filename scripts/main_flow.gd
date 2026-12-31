@@ -272,6 +272,7 @@ func _do_goto(id: String, spawn, face := Vector2i.ZERO, fade := 0.25, swirl := f
 		reveal.tween_property(_loading_screen, "modulate:a", 0.0, maxf(0.3, fade))
 	if spiral:
 		world.begin_spiral_arrival()
+	world.begin_door_arrival()
 	if not swirl:
 		await UI.fade_in(maxf(0.3, fade))
 	UI.controls.release_touch_inputs()

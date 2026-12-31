@@ -6,7 +6,7 @@ extends RefCounted
 ##   stands back from its plot's front behind a plank boardwalk under a porch roof on posts, all within the plot (no
 ##   porch over a path; the roof sits on the posts' tops). Shops wear a tall false front with a sign board carrying
 ##   their icon, and a porch roof striped in their colour; houses a tin gable roof.
-##   The saloon (building_looks "frontier": "saloon") has batwing doors, a balcony and a blinking porch marquee.
+##   The saloon (building_looks "frontier": "saloon") has swinging batwing doors (batwing_doors.gd), a balcony and a blinking porch marquee.
 ##   The jail ("jail", frontier_jail.gd) is a grey stone blockhouse with barred windows and a sheriff's star. The old church has baby-blue planks and a steeple.
 ##   The Beast Center is a little temple (voxel_buildings.gd's shrine pieces: pale stone, a stepped tiled roof with a
 ##   crystal at its peak, the pawprint on a stepped pediment) behind a colonnade where the other buildings have porches.
@@ -17,6 +17,7 @@ extends RefCounted
 const Finish = preload("res://scripts/gfx/town_finish.gd")
 const VBld = preload("res://scripts/gfx/voxel_buildings.gd")
 const Details = preload("res://scripts/gfx/frontier_details.gd")
+const Batwings = preload("res://scripts/gfx/batwing_doors.gd")
 const Jail = preload("res://scripts/gfx/frontier_jail.gd")
 const HouseBuilder = preload("res://scripts/gfx/house_builder.gd")
 const VT = preload("res://scripts/gfx/voxel_textures.gd")
@@ -49,6 +50,10 @@ const THICK := HouseBuilder.THICK
 ## the boardwalk's height, how far the front wall stands back from the plot's front, the porch posts' height above the
 ## boardwalk, and how far a false front rises above the roof
 const PLINTH := 0.18
+## the saloon's doorway: its width, its height above the boardwalk, and how deep the room behind it goes
+const DOORWAY := 1.06
+const DOOR_HEAD := 2.0
+const RECESS := 0.65
 const PORCH := 1.15
 const POST_TOP := 2.45
 const FALSE_FRONT := 1.3
@@ -263,14 +268,13 @@ static func _facade(node: Node3D, w: float, d: float, rng: RandomNumberGenerator
 	# ---- the ground floor
 	var dw := 1.5
 	var accent: Color = o["accent"]
-	_front_wall(hb, x0, x1, y, mat)
-	Details.door(k, Vector3(door_lx, y, zf), 0.92, 2.0, accent)
-	if o["locked"]:
-		VBld._door_lock(k, Vector3(door_lx, y + 1.0, zf + 0.06), 0.8, 1.9)
-	if o.get("batwings", false):
-		for sx in [-1.0, 1.0]:
-			k.box("planks", Vector3(door_lx + sx * 0.2, y + 1.05, zf + 0.075), Vector3(0.36, 0.8, 0.04), WOOD.lightened(0.15))
-			_trim_box(k, Vector3(door_lx + sx * 0.2, y + 1.47, zf + 0.085), Vector3(0.38, 0.06, 0.02))
+	if o.get("batwings", false) and not o["locked"]:
+		_swing_doorway(body, k, hb, x0, x1, y, zf, door_lx, mat)
+	else:
+		_front_wall(hb, x0, x1, y, mat)
+		Details.door(k, Vector3(door_lx, y, zf), 0.92, 2.0, accent)
+		if o["locked"]:
+			VBld._door_lock(k, Vector3(door_lx, y + 1.0, zf + 0.06), 0.8, 1.9)
 	var ground := String(o.get("ground", "house"))
 	var blooms := rng.randi_range(0, 4)
 	var spots := []
@@ -543,6 +547,40 @@ static func _openings(hb, a: float, b: float, y: float, mat: Material, kind: Str
 		hb.place(pick, Vector2i(0, 1), c, share, y, mat)
 		out.append([c, share])
 	return out
+
+
+## The saloon's open doorway: the front wall in two halves with a gap between them, a dim barroom recessed behind it,
+## and the batwing doors hung in the frame (the node "Batwings", at the middle of the doorway's foot).
+static func _swing_doorway(body: Node3D, k: VBld.Kit, hb, x0: float, x1: float, y: float, zf: float, door_lx: float, mat: Material) -> void:
+	var half := DOORWAY / 2.0
+	for span in [[x0, door_lx - half], [door_lx + half, x1]]:
+		_front_wall(hb, span[0], span[1], y, mat)
+	var head := y + DOOR_HEAD
+	k.box(SIDING, Vector3(door_lx, (head + y + S) / 2.0, zf - THICK / 2.0), Vector3(DOORWAY, y + S - head, THICK))
+	# the room beyond: boards underfoot, dark walls, a shelf of bottles under a lamp at the back
+	var back := zf - RECESS
+	var dim := Color("#3a231a")
+	k.box("planks", Vector3(door_lx, y + 0.006, (zf + back) / 2.0), Vector3(DOORWAY, 0.012, RECESS), WOOD.darkened(0.25))
+	k.box("color", Vector3(door_lx, y + DOOR_HEAD / 2.0, back), Vector3(DOORWAY + 0.1, DOOR_HEAD, 0.04), dim)
+	for sx in [-1.0, 1.0]:
+		k.box("color", Vector3(door_lx + sx * (half + 0.02), y + DOOR_HEAD / 2.0, (zf + back) / 2.0 - 0.01), Vector3(0.04, DOOR_HEAD, RECESS), dim.lightened(0.07))
+	k.box("color", Vector3(door_lx, head + 0.02, (zf + back) / 2.0), Vector3(DOORWAY + 0.1, 0.04, RECESS), dim)
+	k.box("planks", Vector3(door_lx, y + 1.2, back + 0.08), Vector3(DOORWAY - 0.12, 0.05, 0.12), WOOD)
+	var bottles := [Color("#5f9a6a"), Color("#c8702e"), Color("#8a3a4a"), Color("#d8a840"), Color("#4f7f9a")]
+	for i in bottles.size():
+		var x := door_lx - 0.34 + i * 0.17
+		k.box("color", Vector3(x, y + 1.33, back + 0.09), Vector3(0.07, 0.2, 0.07), bottles[i])
+		k.box("color", Vector3(x, y + 1.47, back + 0.09), Vector3(0.03, 0.08, 0.03), bottles[i])
+	k.box("glow", Vector3(door_lx, y + 1.78, back + 0.06), Vector3(0.16, 0.12, 0.06), Color("#ffc870"))
+	# the frame round the opening, and the doormat
+	for sx in [-1.0, 1.0]:
+		k.box("planks", Vector3(door_lx + sx * (half + 0.055), y + DOOR_HEAD / 2.0, zf + 0.04), Vector3(0.11, DOOR_HEAD, 0.12), TRIM)
+	k.box("planks", Vector3(door_lx, head + 0.07, zf + 0.05), Vector3(DOORWAY + 0.34, 0.14, 0.14), WOOD)
+	k.box("color", Vector3(door_lx, y + 0.012, zf + 0.24), Vector3(0.74, 0.024, 0.28), Color("#a85a4a"))
+	k.box("color", Vector3(door_lx, y + 0.02, zf + 0.24), Vector3(0.59, 0.016, 0.18), Color("#d9a066"))
+	var doors: Node3D = Batwings.pair(DOORWAY)[0]
+	doors.position = Vector3(door_lx, y, zf + 0.02)
+	body.add_child(doors)
 
 
 ## A storey's plain front wall, behind the framed windows and door (frontier_details.gd).

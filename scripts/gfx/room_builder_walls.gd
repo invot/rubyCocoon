@@ -1,4 +1,6 @@
 extends "res://scripts/gfx/room_builder_base.gd"
+
+const Batwings = preload("res://scripts/gfx/batwing_doors.gd")
 ## Part of room_builder.gd: the walls and the finishes some rooms have of their own.
 
 const LEAF_WIDTH := 0.82
@@ -790,6 +792,9 @@ func _hinged_leaf(x: int, y: int, horiz: bool, front: bool, paired := false) -> 
 	hinge.position = c - along * half + out * 0.035
 	# a door that waits on the story ("locked_by": the loader gives it only while its flag is unset) is red until then
 	var shut_by := String(map.get("exits", {}).get(Vector2i(x, y), {}).get("locked_by", ""))
+	if front and String(map.get("room_key", "")) == "saloon":
+		_batwing_leaf(x, y, c, along, out)
+		return
 	var lm := Mesher.new()
 	_door_leaf(lm, Vector3.ZERO, horiz, DOOR_OPENS if shut_by == "" else DOOR_LOCKED, front, paired)
 	var leaf := MeshInstance3D.new()
@@ -842,6 +847,35 @@ func _hinged_leaf(x: int, y: int, horiz: bool, front: bool, paired := false) -> 
 	door["past"] = past
 
 
+## The saloon's street door from inside: a pair of batwing doors (batwing_doors.gd) in the doorway, the sunny street
+## showing over and under them.
+func _batwing_leaf(x: int, y: int, c: Vector3, along: Vector3, out: Vector3) -> void:
+	var hinges := []
+	for way in [1.0, -1.0]:
+		var hinge := Node3D.new()
+		hinge.position = c - along * way * (LEAF_WIDTH / 2.0)
+		# (a leaf is built along x: turned to lie along the wall)
+		var leaf := MeshInstance3D.new()
+		leaf.mesh = Batwings.leaf(LEAF_WIDTH / 2.0, way)
+		leaf.rotation.y = atan2(-along.z, along.x)
+		hinge.add_child(leaf)
+		_attach(x, y, hinge)
+		hinges.append(hinge)
+	var day := MeshInstance3D.new()
+	var q := QuadMesh.new()
+	q.size = Vector2(LEAF_WIDTH, DOOR_H)
+	day.mesh = q
+	var pm := StandardMaterial3D.new()
+	pm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	pm.albedo_color = Color("#f2d59a")
+	day.material_override = pm
+	day.position = c + out * (T / 2.0 + 0.02) + Vector3(0, DOOR_H / 2.0, 0)
+	day.rotation.y = atan2(-out.x, -out.z)
+	_attach(x, y, day)
+	var turn := 1.0 if (Basis(Vector3.UP, PI / 2.0) * along).dot(out) > 0.0 else -1.0
+	door_leaves[Vector2i(x, y)] = {"node": hinges[0], "other": hinges[1], "yaw": turn * Batwings.OPEN, "batwing": true}
+
+
 ## Paints blue each red door whose flag has since been set (`is_set`: GameState.flag), with the room still loaded.
 func unlock_doors(is_set: Callable) -> void:
 	for t: Vector2i in shut_leaves.keys():
@@ -859,6 +893,9 @@ func open_door(t: Vector2i, secs := 0.35) -> void:
 	if d.has("past"):
 		(d["past"] as Node3D).visible = true
 	var hinge: Node3D = d["node"]
+	if d.has("batwing"):
+		Batwings.swing(hinge, d["other"], float(d["yaw"]), maxf(secs, 0.5))
+		return
 	if d.has("lift"):
 		hinge.create_tween().tween_property(hinge, "position:y", float(d["base"]) + float(d["lift"]), maxf(secs, 0.9)).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 		return
@@ -877,6 +914,10 @@ func shut_door(t: Vector2i, wait := 0.15, secs := 0.4) -> void:
 	var past: Node3D = d.get("past")
 	if past != null:
 		past.visible = true
+	if d.has("batwing"):
+		# (you came in from the street: they were pushed into the room)
+		Batwings.swing(hinge, d["other"], -float(d["yaw"]), wait + 0.15, true)
+		return
 	var tw := hinge.create_tween()
 	if d.has("lift"):
 		hinge.position.y = float(d["base"]) + float(d["lift"])
