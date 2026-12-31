@@ -1,9 +1,10 @@
 extends RefCounted
 ## Dustwell Jail, an old western lock-up (InteriorMaps "jail", "jail": true; dressed by room_builder.gd in place of the
 ## usual wall decor): the two cells' iron bars ("cell_bars", "cell_door", "cell_door_open" fixtures), their barred
-## windows and slop bucket, the wood stove, and on the walls the rifle rack, the wanted posters and the key ring.
+## windows, camp cots and slop bucket, the wood stove, and on the walls the rifle rack, the wanted posters and the key ring.
 
 const MapGen = preload("res://scripts/world/map_gen.gd")
+const ConcertHall = preload("res://scripts/gfx/concert_hall.gd")
 # (the font itself, not ui_kit.gd: that needs the autoloads, which the --script checks lack)
 const FONT := preload("res://ui/QuattrocentoSans-Regular.ttf")
 const BAR_H := 1.95
@@ -27,6 +28,8 @@ static func dress(rb) -> void:
 				_door(rb, at, true)
 			"cell_bucket":
 				_bucket(rb, at)
+			"cell_cot":
+				_cot(rb, at)
 			"wood_stove":
 				_stove(rb, at)
 	_planks(rb)
@@ -91,6 +94,14 @@ static func _door(rb, at: Vector2i, open: bool) -> void:
 	var node := _add(rb, at, leaf, _centre(at) + Vector3(-0.44, 0, 0))
 	if open:
 		node.rotation.y = deg_to_rad(62.0)
+
+
+## A full-length camp cot from its head tile down over the next ("cell_cot_foot"), pillow to the back wall.
+static func _cot(rb, at: Vector2i) -> void:
+	var mi := MeshInstance3D.new()
+	mi.mesh = ConcertHall.piece("cot")
+	mi.position = _centre(at) + Vector3(0, 0, 0.5)
+	rb._attach(at.x, at.y, mi)
 
 
 static func _bucket(rb, at: Vector2i) -> void:
