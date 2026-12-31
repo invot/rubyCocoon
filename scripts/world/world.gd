@@ -460,6 +460,18 @@ func spawn_at(key, face := Vector2i.ZERO) -> void:
 			if room_walls.door_leaves.has(p + d) and map["exits"].has(p + d):
 				room_walls.shut_door(p + d)
 				break
+	# come out of the saloon (an exit's "face" is down; a loaded game gives none), you push out through its batwing doors
+	if not interior and face == Vector2i.DOWN and typeof(key) == TYPE_VECTOR2I:
+		var batwings := _batwings(p + Vector2i.UP)
+		if batwings != null:
+			_wait_behind_batwings(batwings, p)
+	# come in by batwing doors, you walk the last step in from the doorway
+	if room_walls != null and typeof(key) == TYPE_STRING and key == "entry":
+		var t := p - facing
+		if room_walls.door_leaves.get(t, {}).has("batwing"):
+			busy = true
+			var done := func() -> void: busy = false
+			_walk_stairs([player.position.lerp(tile_pos(t), 0.9), player.position], {}, false, done)
 	# come by a house's stairs, you're seen walking the last of them
 	# ("from_below": up out of a stairwell in a building whose floors go down, map_loader.gd "descends")
 	if typeof(key) == TYPE_STRING and key in ["entry", "from_above", "from_below"]:

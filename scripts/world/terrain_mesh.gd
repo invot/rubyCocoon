@@ -308,6 +308,7 @@ func _grid(tx: int, tz: int) -> PackedVector3Array:
 			var gx := tx * 2 + i
 			var gz := tz * 2 + j
 			g[i + j * 3] = Vector3(gx * 0.5, base_lo[own] + (LIFT if lifted[own] == 1 else 0.0) if level else _vertex_y(tx, tz, gx, gz), gz * 0.5)
+			g[i + j * 3].y += Elev.north_climb(elev_map, tx, gz * 0.5)
 			g[i + j * 3] += _fall_offsets.get(Vector2i(gx, gz), Vector3.ZERO)
 	_grids[k] = g
 	return g
@@ -750,6 +751,8 @@ func shape_key() -> String:
 		parts.append(elev_map["cliff_openings"])
 	if elev_map.has("water_drop"):
 		parts.append(elev_map["water_drop"])
+	if elev_map.has("north_climb"):
+		parts.append([elev_map["north_climb"], elev_map.get("openings", {}).get("north", [])])
 	return str(parts)
 
 

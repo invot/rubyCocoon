@@ -30,6 +30,18 @@ const HALVES := {"/": [[Vector2i(0, -1), Vector2i(-1, 0)], [Vector2i(0, 1), Vect
 const HIGH_CODES := {"/": [DIAG_NW, DIAG_SE], "\\": [DIAG_NE, DIAG_SW]}
 
 
+## How far the ground past a map's north edge has climbed at (x, z), in tiles from its north-west corner. A map's
+## "north_climb" [rise per tile, most] takes its north road on uphill, between whatever walls the edge band carries on,
+## so the road runs off the top of the screen and never shows an end. 0 on the map itself and off the road's columns.
+static func north_climb(m: Dictionary, x: int, z: float) -> float:
+	if z >= 0.0 or not m.has("north_climb"):
+		return 0.0
+	for p: Vector2i in m.get("openings", {}).get("north", []):
+		if p.x == x:
+			return minf(-z * float(m["north_climb"][0]), float(m["north_climb"][1]))
+	return 0.0
+
+
 ## Reads `rows` (the map's "heights") into m["elev"]: per tile, the height of its low edge and its high edge (the
 ## same for flat ground) and its ramp direction. Problems (a ramp with no level at an end, rows of the wrong size)
 ## go into m["elev_problems"] for tools/check_maps.gd. A room can set its own level height (level_h) and which digit is

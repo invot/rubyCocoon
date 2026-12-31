@@ -255,7 +255,7 @@ static func _parse(id: String, src: Dictionary, flags: Dictionary) -> Dictionary
 	m["haze"] = bool(src.get("haze", false))
 	_keep_floods(m, src, flood)
 	for key in ["ornate_bridges", "bridge_rise", "bridge_camber", "bridge_rails", "tall_trees", "low_trees", "rock_scatter",
-			"natural_edges", "rugged_cliffs", "cliff_dressing", "exit_woods"]:
+			"natural_edges", "rugged_cliffs", "cliff_dressing", "exit_woods", "north_climb"]:
 		if src.has(key):
 			m[key] = src[key]
 	var rng := RandomNumberGenerator.new()
@@ -1229,7 +1229,7 @@ static func _interior(id: String, flags: Dictionary) -> Dictionary:
 		var p := Vector2i(int(fixture[0]), int(fixture[1]))
 		# (the spa's sign hangs on the platform's railing, so its tile stays walkable; world.gd reads it from "furniture";
 		# the healing spring itself is walked into by its front steps and soaked in, world.gd _soak)
-		if not fixture[2] in ["hot_tub_sign", "hot_tub", "cell_door_open"]:
+		if not fixture[2] in ["hot_tub_sign", "hot_tub"]:
 			MapGen.set_t(m, p.x, p.y, MapGen.FURN)
 		m["furniture"][p] = fixture[2]
 	for swimmer in room.get("swimmers", []):

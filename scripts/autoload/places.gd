@@ -82,9 +82,9 @@ func open(b: Dictionary, world) -> void:
 			await skytower_desk()
 		"cafe":
 			if b.get("frontier", "") == "saloon":
-				# Dustwell's saloon: the same snacks over a bar (and Slim's alibi: Story.deputy_quest)
+				# Dustwell's saloon: the same snacks over a bar (and word of where Slim went: Story.saloon_news)
 				await Story.say(["Howdy, partner! Sit a spell. Sarsaparilla for you, snacks for your beasts."], "Barkeep Dusty")
-				await Story.card_ledger()
+				await Story.saloon_news()
 			else:
 				await Story.say(["Welcome to La Perla. Enjoy our chef's island tasting menu with a view of the sea." if town == "shellhaven" else "Welcome! Our snacks give beasts a boost in battle."], KEEPERS[shop])
 			await shop_loop(b["name"], ["spicy_bun", "mint_tea", "honey_cake"])

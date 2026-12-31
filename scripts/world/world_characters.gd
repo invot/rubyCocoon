@@ -388,7 +388,12 @@ func _cache_rims() -> void:
 	_band_w = w + m * 2
 	_band_h = h + m * 2
 	_band.resize(_band_w * _band_h)
-	_band.fill(NAN)
+	for z in _band_h:
+		var tz := z - m
+		for x in _band_w:
+			# (a road climbing away north stands as high as it is drawn, at each tile's near edge)
+			_band[x + z * _band_w] = _rim_ground(Vector2i(clampi(x - m, 0, w - 1), clampi(tz, 0, h - 1))) \
+				+ Elev.north_climb(map, x - m, tz + 1.0)
 	# the south rim across the columns the bottom edge fans over (the lowest of each border tile and those beside it)
 	_rim_s.resize(w)
 	for x in w:

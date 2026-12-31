@@ -84,6 +84,7 @@ const KINDS := {
 	"luggage": {"m": []},
 	# Dustwell Jail's own pieces (jail_props.gd)
 	"cell_bars": {"m": []}, "cell_door": {"m": []}, "cell_door_open": {"m": []}, "cell_bucket": {"m": []},
+	"cell_cot": {"m": []}, "cell_cot_foot": {"m": []}, "cell_floor": {"m": []},
 	"wood_stove": {"m": []},
 	"counter_gate": {"m": [], "free": true},
 	"counter": {"m": ["counter"], "fill": true, "top": ["cup", "bottle", "plate_2", "milk", "apple", "el_microwave", "el_toaster", "", ""]},

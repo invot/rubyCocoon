@@ -1,4 +1,8 @@
 extends "res://scripts/world/world_characters.gd"
+
+const Batwings = preload("res://scripts/gfx/batwing_doors.gd")
+## what to do once a map arrived at through batwing doors is revealed (begin_door_arrival)
+var _door_arrival := Callable()
 ## Part of world.gd: walking, collision and what the player can reach and use, and fishing.
 
 
@@ -454,11 +458,66 @@ func _through_door(t: Vector2i) -> void:
 		facing = -facing
 		VPer.face(player, facing)
 		return
-	room_walls.open_door(t)
-	# (a moment of it opening before the fade starts)
-	await get_tree().create_timer(0.12).timeout
+	if room_walls.door_leaves[t].has("batwing"):
+		# walk into the doorway: the leaves give way and flap back behind you
+		var into := {0: func() -> void: room_walls.open_door(t, 0.4)}
+		_walk_stairs([player.position, player.position.lerp(tile_pos(t), 0.9)], into)
+		while not _climb.is_empty():
+			await get_tree().process_frame
+		await get_tree().create_timer(0.3).timeout
+	else:
+		room_walls.open_door(t)
+		# (a moment of it opening before the fade starts)
+		await get_tree().create_timer(0.12).timeout
 	busy = false
 	GameState.main.goto_map(ex["to"], ex["spawn"], ex.get("face", Vector2i.ZERO))
+
+
+## The batwing doors on the building entered at tile `door` (the saloon's, frontier_builder.gd), or null.
+func _batwings(door: Vector2i) -> Node3D:
+	for f in building_fades:
+		var b: Dictionary = f["b"]
+		if b.get("door") == door and String(b.get("frontier", "")) == "saloon":
+			_load_building(f)
+			return (f["node"] as Node).find_child("Batwings", true, false) as Node3D
+	return null
+
+
+## The way between the street and the inside of batwing doors `doors`: inside them, on the boards before them, and at
+## the boardwalk's edge.
+func _batwing_way(doors: Node3D) -> Array:
+	var at := doors.global_position
+	return [at + Vector3(0, 0, -0.32), at + Vector3(0, 0, 0.45), at + Vector3(0, 0, 1.0)]
+
+
+## Up onto the boardwalk and in through the batwing doors, which swing shut behind you.
+func _push_through(doors: Node3D) -> void:
+	_clear_path()
+	var way := _batwing_way(doors)
+	var push := func() -> void: Batwings.swing(doors.get_child(0), doors.get_child(1), Batwings.OPEN, 0.3)
+	_walk_stairs([player.position, way[2], way[1], way[0]], {2: push})
+	while not _climb.is_empty():
+		await get_tree().process_frame
+	await get_tree().create_timer(0.3).timeout
+
+
+## Arriving on the street from the saloon: you wait inside its doors until the map is revealed (begin_door_arrival),
+## then push out through them to tile `p`.
+func _wait_behind_batwings(doors: Node3D, p: Vector2i) -> void:
+	busy = true
+	var way := _batwing_way(doors)
+	player.position = way[0]
+	Batwings.swing(doors.get_child(0), doors.get_child(1), 0.0, 0.0)
+	_door_arrival = func() -> void:
+		var push := func() -> void: Batwings.swing(doors.get_child(0), doors.get_child(1), -Batwings.OPEN, 0.35)
+		var done := func() -> void: busy = false
+		_walk_stairs([way[0], way[1], way[2], tile_pos(p)], {0: push}, false, done)
+
+
+func begin_door_arrival() -> void:
+	if _door_arrival.is_valid():
+		_door_arrival.call()
+		_door_arrival = Callable()
 
 
 ## Whether tile t is a doorway still shut by its flag (map "locked_doors": Dibble's planks in the Dustwell Well). You
@@ -1309,6 +1368,8 @@ func _enter_building(b: Dictionary) -> void:
 			origin + Vector3(0, SkyTower.QUAY, SkyTower.ENTRY_Z + 0.15)])
 		while not _climb.is_empty():
 			await get_tree().process_frame
+	elif _batwings(b["door"]) != null:
+		await _push_through(_batwings(b["door"]))
 	elif biome.get("style", "") == "roundwood":
 		_clear_path()
 		var stairs: Array = load("res://scripts/gfx/island_buildings.gd").hut_stairs(b, _lift(b["door"]))
