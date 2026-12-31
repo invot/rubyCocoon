@@ -238,6 +238,8 @@ func _daylight_lights() -> void:
 	for i in mini(order.size(), MAX_DAYLIGHT):
 		var d: Dictionary = order[i]
 		var into: Vector3 = d["in"]
+		if _spills_on_stairs(d, order):
+			continue
 		var l := SpotLight3D.new()
 		l.light_color = DAYLIGHT
 		l.light_energy = DAYLIGHT_ENERGY
@@ -254,6 +256,19 @@ func _daylight_lights() -> void:
 		l.basis = Basis.looking_at((into + Vector3.DOWN * 1.1).normalized(), Vector3.UP)
 		parent.add_child(l)
 		lights.append(l)
+
+
+## A side window just in front of a flight of stairs would wash the back wall behind it, a bright patch under the top
+## steps with no lamp to explain it. It goes unlit when the next window along is there to light the same floor.
+func _spills_on_stairs(d: Dictionary, all: Array) -> bool:
+	var at: Vector3 = d["at"]
+	var into: Vector3 = d["in"]
+	if into.x == 0.0:
+		return false
+	var q: Vector3 = at + into * 0.5
+	if code(floori(q.x), floori(q.z) - 1) != MapGen.STAIRS_UP:
+		return false
+	return all.any(func(o): return o["in"] == into and o["at"].is_equal_approx(at + Vector3(0, 0, 1)))
 
 
 ## Where part of a room's floor is still far from every light, hang a wall light on the nearest free back or side
