@@ -468,6 +468,36 @@ func _build_bridges() -> void:
 			add_child(mi2)
 
 
+## A map's "exit_woods": {side: [from, to]} closes that side's road out past the map edge at those depth ranges.
+## "plants": ring tiles (outside the map) where a tree stands across the road, or on the desert lands (biomes with
+## "boulders") a fallen boulder, each value the depth it stands at. "solid": band tiles the boulders fill from the
+## ground up at least EDGE_COVER high (their width reaches a tile either side of the road), which the follow camera
+## counts as cover (world_characters.gd _cache_rims); the woods leave gaps low down and are never counted on.
+func _exit_cover() -> Dictionary:
+	var w: int = map["w"]
+	var h: int = map["h"]
+	var cover: Dictionary = map.get("exit_woods", {})
+	var plants := {}
+	var solid := {}
+	var rocky: bool = biome.has("boulders")
+	for side: String in cover:
+		var span: Array = cover[side]
+		for t: Vector2i in map.get("openings", {}).get(side, []):
+			var along := t.x if side in ["north", "south"] else t.y
+			for depth in range(int(span[0]), int(span[1]) + 1):
+				var cell := Vector2i(along, 0)
+				match side:
+					"north": cell.y = -depth
+					"south": cell.y = h - 1 + depth
+					"west": cell.x = -depth
+					"east": cell.x = w - 1 + depth
+				plants[cell] = depth
+				if rocky:
+					for d in 3:
+						solid[cell + (Vector2i(d - 1, 0) if side in ["north", "south"] else Vector2i(0, d - 1))] = true
+	return {"plants": plants, "solid": solid}
+
+
 func _build_backdrop() -> void:
 	var w: float = map["w"]
 	var h: float = map["h"]
@@ -492,15 +522,10 @@ func _build_backdrop() -> void:
 	var rocks: Array = biome["rocks"]
 	var by_asset := {}
 	var taken := {}
-	# a map's "exit_woods": {side: [from, to]} stands a wood across the far end of that side's road out, past the map's
-	# edge (tidewater's Dune Road approach), so the road's end is hidden; these trees are kept clear of the road filter
-	var exit_woods: Dictionary = map.get("exit_woods", {})
-	var wood_cols := {}
-	for side: String in exit_woods:
-		var cols := {}
-		for t: Vector2i in map.get("openings", {}).get(side, []):
-			cols[t.x if side in ["north", "south"] else t.y] = true
-		wood_cols[side] = cols
+	# a map's "exit_woods" stands a wood (or on the desert lands a rockfall of boulders) across the far end of a road
+	# out, past the map's edge (tidewater's Dune Road approach), so the road's end is hidden; _exit_cover names the
+	# tiles to plant and the cells the follow camera counts as cover, and the cover is kept clear of the road filter
+	var plants: Dictionary = _exit_cover()["plants"]
 	var by_wood := {}
 	# where the ring's trees stand: none beside another (see _tree_near)
 	var stood := {}
@@ -523,19 +548,14 @@ func _build_backdrop() -> void:
 				continue
 			var depth := maxi(maxi(-tx, tx - iw + 1), maxi(-tz, tz - ih + 1))
 			var edge := MapGen.get_t(map, clampi(tx, 0, iw - 1), clampi(tz, 0, ih - 1))
-			if not exit_woods.is_empty():
-				var side := "north" if tz < 0 else ("south" if tz >= ih else ("west" if tx < 0 else "east"))
-				if exit_woods.has(side):
-					var span: Array = exit_woods[side]
-					var along := tx if side in ["north", "south"] else tz
-					if depth >= int(span[0]) and depth <= int(span[1]) and wood_cols.get(side, {}).has(along):
-						var cw := Vector3(tx + 0.5 + rng.randf_range(-0.22, 0.22), _lift(Vector2i(tx, tz)), tz + 0.5 + rng.randf_range(-0.22, 0.22))
-						if biome.has("boulders"):
-							# (the desert lands: fallen sandstone boulders pile up across the road, growing further out)
-							_boulder(by_wood, cw, rng, 4.0 + depth * 0.15, 5.0 + depth * 0.2, depth <= 2)
-						else:
-							_ring_tree(by_wood, trees, cw, rng, 2.6, 4.2, depth <= 2)
-						continue
+			if plants.has(Vector2i(tx, tz)):
+				var cw := Vector3(tx + 0.5 + rng.randf_range(-0.22, 0.22), _lift(Vector2i(tx, tz)), tz + 0.5 + rng.randf_range(-0.22, 0.22))
+				if biome.has("boulders"):
+					# (the desert lands: fallen sandstone boulders pile up across the road, growing further out)
+					_boulder(by_wood, cw, rng, 4.0 + depth * 0.15, 5.0 + depth * 0.2, depth <= 2)
+				else:
+					_ring_tree(by_wood, trees, cw, rng, 2.6, 4.2, depth <= 2)
+				continue
 			if edge in [MapGen.WATER, MapGen.LAVA, MapGen.BRIDGE]:
 				continue
 			# an exit: the road leads on, clear

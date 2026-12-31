@@ -331,14 +331,15 @@ const RAY_SINK := 0.06
 const RAY_PAD := 0.08
 ## How often the clamp adjusts its look point at most (it settles in one or two passes on open ground).
 const RAY_PASSES := 16
-## What the cover across the far end of a closed exit road ("exit_woods": a wood, or sandstone boulders in the desert)
-## stands in the ground model (tiles): higher than any ray from the town's ground can pass through the opening, so
-## the cover hides the band's rim as well as the walls beside the road do.
+## What the rockfall across the far end of a closed exit road ("exit_woods" on the desert lands) stands in the
+## ground model (tiles): its boulders are wider and taller than this, so the cover hides the band's rim as well as
+## the walls beside the road do. Woods are never counted on (world_landscape.gd _exit_cover).
 const EDGE_COVER := 3.5
 ## The ground of the outdoor map now standing as the camera reads it (tiles): the edge band copies its border tiles
 ## outward (terrain_mesh.gd _i clamps every margin tile to the nearest border tile), so this grid holds each tile's
-## height with Terrain.MARGIN tiles of that copy on every side. The south rim list is kept for the bottom edge.
-## Kept from the map dictionary they were taken from (_rim_src).
+## height with Terrain.MARGIN tiles of that copy on every side. A cell is only read when a ray reaches it (NAN until
+## then), so a big map pays just for the ground the camera looks across. The south rim list is kept for the bottom
+## edge. Kept from the map dictionary they were taken from (_rim_src).
 var _rim_src: Dictionary = {}
 var _rim_s := PackedFloat32Array()
 var _band := PackedFloat32Array()
@@ -368,11 +369,17 @@ func _rim_ground(p: Vector2i) -> float:
 
 ## Takes the ground heights of the outdoor map now standing and its edge band, once its ground is laid (_lifts,
 ## world_landscape.gd _build_terrain). The band repeats the border tiles outward (terrain_mesh.gd _i), so each margin
-## tile stands as high as the border tile it copies. Where a map closes an exit road with cover ("exit_woods"), the
-## cover stands in the grid too, at the depths it is planted: the view may pass over the open road up to it, as it
-## may pass up a canyon, but never beyond it.
+## tile stands as high as the border tile it copies (see _band_at). Where a map closes an exit road with a rockfall
+## ("exit_woods"), the boulders stand in the grid too, at the cells they fill: the view may pass over the open road up
+## to them, as it may pass up a canyon, but never beyond.
 func _cache_rims() -> void:
-	if is_same(_rim_src, map) or _lifts.is_empty():
+	if is_same(_rim_src, map):
+		return
+	if _lifts.is_empty():
+		# the ground is not laid yet: take the heights again next frame, and trust none until then
+		_rim_src = {}
+		_rim_s = PackedFloat32Array()
+		_band = PackedFloat32Array()
 		return
 	_rim_src = map
 	var w: int = map["w"]
@@ -381,10 +388,7 @@ func _cache_rims() -> void:
 	_band_w = w + m * 2
 	_band_h = h + m * 2
 	_band.resize(_band_w * _band_h)
-	for z in _band_h:
-		var tz := z - m
-		for x in _band_w:
-			_band[x + z * _band_w] = _rim_ground(Vector2i(clampi(x - m, 0, w - 1), clampi(tz, 0, h - 1)))
+	_band.fill(NAN)
 	# the south rim across the columns the bottom edge fans over (the lowest of each border tile and those beside it)
 	_rim_s.resize(w)
 	for x in w:
@@ -392,17 +396,10 @@ func _cache_rims() -> void:
 		for dx: int in [-1, 0, 1]:
 			var cx := clampi(x + dx, 0, w - 1)
 			_rim_s[x] = minf(_rim_s[x], _rim_ground(Vector2i(cx, h - 1)))
-	var cover: Dictionary = map.get("exit_woods", {})
-	for side: String in cover:
-		var span: Array = cover[side]
-		for pt: Vector2i in map.get("openings", {}).get(side, []):
-			for depth in range(int(span[0]), int(span[1]) + 1):
-				for d: int in [-1, 0, 1]:
-					match side:
-						"north": _cover_at(pt.x + d, -depth)
-						"south": _cover_at(pt.x + d, h - 1 + depth)
-						"west": _cover_at(-depth, pt.y + d)
-						"east": _cover_at(w - 1 + depth, pt.y + d)
+	# a closed exit road's rockfall (world_landscape.gd _exit_cover) is solid cover the camera can count on
+	var solid: Dictionary = _exit_cover()["solid"]
+	for cell: Vector2i in solid:
+		_cover_at(cell.x, cell.y)
 
 
 ## Raises the band grid at band tile (x, z) to at least the cover's height (tiles).
@@ -411,17 +408,22 @@ func _cover_at(x: int, z: int) -> void:
 	if x < -m or z < -m or x >= _band_w - m or z >= _band_h - m:
 		return
 	var i := x + m + (z + m) * _band_w
-	_band[i] = maxf(_band[i], EDGE_COVER)
+	_band[i] = EDGE_COVER if is_nan(_band[i]) else maxf(_band[i], EDGE_COVER)
 
 
-## The ground height in the band at world point (x, z) (tiles).
+## The ground height in the band at world point (x, z) (tiles), read the first time a ray reaches the cell.
 func _band_at(x: float, z: float) -> float:
 	if _band.is_empty():
 		return 0.0
 	var m: int = Terrain.MARGIN
-	var tx := clampi(floori(x), -m, _band_w - m - 1) + m
-	var tz := clampi(floori(z), -m, _band_h - m - 1) + m
-	return _band[tx + tz * _band_w]
+	var tx := clampi(floori(x), -m, _band_w - m - 1)
+	var tz := clampi(floori(z), -m, _band_h - m - 1)
+	var i := tx + m + (tz + m) * _band_w
+	var g := _band[i]
+	if is_nan(g):
+		g = _rim_ground(Vector2i(clampi(tx, 0, _band_w - m * 2 - 1), clampi(tz, 0, _band_h - m * 2 - 1)))
+		_band[i] = g
+	return g
 
 
 ## True if a ray off the top edge of the screen is hidden by the ground before it has gone `dist` tiles north of the
@@ -452,6 +454,8 @@ func _ray_hidden(cx: float, cy: float, cz: float, s: float, slope: float, dist: 
 ## look point settles at the centre and that limit, and the ring's cliffs and trees behind the band close the
 ## corners.
 func _clamp_follow(raw: Vector3, w: float, h: float) -> Vector2:
+	if _rim_s.is_empty():
+		return Vector2(clampf(raw.x, 0.0, w), clampf(raw.z, 0.0, h))
 	var pitch := atan2(CAM_OFFSET.y - CAM_LOOK_Y, CAM_OFFSET.z)
 	var sp := sin(pitch)
 	var cp := cos(pitch)
@@ -481,10 +485,12 @@ func _clamp_follow(raw: Vector3, w: float, h: float) -> Vector2:
 	var min_x := inset
 	var max_x := w - inset
 	for _pass in RAY_PASSES:
+		var was_z := min_z
+		var was_x := min_x
+		var was_w := max_x
 		var tx := clampf(raw.x, min_x, max_x) if min_x <= max_x else w * 0.5
 		var max_z := maxf(base, minf(min_z, south_stop))
 		var tz := clampf(raw.z, minf(min_z, max_z), max_z)
-		var changed := false
 		var cz := tz + CAM_OFFSET.z
 		# north: every column of the clear line z = -EDGE_CLEAR the top edge spans, its ray from the camera
 		var dist := cz + EDGE_CLEAR
@@ -498,10 +504,7 @@ func _clamp_follow(raw: Vector3, w: float, h: float) -> Vector2:
 			var s := (ex - tx) / dist
 			if absf(s) > fan or _ray_hidden(tx, eye, cz, s, slope, dist):
 				continue
-			var want := minf(tz + (top_y - rim + RAY_PAD) / slope, south_stop)
-			if want > min_z + 0.001:
-				min_z = want
-				changed = true
+			min_z = maxf(min_z, minf(tz + (top_y - rim + RAY_PAD) / slope, south_stop))
 		# west and east: the rows the top corner's ray crosses x = -EDGE_CLEAR / w + EDGE_CLEAR at, north of it
 		var crowded := min_x > max_x
 		for side: int in [-1, 1]:
@@ -510,7 +513,8 @@ func _clamp_follow(raw: Vector3, w: float, h: float) -> Vector2:
 				continue
 			var z_top := cz - absf(clear_x - tx) / fan
 			for r in range(floori(z_top), int(-EDGE_CLEAR) + 1):
-				var ez: float = maxf(r + 0.5, -EDGE_CLEAR + 0.01)
+				# (the ray crossing at the row's south edge is the highest one that leaves over that row's rim)
+				var ez := r + 0.99
 				var d := cz - ez
 				var s := (clear_x - tx) / d if d > 0.0 else 2.0 * fan
 				if absf(s) > fan:
@@ -521,21 +525,12 @@ func _clamp_follow(raw: Vector3, w: float, h: float) -> Vector2:
 					continue
 				if crowded:
 					# (the view fans past both sides: only backing south can hide the corner)
-					var want := minf(tz + (y - rim + RAY_PAD) / slope, south_stop)
-					if want > min_z + 0.001:
-						min_z = want
-						changed = true
+					min_z = maxf(min_z, minf(tz + (y - rim + RAY_PAD) / slope, south_stop))
 				elif side < 0:
-					var want_x := tx + (y - rim + RAY_PAD) * (-s) / slope
-					if want_x > min_x + 0.001:
-						min_x = want_x
-						changed = true
+					min_x = maxf(min_x, tx + (y - rim + RAY_PAD) * (-s) / slope)
 				else:
-					var want_x := tx - (y - rim + RAY_PAD) * s / slope
-					if want_x < max_x - 0.001:
-						max_x = want_x
-						changed = true
-		if not changed:
+					max_x = minf(max_x, tx - (y - rim + RAY_PAD) * s / slope)
+		if min_z <= was_z + 0.001 and min_x <= was_x + 0.001 and max_x >= was_w - 0.001:
 			break
 	var tx := clampf(raw.x, min_x, max_x) if min_x <= max_x else w * 0.5
 	var max_z := maxf(base, minf(min_z, south_stop))
