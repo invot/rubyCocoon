@@ -817,6 +817,8 @@ func can_enter(world, b: Dictionary) -> bool:
 						return false
 					await say(["You turn Deputy Rusk's key in the padlock, and the chain rattles loose."])
 					GameState.set_flag("well_unlocked")
+					# off come the boards, should the player stay up top
+					get_tree().call_group("locked_well", "set_mesh", load("res://scripts/gfx/well_model.gd").mesh("town"))
 					GameState.remove_item("town_well_key")
 				# once Dale's lesson has the spring running again, the well is full, but the ladder still hangs down its side
 				# (docs/dustwell-water-arc.md)

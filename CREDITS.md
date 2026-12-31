@@ -158,12 +158,6 @@ upholstery) over a wood grain and cloth weave of our own.
   `tools/import/import_iron_cage.gd` into `assets/props/iron_cage.res`). *Changes made:* its base and 36 bars merged into
   one mesh; only the colour texture kept, at 512 px and smoothed for the game's painted look (no normal or metal
   maps); tinted darker in the film.
-- **Well** by VitSh (https://sketchfab.com/VitSh), licensed under
-  [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/),
-  https://sketchfab.com/3d-models/well-016743c084c24cde9b40f18d44d60e25, supplied as `psx/town_well/well.glb`
-  (Dustwell's town well, baked by `tools/import/import_dustwell_church.gd` into `assets/props/town_well.res`). *Changes
-  made:* merged into one mesh two tiles across; its palette texture enlarged by whole pixels and smoothed, and the
-  shaft's green floor painted dark for the dry well.
 - **JBL+Speakers STANDING TRIPOD**, **LIGHTING RIGG 8 METER CENTER** and **LIGHT BAR 10METER GANTUNG WSDESIGN** by
   eventdesignws (https://sketchfab.com/eventdesignws), licensed under [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/),
   https://sketchfab.com/3d-models/jblspeakers-standing-tripod-bc525345c2774620bd507c8f02794245,

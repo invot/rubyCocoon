@@ -181,6 +181,10 @@ static func _tower(k: VBld.Kit, c: Vector3, base: float, top: float, low: bool, 
 static func prop(name: String) -> Mesh:
 	if _props.has(name):
 		return _props[name]
+	# (the well is the game's shared one, well_model.gd, its ring shrunk to sit inside a tile)
+	if name == "adobe_well":
+		_props[name] = _small_well()
+		return _props[name]
 	var k := VBld.Kit.new()
 	k.soft = true
 	match name:
@@ -188,12 +192,24 @@ static func prop(name: String) -> Mesh:
 			_stall(k)
 		"adobe_jars":
 			_jars(k)
-		"adobe_well":
-			_well(k)
 		_:
 			return null
 	_props[name] = k.mesh()
 	return _props[name]
+
+
+static func _small_well() -> ArrayMesh:
+	var full: ArrayMesh = load("res://scripts/gfx/well_model.gd").mesh("adobe")
+	var small := ArrayMesh.new()
+	for s in full.get_surface_count():
+		var arrays := full.surface_get_arrays(s)
+		var v: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		for i in v.size():
+			v[i] *= 0.58
+		arrays[Mesh.ARRAY_VERTEX] = v
+		small.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+		small.surface_set_material(s, full.surface_get_material(s))
+	return small
 
 
 ## A market stall: a plank counter on mud legs, four poles and a striped cloth awning, baskets of fruit on the counter.
@@ -226,20 +242,6 @@ static func _jars(k: VBld.Kit) -> void:
 		VBld._column(k, "color", c + Vector3.UP * hh * 0.7, r * 0.55, hh * 0.22, 16, col.darkened(0.05))
 		VBld._column(k, "color", c + Vector3.UP * hh * 0.92, r * 0.7, hh * 0.08, 16, col.lightened(0.1))
 		VBld._column(k, "color", c + Vector3.UP * hh, r * 0.48, 0.006, 14, Color("#3a2418"))
-
-
-## A round stone well: a low wall of plastered stone, a timber frame over it with a roller, a rope and a bucket.
-static func _well(k: VBld.Kit) -> void:
-	var wood := Color("#7a4e30")
-	VBld._column(k, "adobe", Vector3(0, 0, 0), 0.42, 0.62, 14, COPING.darkened(0.05))
-	VBld._column(k, "adobe", Vector3(0, 0.62, 0), 0.45, 0.08, 14, COPING)
-	k.box("color", Vector3(0, 0.6, 0), Vector3(0.62, 0.01, 0.62), Color("#22303a"))
-	for sx in [-0.4, 0.4]:
-		k.box("planks", Vector3(sx, 0.95, 0), Vector3(0.08, 1.3, 0.08), wood)
-	k.box("planks", Vector3(0, 1.5, 0), Vector3(0.92, 0.08, 0.1), wood)
-	k.box("planks", Vector3(0, 1.32, 0), Vector3(0.6, 0.08, 0.08), wood.lightened(0.1))
-	k.box("color", Vector3(0.05, 1.08, 0), Vector3(0.02, 0.44, 0.02), Color("#c8b088"))
-	VBld._column(k, "planks", Vector3(0.05, 0.74, 0), 0.08, 0.13, 8, wood.lightened(0.15))
 
 
 # ================================================================ the town's buildings

@@ -285,8 +285,8 @@ func dance() -> void:
 	check(main.music_for("dustwell#5@6") == "saloon_contract", "the concert hall keeps Rosa's song while the band owes her")
 	await main._go("dustwell", Vector2i(23, 4))
 	main.world.frozen = true
-	var wet_well: bool = main.world.map["buildings"][7].get("well_full", false)
-	check(wet_well and not GameState.flag("river_restored"), "the full well and dry river are separate states")
+	var wet_well: bool = GameState.flag("well_restored")
+	check(wet_well and not GameState.flag("river_restored"), "the restored well and dry river are separate states")
 	check(main.world.map["exits"].values().all(func(ex): return ex["to"] != "route4"), "boarding is the only way north")
 	await _tides_lesson()
 	# the rock shelf at the lake's south end (river_lip), which only answers once the Dustwell Well runs again

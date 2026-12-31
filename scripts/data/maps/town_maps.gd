@@ -501,6 +501,9 @@ const MAPS := {
 		"backdrop_boulders": false,
 		"outskirt_houses": [],
 		"palm_groves": [[47, 1, 29, 27]],
+		# the north road out runs on into a rockfall in the edge band (world_landscape.gd _build_backdrop), so its
+		# far end stays hidden and the camera can pan up to the north edge (world_characters.gd _clamp_follow)
+		"exit_woods": {"north": [5, 13]},
 		# keeps the saved interiors of the first town (Center, two houses, apothecary, fortune teller) where they were
 		# (then the well and the church)
 		"building_order": [[25, 2], [2, 2], [8, 2], [38, 2], [43, 2], [14, 2], [32, 2], [6, 11], [37, 14], [49, 14], [58, 16], [69, 15],
@@ -573,9 +576,9 @@ const MAPS := {
 			"#.....................,,.....................................................#",
 			"######################,,######################################################",
 		],
-		# High sandstone rims frame Main Street and the far sides. A three-unit cliff separates the upper backstreet from the cottage yards.
+		# High sandstone rims frame Main Street, the backstreet and the far sides. A three-unit cliff separates the upper backstreet from the cottage yards.
 		"heights": [
-			"777777776666666677777700777777778888888877777777733333333333333333333333333356",
+			"777777776666666677777700777777778888888877777777777777777777777777777777777777",
 			"333333333333333333333/00\\3333333\\444444/333333333333333333333333333333333333\\6",
 			"630000000000000000000000000000000000000000000000\\33333333333333333333333333337",
 			"630000000000000000000000000000000000000000000000033333333333333333333333333337",

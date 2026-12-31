@@ -316,25 +316,40 @@ func _build_camera() -> void:
 	cam.current = true
 
 
-## The gap kept between the follow camera's view and the outer rim of the edge band (tiles).
+## How far past the map's edge the follow camera's view may reach (tiles): the edge band runs Terrain.MARGIN tiles
+## past it, so the last tiles of the band stay out of sight.
 const EDGE_CLEAR := 14.0
 ## How far the band's lava surface and rock chasms lie below a tile's level (tiles): terrain_mesh.gd _liquid_mesh y0
 ## for lava, world_landscape.gd _build_terrain for a chasm's top.
 const LAVA_DROP := 0.16
 const CHASM_DROP := 1.6
-## The rim heights of the outdoor map now standing (tiles): the ground the edge band copies beyond its north and south
-## rows and its west and east columns, in map order. Kept from the map dictionary they were taken from (_rim_src).
+## The look point stays over the map's own tiles (tiles): it may pan right up to a border while the view stays hidden.
+const LOOK_INSET := 0.5
+## A top-edge ray counts as hidden only once it has sunk this far under the ground it meets (tiles).
+const RAY_SINK := 0.06
+## How much further than the bare need the look point is moved (tiles), so the next pass's ray lands well under it.
+const RAY_PAD := 0.08
+## How often the clamp adjusts its look point at most (it settles in one or two passes on open ground).
+const RAY_PASSES := 16
+## What the cover across the far end of a closed exit road ("exit_woods": a wood, or sandstone boulders in the desert)
+## stands in the ground model (tiles): higher than any ray from the town's ground can pass through the opening, so
+## the cover hides the band's rim as well as the walls beside the road do.
+const EDGE_COVER := 3.5
+## The ground of the outdoor map now standing as the camera reads it (tiles): the edge band copies its border tiles
+## outward (terrain_mesh.gd _i clamps every margin tile to the nearest border tile), so this grid holds each tile's
+## height with Terrain.MARGIN tiles of that copy on every side. The south rim list is kept for the bottom edge.
+## Kept from the map dictionary they were taken from (_rim_src).
 var _rim_src: Dictionary = {}
-var _rim_n := PackedFloat32Array()
 var _rim_s := PackedFloat32Array()
-var _rim_w := PackedFloat32Array()
-var _rim_e := PackedFloat32Array()
+var _band := PackedFloat32Array()
+var _band_w := 0
+var _band_h := 0
 
 
 ## How high the ground beside tile p stands (tiles), as the edge band draws it: the tile's level and grass pillow
 ## (_lift in world.gd), with the band's water surfaces (terrain_mesh.gd _liquid_mesh, Shoreline.WATER_Y below the
 ## level), lava beds and rock chasms as low as they are drawn. Bridges count as water even where planks cover them:
-## lower ground only holds the camera back a little more.
+## lower ground only lets the view reach a little further.
 func _rim_ground(p: Vector2i) -> float:
 	var g := _lift(p)
 	match MapGen.get_t(map, p.x, p.y):
@@ -351,60 +366,92 @@ func _rim_ground(p: Vector2i) -> float:
 	return g
 
 
-## Takes the rim heights of the outdoor map now standing, once its ground is laid (_lifts, world_landscape.gd
-## _build_terrain). The band repeats the border tiles outward (terrain_mesh.gd _i clamps every margin tile to the
-## nearest border tile), so a rim is the lowest of the border tile and those beside it: the corners of its margin copy
-## sample them too. The west and east rims keep the lowest of their row and every row north of it, since a top-edge
-## ray just inside the corner crosses their border further north than the corner ray does.
+## Takes the ground heights of the outdoor map now standing and its edge band, once its ground is laid (_lifts,
+## world_landscape.gd _build_terrain). The band repeats the border tiles outward (terrain_mesh.gd _i), so each margin
+## tile stands as high as the border tile it copies. Where a map closes an exit road with cover ("exit_woods"), the
+## cover stands in the grid too, at the depths it is planted: the view may pass over the open road up to it, as it
+## may pass up a canyon, but never beyond it.
 func _cache_rims() -> void:
 	if is_same(_rim_src, map) or _lifts.is_empty():
 		return
 	_rim_src = map
 	var w: int = map["w"]
 	var h: int = map["h"]
-	_rim_n.resize(w)
+	var m: int = Terrain.MARGIN
+	_band_w = w + m * 2
+	_band_h = h + m * 2
+	_band.resize(_band_w * _band_h)
+	for z in _band_h:
+		var tz := z - m
+		for x in _band_w:
+			_band[x + z * _band_w] = _rim_ground(Vector2i(clampi(x - m, 0, w - 1), clampi(tz, 0, h - 1)))
+	# the south rim across the columns the bottom edge fans over (the lowest of each border tile and those beside it)
 	_rim_s.resize(w)
-	_rim_w.resize(h)
-	_rim_e.resize(h)
 	for x in w:
-		_rim_n[x] = INF
 		_rim_s[x] = INF
 		for dx: int in [-1, 0, 1]:
 			var cx := clampi(x + dx, 0, w - 1)
-			_rim_n[x] = minf(_rim_n[x], _rim_ground(Vector2i(cx, 0)))
 			_rim_s[x] = minf(_rim_s[x], _rim_ground(Vector2i(cx, h - 1)))
-	for y in h:
-		_rim_w[y] = INF
-		_rim_e[y] = INF
-		for dy: int in [-1, 0, 1]:
-			var cy := clampi(y + dy, 0, h - 1)
-			_rim_w[y] = minf(_rim_w[y], _rim_ground(Vector2i(0, cy)))
-			_rim_e[y] = minf(_rim_e[y], _rim_ground(Vector2i(w - 1, cy)))
-		if y > 0:
-			_rim_w[y] = minf(_rim_w[y], _rim_w[y - 1])
-			_rim_e[y] = minf(_rim_e[y], _rim_e[y - 1])
+	var cover: Dictionary = map.get("exit_woods", {})
+	for side: String in cover:
+		var span: Array = cover[side]
+		for pt: Vector2i in map.get("openings", {}).get(side, []):
+			for depth in range(int(span[0]), int(span[1]) + 1):
+				for d: int in [-1, 0, 1]:
+					match side:
+						"north": _cover_at(pt.x + d, -depth)
+						"south": _cover_at(pt.x + d, h - 1 + depth)
+						"west": _cover_at(-depth, pt.y + d)
+						"east": _cover_at(w - 1 + depth, pt.y + d)
 
 
-## One end of a rim height list, or level ground when the rims are not taken yet.
-func _rim_at(rims: PackedFloat32Array, i: int) -> float:
-	return 0.0 if rims.is_empty() else rims[clampi(i, 0, rims.size() - 1)]
+## Raises the band grid at band tile (x, z) to at least the cover's height (tiles).
+func _cover_at(x: int, z: int) -> void:
+	var m: int = Terrain.MARGIN
+	if x < -m or z < -m or x >= _band_w - m or z >= _band_h - m:
+		return
+	var i := x + m + (z + m) * _band_w
+	_band[i] = maxf(_band[i], EDGE_COVER)
 
 
-## Where the follow camera's look point (raw) must stand so the top edge of the screen never sees past the edge band's
-## outer rim (EDGE_CLEAR tiles inside it) on the north, west or east side. The camera stands CAM_OFFSET above the look
-## point, looks down at the point CAM_LOOK_Y above it through the 36 degree follow lens (_aim_camera): a ray off the
-## top of the screen falls 0.187 tiles per tile north whatever its sideways fan, so higher ground lifts the whole view
-## and looks further over a low rim. The look point is pulled further from that border by how far the screen's shape
-## fans sideways at the distance the top corners need to land: the north row is checked across the whole span the top
-## edge reaches, the west and east rims where the top corner's ray crosses them (and north of that row). A high hero
-## looking over a low rim backs the camera away from that border instead, even past the map's far edge, as far as the
-## bottom edge of the screen can still land inside the band behind: the old stop of 2.5 tiles short of the map only
-## gives way that far. Where the view is wider or deeper than the whole map and its band, as on Valkoog's pyramid top,
-## the camera stops at that limit and the ring's cliffs and trees behind the band close the corners. Never into the 7
-## tile margin of a map too small to hold it.
+## The ground height in the band at world point (x, z) (tiles).
+func _band_at(x: float, z: float) -> float:
+	if _band.is_empty():
+		return 0.0
+	var m: int = Terrain.MARGIN
+	var tx := clampi(floori(x), -m, _band_w - m - 1) + m
+	var tz := clampi(floori(z), -m, _band_h - m - 1) + m
+	return _band[tx + tz * _band_w]
+
+
+## True if a ray off the top edge of the screen is hidden by the ground before it has gone `dist` tiles north of the
+## camera at (cx, cy, cz): it falls `slope` per tile north and drifts `s` sideways. The ground counts only once the
+## ray has sunk RAY_SINK under it, so a ray that only grazes a cliff top is treated as one that still sees past it.
+func _ray_hidden(cx: float, cy: float, cz: float, s: float, slope: float, dist: float) -> bool:
+	var d := 0.5
+	while d < dist:
+		if cy - slope * d <= _band_at(cx + s * d, cz - d) - RAY_SINK:
+			return true
+		d += 0.5
+	return false
+
+
+## Where the follow camera's look point (raw) may stand so the top edge of the screen never sees past the edge band's
+## outer rim on the north, west or east side. The camera stands CAM_OFFSET above the look point, looks down at the
+## point CAM_LOOK_Y above it through the 36 degree follow lens (_aim_camera): a ray off the top of the screen falls
+## `slope` (0.187) tiles per tile north and fans `fan` sideways (times the screen's shape). The look point may pan
+## right up to the map's border (LOOK_INSET), wherever the high ground around the border, the cliffs beside a road or
+## the cover at the end of a closed exit road really stands in the way: each column of the rim the top edge can
+## reach is followed back along its ray, so a low gap in the rim that is hidden behind a taller cliff (Dustwell's
+## north road between its rock walls) no longer holds the whole view back. Only a ray that reaches the clear edge
+## EDGE_CLEAR tiles past the map still above the ground pulls the look point: south for a gap on the north rim, and
+## away from the low side for a gap the top corner's ray finds past the west or east rim. A high hero looking over a
+## low rim backs the camera away from that border instead, even past the map's far edge, as far as the bottom edge
+## of the screen can still land inside the band behind: the old stop of 2.5 tiles short of the map only gives way
+## that far. Where the view is wider or deeper than the whole map and its band, as on Valkoog's pyramid top, the
+## look point settles at the centre and that limit, and the ring's cliffs and trees behind the band close the
+## corners.
 func _clamp_follow(raw: Vector3, w: float, h: float) -> Vector2:
-	if OS.has_environment("CAM_DEBUG_FREE"):
-		return Vector2(clampf(raw.x, 0.5, w - 0.5), clampf(raw.z, 0.5, h - 0.5))
 	var pitch := atan2(CAM_OFFSET.y - CAM_LOOK_Y, CAM_OFFSET.z)
 	var sp := sin(pitch)
 	var cp := cos(pitch)
@@ -418,40 +465,81 @@ func _clamp_follow(raw: Vector3, w: float, h: float) -> Vector2:
 	var back := (sp + t * cp) / (cp - t * sp)
 	var back_fan := t * wide / (cp - t * sp)
 	var eye := raw.y + CAM_OFFSET.y
-	var edge_x := minf(7.0, w * 0.5)
-	var tx := clampf(raw.x, edge_x, w - edge_x)
-	var tz := maxf(raw.z, 7.0)
+	var inset := minf(LOOK_INSET, w * 0.5)
+	# where the look point rests on open ground: 2.5 tiles short of the map's south edge
 	var base := maxf(h - 2.5, h * 0.5)
-	for _pass in 8:
-		var from_x := tx
-		var from_z := tz
-		# north: the columns of the north rim the top edge can reach by z = -EDGE_CLEAR
-		var reach := fan * (tz + CAM_OFFSET.z + EDGE_CLEAR)
-		var lo := floori(tx - reach)
-		var hi := floori(tx + reach)
-		var rim_n := INF
-		for c in range(lo, hi + 1):
-			rim_n = minf(rim_n, _rim_at(_rim_n, c))
-		var north := maxf(7.0, (eye - rim_n) / slope - CAM_OFFSET.z - EDGE_CLEAR)
-		# south: the bottom edge must land by z = h + EDGE_CLEAR, across the columns it fans over there; the look point
-		# only leaves the base stop 2.5 tiles short of the map when the north's need pulls it further
-		var pad := ceili(back_fan * maxf(0.0, eye + 2.0))
-		var rim_s := INF
-		for c in range(floori(tx) - pad, floori(tx) + pad + 1):
-			rim_s = minf(rim_s, _rim_at(_rim_s, c))
-		var limit := h + EDGE_CLEAR - CAM_OFFSET.z + (eye - rim_s) / back
-		var south := maxf(base, minf(north, limit))
-		tz = clampf(tz, minf(north, south), south)
-		# west and east: the column each top corner's ray crosses x = -EDGE_CLEAR / w + EDGE_CLEAR at
-		var row_w := clampi(floori(tz + CAM_OFFSET.z - (tx + EDGE_CLEAR) / fan), 0, _rim_w.size() - 1)
-		var west := maxf(7.0, (eye - _rim_at(_rim_w, row_w)) * fan / slope - EDGE_CLEAR)
-		var row_e := clampi(floori(tz + CAM_OFFSET.z - (w + EDGE_CLEAR - tx) / fan), 0, _rim_e.size() - 1)
-		var east := maxf(7.0, (eye - _rim_at(_rim_e, row_e)) * fan / slope - EDGE_CLEAR)
-		tx = w * 0.5 if west > w - east else clampf(tx, minf(west, w * 0.5), maxf(w - east, w * 0.5))
-		tx = clampf(tx, edge_x, w - edge_x)
-		if absf(tx - from_x) < 0.01 and absf(tz - from_z) < 0.01:
+	# south: the bottom edge must land by z = h + EDGE_CLEAR, across the columns it fans over there; the look point
+	# only leaves the base stop when the north's need pulls it further, and never past this stop
+	var pad := ceili(back_fan * maxf(0.0, eye + 2.0))
+	var pad_x := clampf(raw.x, inset, w - inset)
+	var rim_s := INF
+	for c in range(floori(pad_x) - pad, floori(pad_x) + pad + 1):
+		rim_s = minf(rim_s, _rim_s[clampi(c, 0, int(w) - 1)])
+	var south_stop := h + EDGE_CLEAR - CAM_OFFSET.z + (eye - rim_s) / back
+	# the bounds the look point has to keep to so far: north of min_z, east of min_x, west of max_x
+	var min_z := inset
+	var min_x := inset
+	var max_x := w - inset
+	for _pass in RAY_PASSES:
+		var tx := clampf(raw.x, min_x, max_x) if min_x <= max_x else w * 0.5
+		var max_z := maxf(base, minf(min_z, south_stop))
+		var tz := clampf(raw.z, minf(min_z, max_z), max_z)
+		var changed := false
+		var cz := tz + CAM_OFFSET.z
+		# north: every column of the clear line z = -EDGE_CLEAR the top edge spans, its ray from the camera
+		var dist := cz + EDGE_CLEAR
+		var reach := fan * dist
+		var top_y := eye - slope * dist
+		for c in range(floori(tx - reach), floori(tx + reach) + 1):
+			var ex := c + 0.5
+			var rim := _band_at(ex, -EDGE_CLEAR + 0.01)
+			if top_y <= rim - RAY_SINK:
+				continue
+			var s := (ex - tx) / dist
+			if absf(s) > fan or _ray_hidden(tx, eye, cz, s, slope, dist):
+				continue
+			var want := minf(tz + (top_y - rim + RAY_PAD) / slope, south_stop)
+			if want > min_z + 0.001:
+				min_z = want
+				changed = true
+		# west and east: the rows the top corner's ray crosses x = -EDGE_CLEAR / w + EDGE_CLEAR at, north of it
+		var crowded := min_x > max_x
+		for side: int in [-1, 1]:
+			var clear_x := -EDGE_CLEAR if side < 0 else w + EDGE_CLEAR
+			if absf(clear_x - tx) >= reach:
+				continue
+			var z_top := cz - absf(clear_x - tx) / fan
+			for r in range(floori(z_top), int(-EDGE_CLEAR) + 1):
+				var ez: float = maxf(r + 0.5, -EDGE_CLEAR + 0.01)
+				var d := cz - ez
+				var s := (clear_x - tx) / d if d > 0.0 else 2.0 * fan
+				if absf(s) > fan:
+					continue
+				var y := eye - slope * d
+				var rim := _band_at(clear_x - side * 0.01, ez)
+				if y <= rim - RAY_SINK or _ray_hidden(tx, eye, cz, s, slope, d):
+					continue
+				if crowded:
+					# (the view fans past both sides: only backing south can hide the corner)
+					var want := minf(tz + (y - rim + RAY_PAD) / slope, south_stop)
+					if want > min_z + 0.001:
+						min_z = want
+						changed = true
+				elif side < 0:
+					var want_x := tx + (y - rim + RAY_PAD) * (-s) / slope
+					if want_x > min_x + 0.001:
+						min_x = want_x
+						changed = true
+				else:
+					var want_x := tx - (y - rim + RAY_PAD) * s / slope
+					if want_x < max_x - 0.001:
+						max_x = want_x
+						changed = true
+		if not changed:
 			break
-	return Vector2(tx, tz)
+	var tx := clampf(raw.x, min_x, max_x) if min_x <= max_x else w * 0.5
+	var max_z := maxf(base, minf(min_z, south_stop))
+	return Vector2(tx, clampf(raw.z, minf(min_z, max_z), max_z))
 
 
 func _place_camera(instant := false) -> void:
@@ -478,10 +566,10 @@ func _place_camera(instant := false) -> void:
 			off *= _stage_pull(w, h, t)
 		_aim_camera(t + off, off, 0.15, instant)
 		return
-	# The camera stops short of the edge band's outer rim, whatever the screen's shape and the ground's height: its
-	# view stays within EDGE_CLEAR tiles past the map on every side, so the band (world_landscape.gd RING,
-	# terrain_mesh.gd MARGIN) always fills the screen. Near an edge the player walks off-centre (even off the screen)
-	# instead of the view passing the band.
+	# The camera keeps the edge band's outer rim out of sight, whatever the screen's shape and the ground's height: its
+	# view never reaches past EDGE_CLEAR tiles beyond the map, so the band (world_landscape.gd RING, terrain_mesh.gd
+	# MARGIN) always fills the screen. Up to there the look point pans towards the map's edge wherever the ground hides
+	# the rim; near an open edge it stops short, and the player walks off-centre (even off the screen) instead.
 	_cache_rims()
 	var stop := _clamp_follow(t, w, h)
 	t.x = stop.x

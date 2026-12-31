@@ -725,41 +725,13 @@ static func _box(parent: Node3D, size: Vector3, at: Vector3, colour: Color) -> v
 	parent.add_child(mi)
 
 
-## A stone well mouth: a ring of blocks, a black drop, and a bucket on the rim.
+## The church's well mouth (well_model.gd), shrunk to its tile: cut stone, worn steps going down inside.
 static func _well_node() -> Node3D:
 	var root := Node3D.new()
-	var stone := Color("#8e877a")
-	for i in 8:
-		var a := TAU * i / 8.0
-		var mi := MeshInstance3D.new()
-		var bm := BoxMesh.new()
-		bm.size = Vector3(0.3, 0.5, 0.42)
-		mi.mesh = bm
-		mi.material_override = _mat(stone)
-		mi.position = Vector3(cos(a) * 0.45, 0.25, sin(a) * 0.45)
-		mi.rotation.y = -a
-		root.add_child(mi)
-	var hole := MeshInstance3D.new()
-	var disc := CylinderMesh.new()
-	disc.top_radius = 0.32
-	disc.bottom_radius = 0.32
-	disc.height = 0.04
-	hole.mesh = disc
-	hole.material_override = _mat(Color("#0c0a10"))
-	hole.position.y = 0.03
-	root.add_child(hole)
-	_box(root, Vector3(0.4, 0.05, 0.05), Vector3(0, 1.6, 0), Color("#6a5238"))
-	for x in [-0.2, 0.2]:
-		_box(root, Vector3(0.06, 1.6, 0.06), Vector3(x, 0.8, 0), Color("#6a5238"))
-	var bucket := MeshInstance3D.new()
-	var cm := CylinderMesh.new()
-	cm.top_radius = 0.14
-	cm.bottom_radius = 0.11
-	cm.height = 0.24
-	bucket.mesh = cm
-	bucket.material_override = _mat(Color("#7a5636"))
-	bucket.position = Vector3(0.3, 0.14, 0.3)
-	root.add_child(bucket)
+	var mi := MeshInstance3D.new()
+	mi.mesh = load("res://scripts/gfx/well_model.gd").mesh("church")
+	mi.scale = Vector3.ONE * 0.62
+	root.add_child(mi)
 	return root
 
 

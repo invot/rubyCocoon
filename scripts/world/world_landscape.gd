@@ -530,7 +530,11 @@ func _build_backdrop() -> void:
 					var along := tx if side in ["north", "south"] else tz
 					if depth >= int(span[0]) and depth <= int(span[1]) and wood_cols.get(side, {}).has(along):
 						var cw := Vector3(tx + 0.5 + rng.randf_range(-0.22, 0.22), _lift(Vector2i(tx, tz)), tz + 0.5 + rng.randf_range(-0.22, 0.22))
-						_ring_tree(by_wood, trees, cw, rng, 2.6, 4.2, depth <= 2)
+						if biome.has("boulders"):
+							# (the desert lands: fallen sandstone boulders pile up across the road, growing further out)
+							_boulder(by_wood, cw, rng, 4.0 + depth * 0.15, 5.0 + depth * 0.2, depth <= 2)
+						else:
+							_ring_tree(by_wood, trees, cw, rng, 2.6, 4.2, depth <= 2)
 						continue
 			if edge in [MapGen.WATER, MapGen.LAVA, MapGen.BRIDGE]:
 				continue

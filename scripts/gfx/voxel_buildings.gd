@@ -506,7 +506,7 @@ static func build(b: Dictionary, style_name: String) -> Node3D:
 	match shop:
 		"hideout" when b.get("well", false):
 			# Dustwell's well (docs/dustwell-water-arc.md): its way in is the climb down into the beavers' cave
-			_well(node, w, d, bool(b.get("well_full", false)))
+			_well(node, w, d, bool(b.get("well_locked", false)), "adobe" if style_name == "adobe" else "town")
 		"hideout" when b.get("cliff_cave", false):
 			_cliff_cave_recess(node, door_lx, -d * 0.5)
 		"hideout":
@@ -1769,31 +1769,14 @@ static func _pack_cathedral(node: Node3D, w: float, d: float, door_lx: float, lo
 	node.add_child(km)
 
 
-## Dustwell's town well (assets/props/town_well.res, tools/import_dustwell_church.gd: a stone ring under a little plank
-## roof, with a crank and bucket), its dark dry shaft, or water near the brim once Torrent has filled it.
-static func _well(node: Node3D, w: float, d: float, full: bool) -> void:
-	var model: Mesh = load("res://assets/props/town_well.res") if ResourceLoader.exists("res://assets/props/town_well.res") else null
-	if model == null:
-		return
+## A town's well (well_model.gd) on its plot: Dustwell's stone one, boarded over while locked, or Scaraba's sandstone one.
+static func _well(node: Node3D, w: float, d: float, locked: bool, kind: String) -> void:
 	var mi := MeshInstance3D.new()
-	mi.mesh = model
+	mi.mesh = load("res://scripts/gfx/well_model.gd").mesh(kind, locked)
+	if locked:
+		mi.add_to_group("locked_well")  # story.gd takes the boards off when the key turns
 	mi.scale = Vector3.ONE * minf(w, d) / 2.0
 	node.add_child(mi)
-	if full:
-		# (the shaft's floor is 0.26 up; its stone ring, 0.55 high and about 0.52 round inside, stands 0.2 west and 0.1
-		# south of the model's middle, its crank sticking out east: the water stands round, just under the ring's top)
-		var k := Kit.new()
-		k.soft = true
-		var c := Vector3(-0.205, 0.46, 0.1) * mi.scale
-		var r := 0.56 * mi.scale.x
-		for i in 16:
-			var a0 := TAU * float(i) / 16.0
-			var a1 := TAU * float(i + 1) / 16.0
-			k.poly("color", [c, c + Vector3(cos(a1) * r, 0, sin(a1) * r), c + Vector3(cos(a0) * r, 0, sin(a0) * r)],
-				Vector3.UP, Color("#3f86a8"))
-		var water := MeshInstance3D.new()
-		water.mesh = k.mesh()
-		node.add_child(water)
 
 
 ## A mine entrance cut into the bandits' rock: a dark passage behind a timber frame (two posts and a lintel, with a

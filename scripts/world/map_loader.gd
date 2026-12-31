@@ -418,8 +418,8 @@ static func _parse(id: String, src: Dictionary, flags: Dictionary) -> Dictionary
 		# rooms of its own (Dustwell's jail and dance studio), is nobody's home)
 		var nb: Dictionary = m["buildings"].back()
 		if nb.get("well", false):
-			# (Dustwell's fills once Dale has taught Water; a "dry" well, Scaraba's, never does)
-			nb["well_full"] = not nb.get("dry", false) and bool(flags.get("well_restored", false))
+			# (Dustwell's is boarded over until Deputy Rusk's key opens it; a "dry" well, Scaraba's, has no lock)
+			nb["well_locked"] = not nb.get("dry", false) and not bool(flags.get("well_unlocked", false))
 		if nb.get("cliff_cave", false):
 			var cliff: Vector2i = nb["door"] + Vector2i.UP
 			if not m.has("cliff_openings"):

@@ -7,14 +7,17 @@ extends RefCounted
 ##   porch over a path; the roof sits on the posts' tops). Shops wear a tall false front with a sign board carrying
 ##   their icon, and a porch roof striped in their colour; houses a tin gable roof.
 ##   The saloon (building_looks "frontier": "saloon") has batwing doors, a balcony and a blinking porch marquee.
-##   The jail ("jail") has barred windows and a sheriff's star. The old church has baby-blue planks and a steeple.
+##   The jail ("jail", frontier_jail.gd) is a grey stone blockhouse with barred windows and a sheriff's star. The old church has baby-blue planks and a steeple.
 ##   The Beast Center is a little temple (voxel_buildings.gd's shrine pieces: pale stone, a stepped tiled roof with a
 ##   crystal at its peak, the pawprint on a stepped pediment) behind a colonnade where the other buildings have porches.
+## Windows, doors and porch trimmings are frontier_details.gd.
 ## Missing-trainer posters are pinned to the porch posts (Story's poster boards are the ones you can read).
 ## A building's local origin is the centre of its plot at ground level; its front faces +z (as voxel_buildings.gd).
 
 const Finish = preload("res://scripts/gfx/town_finish.gd")
 const VBld = preload("res://scripts/gfx/voxel_buildings.gd")
+const Details = preload("res://scripts/gfx/frontier_details.gd")
+const Jail = preload("res://scripts/gfx/frontier_jail.gd")
 const HouseBuilder = preload("res://scripts/gfx/house_builder.gd")
 const VT = preload("res://scripts/gfx/voxel_textures.gd")
 const VP = preload("res://scripts/gfx/voxel_props.gd")
@@ -69,7 +72,8 @@ static func build(b: Dictionary) -> Node3D:
 	rng.seed = ("frontier:%s:%d:%d" % [shop, int(b.get("seed", 0)), int(b["x"])]).hash()
 	var kind := String(b.get("frontier", shop))
 	var paint := Color(PAINTS.get(String(b.get("paint", "")), PAINTS[ORDER[absi(int(b["x"]) * 7 + int(b["y"])) % ORDER.size()]]))
-	var o := {"paint": paint, "locked": bool(b.get("locked", false)), "door_lx": door_lx, "shop": shop}
+	var o := {"paint": paint, "locked": bool(b.get("locked", false)), "door_lx": door_lx, "shop": shop,
+		"accent": Details.accent(String(b.get("paint", "")), rng), "backdrop": bool(b.get("backdrop", false))}
 	if b.has("frontier_roof"):
 		o["roof_tint"] = Color(b["frontier_roof"])
 	match kind:
@@ -79,15 +83,14 @@ static func build(b: Dictionary) -> Node3D:
 			o.merge({"floors": 2, "front": "step", "balcony": true, "marquee": true, "batwings": true, "ground": "wide", "upper": "door"})
 			b["height"] = _facade(node, w, d, rng, o)
 		"jail":
-			o.merge({"floors": 1, "front": "flat", "words": "JAIL", "star": true, "ground": "barred", "door": "door_2", "plinth": "stone"})
-			b["height"] = _facade(node, w, d, rng, o)
+			b["height"] = Jail.build(node, w, d, door_lx, bool(b.get("locked", false)))
 		"studio":
 			o.merge({"floors": 1, "front": "flat", "words": "DANCE", "ground": "wide", "awning": Color(VBld.SHOP_ROOF.get(shop, "#c84040"))})
 			b["height"] = _facade(node, w, d, rng, o)
 		"church":
 			b["height"] = _church(node, w, d)
 		"cottage":
-			o.merge({"floors": 1, "front": b.get("frontier_gable", "front_gable"), "ground": "cottage", "window_boxes": true, "posters": false})
+			o.merge({"floors": 1, "front": b.get("frontier_gable", "front_gable"), "ground": "cottage", "window_boxes": true, "posters": false, "cosy": "home"})
 			b["height"] = _facade(node, w, d, rng, o)
 		"depot":
 			o.merge({"floors": 2, "front": "step", "ground": "wide", "words": "FREIGHT", "posters": false, "plinth": "stone", "roof_tint": Color("#716b64")})
@@ -208,7 +211,7 @@ static func backdrop(rng: RandomNumberGenerator) -> Array:
 	var shop := "house" if rng.randf() < 0.5 else "decor"
 	# the door in the middle of its front (as on the street: the door is a map tile, the same coordinates as x)
 	var x := rng.randi_range(0, 60)
-	var b := {"shop": shop, "x": x, "y": 0, "w": w, "d": d, "door": Vector2i(x + int(w) / 2, 3), "seed": rng.randi()}
+	var b := {"shop": shop, "x": x, "y": 0, "w": w, "d": d, "door": Vector2i(x + int(w) / 2, 3), "seed": rng.randi(), "backdrop": true}
 	if shop == "decor":
 		b["frontier"] = "store"
 	var node := build(b)
@@ -220,8 +223,9 @@ static func backdrop(rng: RandomNumberGenerator) -> Array:
 # ================================================================ the street's buildings
 ## A plank-sided building standing back behind its boardwalk and porch; returns the height of its top.
 ## o: paint, floors, front (step, arch, flat: a false front; gable: a house's tin roof), ground and upper (what fills
-## the storeys' fronts: wide shop windows, house windows, barred ones, or a door onto the balcony), balcony, awning
-## (a shop's colour, for the porch roof's stripes), icon, words, star, batwings, door, plinth, locked, door_lx.
+## the storeys' fronts: wide shop windows, house windows, or a door onto the balcony), balcony, awning (a shop's
+## colour, for the porch roof's stripes), accent (shutters and door), icon, words, batwings, window_boxes, plinth,
+## locked, door_lx, backdrop (past the map's edge: no porch things).
 static func _facade(node: Node3D, w: float, d: float, rng: RandomNumberGenerator, o: Dictionary) -> float:
 	var body := Node3D.new()
 	body.position.z = -PORCH / 2.0
@@ -258,27 +262,21 @@ static func _facade(node: Node3D, w: float, d: float, rng: RandomNumberGenerator
 	var y := PLINTH
 	# ---- the ground floor
 	var dw := 1.5
-	var door: String = "door_1" if o["locked"] else String(o.get("door", VBld.PACK_DOORS[rng.randi_range(0, VBld.PACK_DOORS.size() - 1)]))
-	hb.place(door, Vector2i(0, 1), door_lx, dw, y, mat)
+	var accent: Color = o["accent"]
+	_front_wall(hb, x0, x1, y, mat)
+	Details.door(k, Vector3(door_lx, y, zf), 0.92, 2.0, accent)
 	if o["locked"]:
-		VBld._door_lock(k, Vector3(door_lx, y + 1.0, zf + 0.02), 0.8, 1.9)
-	else:
-		# one wide door with a brass knob
-		k.box("color", Vector3(door_lx + 0.27, y + 0.95, zf + 0.05), Vector3(0.07, 0.07, 0.07), BRASS)
+		VBld._door_lock(k, Vector3(door_lx, y + 1.0, zf + 0.06), 0.8, 1.9)
 	if o.get("batwings", false):
 		for sx in [-1.0, 1.0]:
-			k.box("planks", Vector3(door_lx + sx * 0.2, y + 1.05, zf + 0.14), Vector3(0.36, 0.8, 0.05), WOOD.lightened(0.15))
-			_trim_box(k, Vector3(door_lx + sx * 0.2, y + 1.47, zf + 0.17), Vector3(0.38, 0.06, 0.03))
+			k.box("planks", Vector3(door_lx + sx * 0.2, y + 1.05, zf + 0.075), Vector3(0.36, 0.8, 0.04), WOOD.lightened(0.15))
+			_trim_box(k, Vector3(door_lx + sx * 0.2, y + 1.47, zf + 0.085), Vector3(0.38, 0.06, 0.02))
 	var ground := String(o.get("ground", "house"))
+	var blooms := rng.randi_range(0, 4)
 	var spots := []
-	spots.append_array(_openings(hb, x0, door_lx - dw / 2.0, y, mat, ground))
-	spots.append_array(_openings(hb, door_lx + dw / 2.0, x1, y, mat, ground))
-	if ground == "barred":
-		for sp in spots:
-			_bars(k, sp[0], sp[1] * 0.5, y + 1.12, y + 2.05, zf + 0.12)
-	if o.get("window_boxes", false):
-		for i in spots.size():
-			_window_box(body, k, Vector3(spots[i][0], y + 0.78, zf + 0.12), minf(spots[i][1] * 0.64, 0.96), i)
+	spots.append_array(_windows(k, x0, door_lx - dw / 2.0, y, zf, ground, accent, blooms, o.get("window_boxes", false) or ground == "house"))
+	spots.append_array(_windows(k, door_lx + dw / 2.0, x1, y, zf, ground, accent, blooms + 2, o.get("window_boxes", false) or ground == "house"))
+	Details.horseshoe(k, Vector3(door_lx, y + 2.3, zf + 0.05))
 	_walls(hb, x0, x1, bd, y, mat)
 	hb.corners(k, y, S, Color.WHITE, TIMBER, Vector3.UP)
 	y += S
@@ -286,13 +284,14 @@ static func _facade(node: Node3D, w: float, d: float, rng: RandomNumberGenerator
 	if floors == 2:
 		_trim_box(k, Vector3(0, y + 0.06, 0), Vector3(w - 0.12, 0.12, bd - 0.12))
 		y += 0.12
+		_front_wall(hb, x0, x1, y, mat)
 		if String(o.get("upper", "")) == "door":
 			# a door out onto the balcony
-			hb.place("door_3", Vector2i(0, 1), door_lx, 1.5, y, mat)
-			_openings(hb, x0, door_lx - 0.75, y, mat, "house")
-			_openings(hb, door_lx + 0.75, x1, y, mat, "house")
+			Details.door(k, Vector3(door_lx, y, zf), 0.92, 2.0, accent)
+			_windows(k, x0, door_lx - 0.75, y, zf, "house", accent, blooms + 1, false)
+			_windows(k, door_lx + 0.75, x1, y, zf, "house", accent, blooms + 3, false)
 		else:
-			_openings(hb, x0, x1, y, mat, "house")
+			_windows(k, x0, x1, y, zf, "upper", accent, blooms + 1, true)
 		_walls(hb, x0, x1, bd, y, mat)
 		hb.corners(k, y, S, Color.WHITE, TIMBER, Vector3.UP)
 		y += S
@@ -309,8 +308,9 @@ static func _facade(node: Node3D, w: float, d: float, rng: RandomNumberGenerator
 		if door_lx > a and door_lx < bx:
 			continue
 		_trim_box(k, Vector3((a + bx) / 2.0, PLINTH + 0.78, zp), Vector3(bx - a, 0.08, 0.07))
-	# the beam along the posts' tops
+	# the beam along the posts' tops, braced to them
 	_trim_box(k, Vector3(0, post_top + 0.07, zp), Vector3(w - 0.04, 0.14, 0.18))
+	Details.braces(k, posts, post_top, zp)
 	if o.get("balcony", false):
 		# the balcony: its deck on the beam, a railing round it
 		var bz := (zf + zp + 0.1) / 2.0
@@ -335,6 +335,16 @@ static func _facade(node: Node3D, w: float, d: float, rng: RandomNumberGenerator
 				Vector3(0, 0.95, 0.3), col)
 			x = x2
 			i += 1
+		# ribs down the tin, and a scalloped hem along the front edge
+		if awning == null:
+			var ribs := int(w / 0.4)
+			for r in ribs + 1:
+				var rx := -w / 2.0 + 0.03 + (w - 0.06) * r / ribs
+				k.poly("color", [Vector3(rx - 0.025, yw + 0.025, zf), Vector3(rx + 0.025, yw + 0.025, zf), Vector3(rx + 0.025, yb + 0.025, zp + 0.12),
+					Vector3(rx - 0.025, yb + 0.025, zp + 0.12)], Vector3(0, 0.95, 0.3), porch_tin.lightened(0.2))
+		Details.valance(k, -w / 2.0, w / 2.0, yb, zp + 0.125, awning if awning != null else accent, Color("#fbf1dc"))
+	if not o.get("backdrop", false):
+		_porch_things(k, w, zf, zp, posts, post_top, door_lx, spots, o, rng)
 	if o.get("posters", true):
 		_posters(k, posts, door_lx, zp + 0.08, rng)
 	# ---- the roof
@@ -342,6 +352,7 @@ static func _facade(node: Node3D, w: float, d: float, rng: RandomNumberGenerator
 	var front := String(o.get("front", "flat"))
 	if front == "gable":
 		ridge = VBld._gable(k, w, bd - 0.1, top + 0.04, 0.55, 0.22, "tin", roof_colour, SIDING, Color.WHITE, Color.WHITE, TIMBER)
+		Details.chimney(k, Vector3(w * 0.28, top + 0.1, -0.15), 0.85)
 	elif front == "front_gable":
 		# Turn the shared gable so its ridge runs back from the porch and its framed end faces the lane.
 		var roof := VBld.Kit.new()
@@ -352,6 +363,7 @@ static func _facade(node: Node3D, w: float, d: float, rng: RandomNumberGenerator
 		roof_instance.mesh = roof.mesh()
 		roof_instance.rotation.y = PI / 2.0
 		body.add_child(roof_instance)
+		Details.chimney(k, Vector3(w * 0.3, top + 0.1, -0.3), 0.85)
 		var vent := Vector3(0, top + 0.55, zf + 0.03)
 		_trim_box(k, vent, Vector3(0.55, 0.34, 0.08))
 		k.box("color", vent + Vector3(0, 0, 0.04), Vector3(0.43, 0.23, 0.02), Color("#442d24"))
@@ -361,9 +373,10 @@ static func _facade(node: Node3D, w: float, d: float, rng: RandomNumberGenerator
 		# a tin roof behind a false front
 		k.box("tin", Vector3(0, top + 0.08, -0.1), Vector3(w - 0.16, 0.12, bd - 0.3), o.get("roof_tint", TIN))
 		ridge = _false_front(node, k, w, zf, top, front, o)
+		Details.chimney(k, Vector3(-w * 0.3, top + 0.1, -0.35), 1.7)
 	# lanterns either side of the door
 	for sx in [-1.0, 1.0]:
-		var lx: float = door_lx + sx * 1.0
+		var lx: float = door_lx + sx * 0.74
 		if lx > x0 + 0.1 and lx < x1 - 0.1:
 			k.box("color", Vector3(lx, PLINTH + 2.0, zf + 0.06), Vector3(0.08, 0.08, 0.12), IRON)
 			k.box("glow", Vector3(lx, PLINTH + 1.86, zf + 0.14), Vector3(0.15, 0.22, 0.15), Color("#ffd890"))
@@ -376,17 +389,6 @@ static func _facade(node: Node3D, w: float, d: float, rng: RandomNumberGenerator
 
 static func _trim_box(k: VBld.Kit, centre: Vector3, size: Vector3, grain := Vector3.RIGHT) -> void:
 	k.box(TIMBER, centre, size, Color.WHITE, false, grain)
-
-
-static func _window_box(parent: Node3D, k: VBld.Kit, centre: Vector3, width: float, variant: int) -> void:
-	_trim_box(k, centre, Vector3(width, 0.19, 0.29))
-	k.box("color", centre + Vector3.UP * 0.095, Vector3(width - 0.08, 0.015, 0.22), Color("#48362c"))
-	var blooms := MeshInstance3D.new()
-	blooms.mesh = VP.flowers(variant)
-	blooms.scale = Vector3(width / 0.7, 0.65, 0.31)
-	blooms.position = centre + Vector3.UP * 0.11
-	blooms.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	parent.add_child(blooms)
 
 
 ## A two-tile timber planter with small flowering agaves for Dustwell's fenced gardens.
@@ -543,6 +545,62 @@ static func _openings(hb, a: float, b: float, y: float, mat: Material, kind: Str
 	return out
 
 
+## A storey's plain front wall, behind the framed windows and door (frontier_details.gd).
+static func _front_wall(hb, x0: float, x1: float, y: float, mat: Material) -> void:
+	hb.place("wall_2", Vector2i(0, 1), (x0 + x1) / 2.0, x1 - x0, y, mat)
+
+
+## The framed windows along a span of the front at wall face z; returns each one's [centre, width].
+static func _windows(k: VBld.Kit, a: float, b: float, y: float, z: float, kind: String, accent: Color, blooms: int, boxes: bool) -> Array:
+	var span := b - a
+	if span < 0.62:
+		return []
+	var unit := 2.6 if kind == "wide" else 1.55
+	var n := maxi(1, int(span / unit))
+	var share := span / n
+	var out := []
+	for i in n:
+		var c := a + share * (i + 0.5)
+		if kind == "wide" and share >= 1.25:
+			var ww := minf(share - 0.3, 1.9)
+			Details.shop_window(k, Vector3(c, y + 1.33, z), ww, 1.16, accent, blooms + i)
+			out.append([c, ww])
+			continue
+		var shutters := share >= 1.2
+		var ww := clampf(share - (0.66 if shutters else 0.26), 0.4, 0.8)
+		var o := {"shutter": accent, "shutters": shutters, "arch": kind == "upper"}
+		if boxes:
+			o["box"] = blooms + i
+		Details.window(k, Vector3(c, y + 1.36, z), ww, 1.0, o)
+		out.append([c, ww])
+	return out
+
+
+## The things that make a porch lived in: pots by the door, hanging baskets from the beam, and a bench, barrel or
+## crate where there's room.
+static func _porch_things(k: VBld.Kit, w: float, zf: float, zp: float, posts: Array, post_top: float, door_lx: float,
+		spots: Array, o: Dictionary, rng: RandomNumberGenerator) -> void:
+	var v := rng.randi_range(0, 5)
+	for sx in [-1.0, 1.0]:
+		var px: float = door_lx + sx * 0.76
+		if absf(px) < w / 2.0 - 0.3:
+			Details.potted(k, Vector3(px, PLINTH, zf + 0.2), v + (0 if sx < 0 else 1))
+	for i in posts.size() - 1:
+		var mx: float = (posts[i] + posts[i + 1]) / 2.0
+		if absf(mx - door_lx) > 1.0 and not o.get("balcony", false):
+			Details.hanging_basket(k, Vector3(mx, post_top, zp), v + i)
+	# against the wall under a window, or by the porch's end
+	for i in spots.size():
+		var sp: Array = spots[i]
+		if o.get("cosy", "") == "home" or (i + v) % 3 == 0:
+			if String(o.get("ground", "")) != "wide":
+				Details.barrel(k, Vector3(signf(sp[0] - door_lx) * (w / 2.0 - 0.36), PLINTH, zp - 0.36))
+				break
+		else:
+			Details.bench(k, Vector3(sp[0], PLINTH, zf + 0.34), minf(float(sp[1]) + 0.2, 0.95), WOOD.lightened(0.2))
+			break
+
+
 ## A storey's back and sides: plain walls.
 static func _walls(hb, x0: float, x1: float, bd: float, y: float, mat: Material) -> void:
 	hb.place("wall_2", Vector2i(0, -1), 0.0, x1 - x0, y, mat)
@@ -564,16 +622,6 @@ static func _posts(w: float, door_lx: float) -> Array:
 			px = door_lx + signf(px - door_lx + 0.001) * 0.95
 		out.append(px)
 	return out
-
-
-## Iron bars over a small window.
-static func _bars(k: VBld.Kit, c: float, half: float, ya: float, yb: float, z: float) -> void:
-	var n := 5
-	for i in n:
-		var x := c - half * 0.45 + half * 0.9 * float(i) / (n - 1)
-		k.box("color", Vector3(x, (ya + yb) / 2.0, z), Vector3(0.04, yb - ya, 0.04), IRON)
-	for yy in [ya + 0.05, yb - 0.05]:
-		k.box("color", Vector3(c, yy, z), Vector3(half * 1.0, 0.05, 0.05), IRON)
 
 
 ## A plain plank railing from p0 to p1 (its foot), with a top rail and pickets.
@@ -635,10 +683,19 @@ static func _false_front(node: Node3D, k: VBld.Kit, w: float, zf: float, top: fl
 		icon.mesh = VP.icon(String(o["icon"]))
 		icon.position = Vector3(0, sy - 0.02, VBld._on_face(icon.mesh, z + 0.15) - PORCH / 2.0)
 		node.add_child(icon)
-	if o.get("star", false):
-		_star(k, Vector3(0, minf(peak - 0.5, sy + 0.75), z + 0.1), 0.34, BRASS)
-	elif o.get("marquee", false):
+	if o.get("marquee", false):
 		_star(k, Vector3(0, peak - 0.31, z + 0.1), 0.20, BRASS)
+	# trim that makes the front dressy: brackets under the cornice, diamonds by the sign, finials on its corners
+	var accent: Color = o["accent"]
+	var count := int(w / 0.55)
+	for i in count + 1:
+		var bx := -w / 2.0 + 0.1 + (w - 0.2) * i / count
+		k.box("color", Vector3(bx, side_hi - 0.06, z + 0.11), Vector3(0.1, 0.12, 0.08), Color("#fbf1dc"))
+	for sx in [-1.0, 1.0]:
+		if w >= 4.0:
+			Details.diamond(k, Vector3(sx * (w / 2.0 - 0.4), sy, z + 0.1), 0.19, Color("#fbf1dc"), accent)
+		_trim_box(k, Vector3(sx * (w / 2.0 - 0.06), (base + side_hi) / 2.0, z + 0.05), Vector3(0.14, side_hi - base, 0.18), Vector3.UP)
+		k.blob("color", Vector3(sx * (w / 2.0 - 0.02), side_hi + 0.22, z + 0.02), Vector3(0.09, 0.12, 0.09), accent, 8, 5)
 	return peak
 
 
