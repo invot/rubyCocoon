@@ -1174,7 +1174,7 @@ func save_game(slot := -2, shot: Image = null, extra := {}) -> bool:
 		"seen": seen, "caught": caught, "play_time": play_time, "steps": steps,
 		"eggs": eggs, "shards": shards, "shards_spent": shards_spent, "max_shield": max_shield, "grand_shield": grand_shield,
 		"beast_slots": beast_slots, "trainer_level": trainer_level, "trainer_xp": trainer_xp, "ladder": ladder, "ladder_roster": 2,
-		"known_spells": known_spells, "trainer_mp": trainer_mp, "single_stones": true,
+		"known_spells": known_spells, "trainer_mp": trainer_mp, "single_stones": true, "slim_gate": true,
 		"ring_side": ring_side,
 		"kennels": _kennels_to_dict(), "lucky_battles": lucky_battles, "incense_steps": incense_steps, "incense_kind": incense_kind,
 		"preferred_ring_side": preferred_ring_side,
@@ -1468,6 +1468,10 @@ func load_game(slot := -2) -> bool:
 	# The town well's padlock: a journey that had already been down the well finds it unlocked.
 	if flag("well_restored") or flag("well_beaver_0") or flag("beaver_defeated_0") or String(d.get("map_id", "")).begins_with("dustwell#7"):
 		set_flag("well_unlocked")
+	# Slim guards the well's first ladder until he's cleared. A journey saved down the well before he did may be past
+	# him already, so it isn't shut in behind him.
+	if not d.get("slim_gate", false) and flag("convict_found") and String(d.get("map_id", "")).begins_with("dustwell#7"):
+		set_flag("slim_passed")
 	# The caves' redesign (3 December 2026): one stone per element, and a stone channels the gift rather than ranking
 	# it. The temple's old rank 2 Tide Stone is gone; a journey that carried it keeps a Water Stone instead.
 	if not d.get("single_stones", false):
