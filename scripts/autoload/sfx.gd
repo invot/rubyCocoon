@@ -19,6 +19,7 @@ const TRACKS := {
 	"island": "poofy_reel",
 	"desert": "howling_hound_music_retro_egyptian_theme_187380",
 	"western": "desert_city",
+	# (the band's tracks: the saloon itself is quiet, main_flow.gd music_for)
 	"saloon_contract": "dustwell_one_song",
 	"saloon_free": "hep_cats",
 	"mountain": "industrious_ferret",

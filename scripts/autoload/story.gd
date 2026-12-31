@@ -1189,11 +1189,6 @@ func talk(world, n: Dictionary) -> void:
 func _talk_villager(world, n: Dictionary) -> void:
 	var room := String(world.map.get("room_key", ""))
 	if room in ["saloon", "saloon_stage"]:
-		# (the band's instruments are on the stage, but the band isn't: the room is hearing Rosa's record, and every
-		# set they do play is the same few songs over again)
-		var pool: Array = ChatterDB.SALOON_FREE if GameState.flag("band_freed") else ChatterDB.SALOON_CONTRACT
-		# each regular at their own table has their own opinion of it: the concert hall's two come after the bar's two,
-		# so no neighbour in either room repeats the other
 		var seats := []
 		for p in world.npcs:
 			var other: Dictionary = world.npcs[p]
@@ -1201,8 +1196,12 @@ func _talk_villager(world, n: Dictionary) -> void:
 				seats.append(other.get("pos", p))
 		seats.sort_custom(func(a, b): return a.y < b.y or (a.y == b.y and a.x < b.x))
 		var at: int = seats.find(n.get("pos", Vector2i.ZERO))
-		var first := 0 if room == "saloon" else 2
-		await say(pool[posmod(first + maxi(at, 0), pool.size())], n.get("name", "Guest"))
+		# the concert hall's two come after the bar's two, so no neighbour in either room repeats the other
+		var seat: int = (0 if room == "saloon" else 2) + maxi(at, 0)
+		# (the second at each pair of tables passes on the deputy's trail while it's open)
+		var side := _deputy_lead()
+		var lines: Array = [side] if side != "" and seat % 2 == 1 else saloon_lead(seat)
+		await say(lines, n.get("name", "Guest"))
 		return
 	if n.has("lines"):
 		await say(n["lines"], n.get("name", "Guest"))
@@ -1281,6 +1280,32 @@ func _castle_goal() -> String:
 		if GameState.flag(step[0]):
 			return step[1]
 	return "castle_gate"
+
+
+## A saloon regular's pointer to the story's next step (ChatterDB.SALOON_LEADS); seat picks the wording.
+func saloon_lead(seat: int) -> Array:
+	var goal := next_goal()
+	var leads: Array = ChatterDB.SALOON_LEADS.get(goal, [])
+	if not leads.is_empty():
+		return [leads[posmod(seat, leads.size())]]
+	var out: Array = [ChatterDB.SALOON_OPENERS[posmod(seat, ChatterDB.SALOON_OPENERS.size())]]
+	var hints: Array = ChatterDB.hints(goal, GameState.flags, GameState.crests)
+	if not hints.is_empty():
+		out.append(hints[posmod(seat, hints.size())])
+	return ChatterDB.fill(out, GameState.player_name)
+
+
+## The deputy's trail, when it's waiting on the player; "" otherwise.
+func _deputy_lead() -> String:
+	if GameState.flag("trainers_freed") or (ScarabaCastle.live and GameState.flag("jail_ambush")):
+		return ""
+	if GameState.item_count("card_ledger") > 0 and not GameState.flag("slim_cleared"):
+		return ChatterDB.SALOON_SHOW_RUSK
+	if GameState.flag("convict_found") and not GameState.flag("slim_cleared"):
+		return ChatterDB.SALOON_ASK_DUSTY
+	if GameState.flag("slim_cleared") and not GameState.flag("deputy_partner"):
+		return ChatterDB.SALOON_SEE_RUSK
+	return ""
 
 
 ## What the player should do next, for the townsfolk's hints (ChatterDB.HINTS).
@@ -1546,19 +1571,9 @@ func _talk_story(world, n: Dictionary) -> void:
 		"rubywave_member":
 			GameState.set_flag("met_rubywave")
 			if not GameState.flag("band_freed"):
-				# stuck: Rosa trapped them with the contract, the debt and the sand, and she picks every song they play
-				await say([["Rosa signed us for one summer. That was three summers ago. Every time we play, the paper says we owe her another season.",
-						"Walk out and she's got our instruments on her stage and our names on her bill, and Dustwell's sand in every other direction.",
-						"I tried it once. I was back by supper, and she put supper on the bill."],
-					["She has us play her favourites. Her whole book of them, night after night, in her order. She says our songs aren't ready, and they never will be.",
-						"Please ask her for something else. Anything else. She won't allow it, but please.",
-						"We sleep back here on camp cots. Rosa says rent comes out of our pay. There is no pay."],
-					["I've counted the boards on this ceiling. Two hundred and twelve. I count them again every night, in case one leaves.",
-						"If one of them ever gets out of here, I'm going with it. We all would. We've talked about nothing else for three years."],
-					["She picks the set every night. Her music, top to bottom. Ours is in the case under my cot, and that case hasn't opened since we got here.",
-						"I used to love playing. Now I'm scared I've forgotten how our own songs sound.",
-						"If you ever see a way out of this saloon, tell us. We'll take it. Tonight."],
-					][int(n["member"])], n["name"])
+				# stuck: Rosa holds them on the contract and the debt, and the sand does the rest
+				var member := int(n["member"])
+				await say(ChatterDB.SALOON_BAND[member] + saloon_lead(member), n["name"])
 			else:
 				await say(["I'm the %s member of the Rubywave Five!" % ["first", "second", "fourth", "fifth"][int(n["member"])],
 					"No more Rosa, no more playing her book. Tonight we play ours!"], n["name"])
@@ -2757,9 +2772,12 @@ func card_ledger() -> void:
 		await say(["The missing trainers are home, and the sheriff's back at his jail. Sit a spell, partner. You've earned it."], "Barkeep Dusty")
 		return
 	if not GameState.flag("convict_found") or GameState.flag("slim_cleared") or GameState.item_count("card_ledger") > 0:
-		await say(["They say the Jackals hid everyone under the old church. Go on, partner. Bring the sheriff and those trainers home."]
-			if GameState.flag("jail_ambush") else
-			["Sheriff Grubb's up in Scaraba over those missing trainers. Word is he's found a lead, so if you hear anything, tell Captain Dalton up there, y'hear?"], "Barkeep Dusty")
+		if GameState.flag("jail_ambush"):
+			await say(["They say the Jackals hid everyone under the old church. Go on, partner. Bring the sheriff and those trainers home."], "Barkeep Dusty")
+			return
+		var side := _deputy_lead()
+		await say(["Sheriff Grubb's up in Scaraba over those missing trainers. Word is he's found a lead."]
+			+ ([side] if side != "" else saloon_lead(3)), "Barkeep Dusty")
 		return
 	await say(["Slim? Rusk's prisoner? He was at my card table the whole night those trainers went missing. Lost every hand, too.",
 		"It's all in my ledger. Here, take it to Rusk. That boy couldn't find his own hat if he was wearing it."], "Barkeep Dusty")

@@ -169,8 +169,9 @@ func _room_map(id: String) -> Dictionary:
 func music_for(id: String) -> String:
 	if MapLoader.is_interior(id):
 		var m := _room_map(id)
-		if m.get("room_key", "") in ["saloon", "saloon_stage"]:
-			return "saloon_free" if GameState.flag("band_freed") else "saloon_contract"
+		# Dustwell's saloon has no music unless the band plays: every room of it is quiet
+		if String(m.get("room_key", "")).begins_with("saloon"):
+			return ""
 		return String(WorldDB.ROOM_MUSIC.get(m.get("building", {}).get("shop", ""), "shop"))
 	if WorldDB.MAP_MUSIC.has(id):
 		return WorldDB.MAP_MUSIC[id]

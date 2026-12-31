@@ -187,31 +187,77 @@ const GRAVENMOOR_PEACE := [
 	["That ghost's back at my fence. I think it likes the lamplight.", "I'll ask Old Mort what to feed it."],
 ]
 
-## The Oasis Saloon's regulars, by whether the Rubywave Five are still held to Rosa's contract (band_freed). The stage
-## keeps their instruments, not the band: what the room hears is Rosa's record, and every set they play is the same
-## few songs over again. Story._talk_villager gives each regular at their table a different one.
-const SALOON_CONTRACT := [
-	["That's Rosa's record, not the band. They're backstage between sets. Again.",
-		"Every set it's the same handful of songs. I can hum the whole show before they've started it."],
-	["I've been coming here since spring. The Rubywave Five play four songs, then they play them again.",
-		"Rosa calls it the setlist. I call it Tuesday."],
-	["You can set your watch by the saloon band. Same songs, same order, every night.",
-		"I asked for something different once. Rosa charged me for the request and played the same song."],
-	["Don't let the empty stage fool you. Rosa's record is on, and it's the same few songs the band does.",
-		"I know them better than the band does, and I'm not even in it."],
-	["They're a good band. They've played the same few songs so long they could do it in their sleep.",
-		"Some nights I think they do. You can see them watching the door."],
+## The Oasis Saloon: what its people say points at the story's next step (Story.saloon_lead). The room has no music
+## unless the band plays, so nobody talks as though something is on.
+## SALOON_LEADS is keyed by Story.next_goal(), one line each so no two people say the same thing. A step without an
+## entry gets a SALOON_OPENERS line and then the townsfolk's own hint (HINTS).
+const SALOON_LEADS := {
+	"visit_rosa": ["Want to know where the water went? Ask Rosa. Her office is through the door behind the bar.",
+		"Funny how the well dries up and Rosa has barrels to sell. I'd have a word with her, in her office.",
+		"Two gold a cup! Somebody ought to go back to Rosa's office and ask about that well.",
+		"Rosa knows more about that dry well than she lets on. Go through behind the bar and ask her."],
+	"well_lock": ["The well's padlocked, and Deputy Rusk has the key. Try the jail.",
+		"Lost a prisoner, I hear, that deputy. Offer him a hand and he might let you have the well key.",
+		"Nobody gets down the well without a key. Deputy Rusk keeps it over at the jail.",
+		"Rusk's at the jail, fretting. Go and see him. It's his padlock on the town well."],
+	"well": ["Got the well key? Then what are you sitting here for? The well's out in the middle of town.",
+		"That escaped prisoner went down the town well. If there's water to be found, it's down there too.",
+		"I hear chewing down the well at night. Somebody should climb down and see. Somebody who isn't me.",
+		"The answer to this drought is at the bottom of that well. Take your beasts and your flute."],
+	"torrent": ["If the river's ever coming back, it'll take water magic. Folk say the mages hid in the Temple of Tides.",
+		"The Temple of Tides is back past Kelpwick. They say something in the drained great hall still opens.",
+		"A full well's lovely, but the lake's still dry. I'd go asking at the Temple of Tides.",
+		"Water mages, out past Kelpwick. If I had your gift, that's where I'd be headed."],
+	"sanctuary": ["Found a way into the mages' rooms? Go and speak to Keeper Nerine.",
+		"Back at the Temple of Tides, behind that panel: that's who can teach you about water.",
+		"Don't stop at the door. Keeper Nerine's the one with the lesson.",
+		"The lake won't fill itself. See Keeper Nerine at the Temple of Tides."],
+	"river": ["You can do water magic? Get to the rock shelf at the south end of the lake and cast Torrent!",
+		"The lake's north of town, dry as a biscuit. The rock shelf at its south end is the place to fill it.",
+		"Captain Reed's boat is sitting in the mud. Torrent from the lake's south end would float it.",
+		"No river, no road north. You know the spell. Try it from the rock shelf by the lake."],
+	"board_riverboat": ["Captain Reed's boat is afloat! Talk to the captain at the landing north of town.",
+		"The far shore's where the Mesa Trail starts. The riverboat will take you across.",
+		"Scaraba's where the sheriff went. Catch Captain Reed's boat and you can follow.",
+		"Water's back and the road north is open. The landing's waiting on you."],
+	"meet_dalton": ["Looking into those missing trainers? Captain Dalton of the Scaraba gate watch is the one to ask.",
+		"Scaraba's north, over the Mesa Trail and the desert. Find Captain Dalton when you get there.",
+		"The sheriff went to Scaraba and hasn't come back. Start with Captain Dalton at the gate.",
+		"If I had news about those trainers, I'd take it to Captain Dalton up in Scaraba."],
+	"desert_diamond": ["Rosa only tears up a debt for something shiny. A caravan buried a chest by a lone palm in the desert.",
+		"Look a long way west of the five stone plates. There's a palm standing all alone, and a chest.",
+		"The band owes three summers. A desert diamond would cover it, if somebody dug up that caravan's chest.",
+		"Lone palm, west of the stone plates. That's where I'd dig if I wanted to square things with Rosa."],
+	"desert_debt": ["Is that a diamond? Take it to Rosa's office, behind the bar, before you lose it.",
+		"A stone like that would pay off the band's whole debt. Rosa's right through the back.",
+		"Show Rosa that diamond and watch her find the contract in a hurry.",
+		"You've got what Rosa wants. Go and settle the band's account."],
+	"desert_band": ["Those musicians headed into the desert. You'll find them at the five stone plates.",
+		"The band couldn't find their own feet out there. Go and help them at the stone pentagon.",
+		"There's a tablet by those stone plates. Read it before you tell anyone where to stand.",
+		"Five plates and five of you, counting yourself. Meet the band out at the pentagon."],
+	"desert_trail": ["The pale track north of the stone plates runs to Scaraba. Stay on it.",
+		"Scaraba's next. Follow the pale sand north from the plates.",
+		"Don't wander the open dunes. Take the track from the stone plates to Scaraba's gate.",
+		"The sheriff's trail leads to Scaraba, and the pale track leads you there."],
+}
+const SALOON_OPENERS := ["Pull up a chair. Word travels fast in a saloon.",
+	"You look like somebody with somewhere to be.",
+	"I hear all sorts, sitting here.",
+	"Want a tip? It's cheaper than anything Rosa sells."]
+## The deputy's side trail (Story.deputy_quest), told alongside the main lead while it's waiting on the player.
+const SALOON_ASK_DUSTY := "Slim says he played cards all that night? Dusty writes down every hand. Ask him at the bar."
+const SALOON_SHOW_RUSK := "That's Dusty's card ledger! Take it to Deputy Rusk at the jail. It clears Slim."
+const SALOON_SEE_RUSK := "Deputy Rusk is over at the jail looking lost. I reckon he wants help finding the real culprit."
+## The Rubywave Five backstage while Rosa holds their contract, in Rubywave.NAMES order: each adds a lead.
+const SALOON_BAND := [
+	["Rosa signed us for one summer. That was three summers ago.",
+		"It's all in her ledger, rent and water. Until somebody settles it, we can't leave."],
+	["I tried walking out once. Sand in every direction. I was back by supper."],
+	["I've counted the boards on this ceiling. Two hundred and twelve. Tell me there's news from outside."],
+	["If you ever find a way out of this saloon for us, tell us. We'll take it. Tonight."],
 ]
-const SALOON_FREE := [
-	["The band packed up and went. Rosa put their record on instead.",
-		"Same few songs, but at least the record doesn't keep looking at the door."],
-	["You can still see the marks their fiddling wore into the floor.",
-		"Four songs, over and over. I could draw that setlist from memory."],
-	["Rosa's record is still on. It's the same few songs the band played, so nobody's noticed they've gone.",
-		"I noticed. I asked for an encore and the record just started over."],
-	["They left their instruments up on the stage. Rosa says it's atmosphere.",
-		"Same songs every time they played. I'm going to miss complaining about it."],
-]
+
 
 ## Residents in houses.
 const RESIDENTS := [

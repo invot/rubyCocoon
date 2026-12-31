@@ -248,7 +248,7 @@ func dance() -> void:
 	await shot("studio")
 	await main._go("dustwell#5", Vector2i(7, 6))
 	main.world.frozen = true
-	check(Sfx.current_music() == "saloon_contract", "the saloon plays Rosa's contract song")
+	check(Sfx.current_music() == "", "the saloon is quiet without the band")
 	await shot("saloon")
 	for room in ["@6", "@7"]:
 		check(main.world.map["exits"].values().filter(func(ex): return String(ex["to"]).ends_with(room)).size() == 1, "the bar opens into saloon room " + room)
@@ -262,7 +262,7 @@ func dance() -> void:
 	await shot("saloon_back")
 	await main._go("dustwell#5@6", Vector2i(4, 5))
 	main.world.frozen = true
-	check(Sfx.current_music() == "saloon_contract", "the concert hall plays the contract song")
+	check(Sfx.current_music() == "", "the concert hall is quiet without the band")
 	await shot("saloon_stage")
 	await main._go("dustwell#5@7", "from_saloon")
 	main.world.frozen = true
@@ -282,7 +282,7 @@ func dance() -> void:
 	main.world.frozen = true
 	await Story.talk(main.world, npc("rosa"))
 	check(not GameState.flag("band_freed"), "refilling the well leaves the band's debt in place")
-	check(main.music_for("dustwell#5@6") == "saloon_contract", "the concert hall keeps Rosa's song while the band owes her")
+	check(main.music_for("dustwell#5@6") == "", "the concert hall stays quiet while the band owes Rosa")
 	await main._go("dustwell", Vector2i(23, 4))
 	main.world.frozen = true
 	var wet_well: bool = main.world.map["buildings"][7].get("well_full", false)
@@ -333,7 +333,7 @@ func dance() -> void:
 	UI.auto_answers = [0]
 	await Story.talk(main.world, npc("rosa"))
 	check(GameState.flag("band_freed") and GameState.item_count(Rubywave.DIAMOND) == 0, "giving Rosa the diamond frees the band")
-	check(Sfx.current_music() == "saloon_free" and GameState.flag("rubywave_tickets_promised"), "the saloon changes songs and the band promises tickets")
+	check(Sfx.current_music() == "" and GameState.flag("rubywave_tickets_promised"), "the band promises tickets, and the saloon stays quiet")
 	# The crossing puzzle is exercised by desert-layout. Start past it for the reunion check.
 	GameState.set_flag(Desert.SOLVED)
 	await main._go("sundown")

@@ -182,7 +182,6 @@ static func pay_debt(world) -> void:
 	GameState.set_flag("rubywave_tickets_promised")
 	Sfx.secret_chime()
 	await Story.say(["That'll cover every last cup. The Rubywave Five are free. I'll tear up the contract myself."], "Rosa")
-	Sfx.music("saloon_free")
 
 	# Hold the office's stage view and bring the whole band through the side door.
 	var saved_free: bool = world.cam_free
