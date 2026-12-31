@@ -253,7 +253,7 @@ func _do_goto(id: String, spawn, face := Vector2i.ZERO, fade := 0.25, swirl := f
 	await get_tree().process_frame
 	_cost_load_lap("second process-frame await")
 	GameState.map_id = id
-	GameState.visit(id)
+	GameState.visit(id, String(world.map.get("room_key", "")))
 	GameState.pos = world.player_pos
 	Sfx.music(music_for(id))
 	Sfx.ambience(ambience_for(id))

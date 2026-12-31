@@ -7,6 +7,13 @@ signal scroll_info(direction: int)
 const WorldDB = preload("res://scripts/data/world_db.gd")
 const Chart = preload("res://scripts/ui/rubia_chart.gd")
 const STICKER = preload("res://scripts/ui/rubia_sticker.gdshader")
+const FOG = preload("res://scripts/ui/map_fog.gdshader")
+
+## How much the highlighted sticker grows, and the most that may be in chart pixels, so long roads don't drift.
+const GROW := 0.15
+const GROW_MAX := 36.0
+const GROW_TIME := 0.22
+const SHRINK_TIME := 0.16
 
 var here := ""
 var zoom := 1.0
@@ -16,7 +23,9 @@ var _scale := 1.0
 var _pan := Vector2.ZERO
 var _offset := Vector2.ZERO
 var _frame := Rect2()
-var _sticker := TextureRect.new()
+## area id -> its sticker: the highlighted one, plus any still settling back onto the sheet
+var _stickers := {}
+var _fog := TextureRect.new()
 var _dragging := false
 var _pressed := false
 var _start := Vector2.ZERO
@@ -38,14 +47,54 @@ func setup(map_id: String, room := "") -> Control:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	clip_contents = true
 	custom_minimum_size = Vector2(240, 160)
-	_sticker.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	_sticker.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_sticker.material = ShaderMaterial.new()
-	_sticker.material.shader = STICKER
-	add_child(_sticker)
+	_fog.texture = _fog_sheet()
+	_fog.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_fog.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_fog.material = ShaderMaterial.new()
+	_fog.material.shader = FOG
+	add_child(_fog)
 	_highlight(_selected)
 	mouse_exited.connect(_restore_selection)
 	return self
+
+
+func _ready() -> void:
+	# The opening selection springs up as the page appears.
+	if _stickers.has(_lit):
+		_raise(_lit, 1.0)
+
+
+func is_explored(id: String) -> bool:
+	return id == here or GameState.has_explored(id)
+
+
+## One sheet holding the art of every unexplored area. Explored places are cut back out of it, so a greyed road
+## never covers part of a town you know. Landmarks lie underneath, then roads, then towns and temples.
+func _fog_sheet() -> Texture2D:
+	var base := Vector2i(Chart.CHART.get_size())
+	var sheet := Image.create_empty(base.x, base.y, false, Image.FORMAT_RGBA8)
+	var layers := [[], [], []]
+	for id in Chart.STICKERS:
+		layers[0 if Chart.FEATURES.has(id) else (1 if WorldDB.ROUTES.has(id) else 2)].append(id)
+	for layer in layers:
+		for hidden in [false, true]:
+			for id in layer:
+				if is_explored(id) == hidden or (not hidden and Chart.FEATURES.has(id)):
+					continue
+				var art: Image = Chart.STICKERS[id].image.get_image()
+				if art.is_compressed():
+					art.decompress()
+				art.clear_mipmaps()
+				art.convert(Image.FORMAT_RGBA8)
+				var region := Rect2i(Vector2i.ZERO, art.get_size())
+				var at := Vector2i(Chart.STICKERS[id].origin)
+				if hidden:
+					sheet.blend_rect(art, region, at)
+				else:
+					var clear := Image.create_empty(region.size.x, region.size.y, false, Image.FORMAT_RGBA8)
+					sheet.blit_rect_mask(clear, art, region, at)
+	sheet.generate_mipmaps()
+	return ImageTexture.create_from_image(sheet)
 
 
 func town() -> String:
@@ -86,7 +135,10 @@ func _layout() -> void:
 	var slack := (base * _scale - _frame.size).max(Vector2.ZERO) * 0.5
 	_pan = _pan.clamp(-slack, slack)
 	_offset = _frame.get_center() - base * _scale * 0.5 + _pan
-	_position_sticker()
+	_fog.position = _offset
+	_fog.size = base * _scale
+	for id in _stickers:
+		_position_sticker(id)
 	queue_redraw()
 
 
@@ -103,21 +155,78 @@ func _draw() -> void:
 	draw_texture_rect(Chart.TRAILS, rect, false)
 
 
-func _position_sticker() -> void:
-	var sticker: Dictionary = Chart.STICKERS[_lit]
-	_sticker.position = _to_screen(sticker.origin)
-	_sticker.size = _sticker.texture.get_size() * _scale
-	_sticker.material.set_shader_parameter("paper_scale", _scale)
+func _position_sticker(id: String) -> void:
+	var cut: Dictionary = Chart.STICKERS[id]
+	var node: TextureRect = _stickers[id]
+	var art: Vector2 = node.texture.get_size()
+	node.position = _to_screen(cut.origin)
+	node.size = art * _scale
+	# Grow from the middle, leaning inward where that would carry it off the sheet.
+	var grow := _grow(art)
+	var room: Vector2 = Chart.CHART.get_size() - cut.origin - art
+	var pivot := Vector2(
+		clampf(art.x * 0.5, art.x - maxf(room.x, 0.0) / grow, maxf(cut.origin.x, 0.0) / grow),
+		clampf(art.y * 0.5, art.y - maxf(room.y, 0.0) / grow, maxf(cut.origin.y, 0.0) / grow))
+	node.pivot_offset = pivot * _scale
+	node.material.set_shader_parameter("paper_scale", _scale)
+
+
+static func _grow(art: Vector2) -> float:
+	return minf(GROW, GROW_MAX / maxf(art.x, art.y))
+
+
+func _make_sticker(id: String) -> void:
+	var cut: Dictionary = Chart.STICKERS[id]
+	var node := TextureRect.new()
+	node.texture = cut.image
+	node.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	node.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	node.material = ShaderMaterial.new()
+	node.material.shader = STICKER
+	var temple: Dictionary = WorldDB.TEMPLES.get(Chart.TEMPLES.get(id, ""), {})
+	node.material.set_shader_parameter("ink", Color(temple.get("glow", "#ffba29")))
+	node.material.set_shader_parameter("fog", _fog.texture)
+	node.material.set_shader_parameter("fog_origin", cut.origin / Chart.CHART.get_size())
+	node.material.set_shader_parameter("fog_span", cut.image.get_size() / Chart.CHART.get_size())
+	add_child(node)
+	_stickers[id] = node
+	_set_lift(0.0, id)
+	_position_sticker(id)
+
+
+func _set_lift(value: float, id: String) -> void:
+	var node: TextureRect = _stickers[id]
+	node.set_meta("lift", value)
+	node.scale = Vector2.ONE * (1.0 + _grow(node.texture.get_size()) * value)
+	node.material.set_shader_parameter("lift", value)
+
+
+## Springs a sticker up (to 1) or settles it back onto the sheet (to 0), from wherever it is now.
+func _raise(id: String, to: float) -> void:
+	var node: TextureRect = _stickers[id]
+	if node.has_meta("tween"):
+		node.get_meta("tween").kill()
+	var tween := node.create_tween()
+	node.set_meta("tween", tween)
+	var step := tween.tween_method(_set_lift.bind(id), float(node.get_meta("lift")), to, GROW_TIME if to > 0.0 else SHRINK_TIME)
+	step.set_trans(Tween.TRANS_BACK if to > 0.0 else Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	if to == 0.0:
+		tween.tween_callback(func() -> void:
+			_stickers.erase(id)
+			node.queue_free())
 
 
 func _highlight(id: String) -> void:
 	if id == _lit or id.is_empty():
 		return
+	if _stickers.has(_lit):
+		_raise(_lit, 0.0)
 	_lit = id
-	_sticker.texture = Chart.STICKERS[id].image
-	var temple: Dictionary = WorldDB.TEMPLES.get(Chart.TEMPLES.get(id, ""), {})
-	_sticker.material.set_shader_parameter("ink", Color(temple.get("glow", "#ffba29")))
-	_position_sticker()
+	if not _stickers.has(id):
+		_make_sticker(id)
+	move_child(_stickers[id], -1)
+	if is_inside_tree():
+		_raise(id, 1.0)
 	focused.emit(id)
 
 

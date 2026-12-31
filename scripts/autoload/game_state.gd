@@ -68,6 +68,12 @@ var summons: Array = []
 var crests: Array = []
 var flags := {}
 var visited: Array = []
+## Roads and temples you've set foot in (towns are `visited`): the world map greys out everywhere else.
+var explored: Array = []
+const TEMPLE_AREAS := {"air": "valkoog", "water": "temple_water", "fire": "temple_fire", "earth": "temple_earth"}
+## Map landmarks aren't places you can enter: seeing any of these counts.
+const LANDMARK_AREAS := {"river": ["riverbend", "route9"], "mount_cinder": ["emberfall", "route7"],
+	"isle_of_tides": ["shellhaven", "route2", "kelpwick"]}
 var map_id := "caccoon"
 var pos := Vector2i(-1, -1)
 var facing := Vector2i(0, 1)
@@ -261,6 +267,7 @@ func new_game(pname: String, look := {}) -> void:
 	flags["nightmare_tool"] = randi_range(0, NIGHTMARE_TOOLS.size() - 1)
 	codex_veteran = false
 	visited = ["caccoon"]
+	explored = []
 	map_id = "caccoon"
 	pos = Vector2i(-1, -1)
 	last_center = "caccoon"
@@ -879,9 +886,53 @@ func has_world_map() -> bool:
 	return bool(flags.get("world_map", true))
 
 
-func visit(map: String) -> void:
+func visit(map: String, room := "") -> void:
 	if WorldDB.is_town(map) and not visited.has(map):
 		visited.append(map)
+	var road := map.get_slice("#", 0)
+	if WorldDB.ROUTES.has(road):
+		_explore(road)
+	for element in TEMPLE_AREAS:
+		var temple: Dictionary = WorldDB.TEMPLES[element]
+		if room in temple.get("rooms", [temple.room]):
+			_explore(TEMPLE_AREAS[element])
+
+
+func _explore(area: String) -> void:
+	if not explored.has(area):
+		explored.append(area)
+
+
+## Whether a world map area (a town, road, temple or landmark) has been explored.
+func has_explored(area: String) -> bool:
+	if LANDMARK_AREAS.has(area):
+		return LANDMARK_AREAS[area].any(has_explored)
+	if visited.has(area) or explored.has(area) or map_id.get_slice("#", 0) == area:
+		return true
+	if not WorldDB.ROUTES.has(area):
+		return false
+	# A road with a town at each end is walked once you've been to both (this covers saves and test journeys
+	# that list only towns). The lake, mesa and desert roads lie on the only way to Scaraba.
+	if area in ["dustwell_channel", "route4", "route5"]:
+		return visited.has("sundown")
+	var road: Dictionary = WorldDB.ROUTES[area]
+	return visited.has(road.from) and visited.has(road.to)
+
+
+## Saves from before `explored`: roads named by a flag (a chest, item or trainer there) and temples already won.
+func _explored_from_flags() -> void:
+	for key in flags:
+		# (valkoog_road_map is a save migration marker, not a visit)
+		if String(key) == "valkoog_road_map" or not flags[key]:
+			continue
+		var words := "_%s_" % String(key).replace("#", "_")
+		for road in WorldDB.ROUTES:
+			if words.contains("_%s_" % road):
+				_explore(road)
+	for element in TEMPLE_AREAS:
+		if flag("guardian_" + element) or summons.has(element):
+			_explore(TEMPLE_AREAS[element])
+			_explore(WorldDB.TEMPLES[element].route)
 
 
 # ---------------------------------------------------------------- kennels
@@ -1118,7 +1169,7 @@ func save_game(slot := -2, shot: Image = null, extra := {}) -> bool:
 		"storage": storage.map(func(b): return b.to_dict()),
 		"locker": locker, "courier_request": courier_request, "courier_left": courier_left,
 		"inventory": inventory, "tower_inventory": tower_inventory, "gear": gear, "bait": bait, "songs": songs, "song_mastery": song_mastery, "summons": summons,
-		"crests": crests, "flags": flags, "visited": visited, "map_id": map_id,
+		"crests": crests, "flags": flags, "visited": visited, "explored": explored, "map_id": map_id,
 		"pos": [pos.x, pos.y], "facing": [facing.x, facing.y], "last_center": last_center,
 		"seen": seen, "caught": caught, "play_time": play_time, "steps": steps,
 		"eggs": eggs, "shards": shards, "shards_spent": shards_spent, "max_shield": max_shield, "grand_shield": grand_shield,
@@ -1475,6 +1526,9 @@ func load_game(slot := -2) -> bool:
 	var fc: Array = d.get("facing", [0, 1])
 	facing = Vector2i(int(fc[0]), int(fc[1]))
 	_kelpwick_hut_rooms()
+	explored = d.get("explored", [])
+	if not d.has("explored"):
+		_explored_from_flags()
 	if map_id == "kelpwick" and pos.x >= 0 and not flags.has("kelpwick_tower_grove"):
 		pos.y += WorldDB.KELPWICK_NORTH_PADDING
 	flags["kelpwick_tower_grove"] = true
