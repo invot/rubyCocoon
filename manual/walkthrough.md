@@ -312,10 +312,10 @@ Dustwell Oasis is an old western main street.
 
 - Missing posters on the porch posts and notice boards.
 - Kip, Junie and Tamsin, friends of Lio, Bea and Orin, searching the town (`story.gd` SEARCHERS, POSTERS).
-- Townsfolk, the cottage folk and Barkeep Dusty saying **Sheriff Grubb** has gone north to Scaraba to investigate the missing trainers and has found a lead there (`chatter_db.gd` DUSTWELL_NEWS, DUSTWELL_HOME, HOME_FOLK; `story.gd` _talk_villager, _searcher, card_ledger).
+- Townsfolk, the cottage folk and Barkeep Dusty saying **Sheriff Grubb** has gone north to Scaraba to investigate the missing trainers and has found a lead there (`chatter_db.gd` DUSTWELL_NEWS, DUSTWELL_HOME, HOME_FOLK; `story.gd` _talk_villager, _searcher, saloon_news).
 - The jail's dopey **Deputy Rusk**, who asks you to catch Slim, the prisoner who walked out of his open cell and down the town well.
 
-Slim stands across the first ladder down in the well's great chamber. He sees you the way the beavers do (3 tiles ahead, 2 to each side), walks over, then steps aside. He warns you that the beavers below all claim to be the third strongest and seem to be protecting someone. He was framed with a trainer's flute in his saddlebag, and Barkeep Dusty's **Card Ledger** (a key item) proves he spent that night at the saloon's card table. Shown the ledger, the deputy clears Slim (who comes back up to wait behind the wagon on the dune shelf) and asks you to help find the missing trainers and the real culprit, pointing you to Captain Dalton of the gate watch in Scaraba (flags `convict_asked`, `well_unlocked`, `convict_found`, `slim_cleared`, `deputy_partner`).
+Slim stands across the first ladder down in the well's great chamber, and nobody gets past until he's cleared. He sees you the way the beavers do (3 tiles ahead, 2 to each side), comes over, and says he spent the evening upstairs at the Oasis Saloon with one of the dancers, the one who reckons she's the best in Dustwell. Then he goes back to the ladder. Upstairs, **Dancer Belle** hands you her own ledger (**Dancer Josie** was not the one). Show it to Deputy Rusk, then go back down: Slim warns you that there are beavers in the cave who seem to be protecting or hiding somebody, says he isn't sticking around to find out, and moves. He turns up by the wagon in town afterwards.
 
 **Previous map:** [Dune Road](#dune-road) · **Next map:** [Mesa Trail](#mesa-trail)
 

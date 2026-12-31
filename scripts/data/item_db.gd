@@ -99,7 +99,7 @@ const ITEMS := {
 	"bridge_planks": {"name": "Bridge Planks", "kind": "key", "price": 0, "tier": 99, "desc": "A bundle of sturdy planks, just right for patching a footbridge."},
 	"desert_diamond": {"name": "Diamond", "kind": "key", "price": 0, "tier": 99, "desc": "A brilliant desert diamond. It could pay off the Rubywave Five's debt."},
 	"rubywave_tickets": {"name": "Rubywave Five Tickets", "kind": "key", "price": 0, "tier": 99, "desc": "Two complimentary tickets to see the Rubywave Five in Cogsworth."},
-	"card_ledger": {"name": "Card Ledger", "kind": "key", "price": 0, "tier": 99, "desc": "Barkeep Dusty's record of the Oasis Saloon's card games. Slim's name is on every hand, all night long, the night the trainers vanished: he couldn't have taken them."},
+	"card_ledger": {"name": "Belle's Ledger", "kind": "key", "price": 0, "tier": 99, "desc": "Dancer Belle's own record of her evenings. Slim's with her from supper till sunup the night the trainers vanished: he couldn't have taken them."},
 	"miner_pass": {"name": "Miner's Pass", "kind": "key", "price": 0, "tier": 99, "desc": "Signed by Foreman Gorran. Lets you through the Mine Road checkpoint."},
 	"crayon_eater": {"name": "Crayon Eater", "kind": "key", "price": 0, "tier": 99,
 		"desc": "Volt's wax-eating machine, small enough to carry. Face a crayon statue and press A, or tap it, and it crunches through."},
