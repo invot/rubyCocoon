@@ -501,9 +501,9 @@ const MAPS := {
 		"backdrop_boulders": false,
 		"outskirt_houses": [],
 		"palm_groves": [[47, 1, 29, 27]],
-		# the north road out runs on into a rockfall in the edge band (world_landscape.gd _build_backdrop), so its
-		# far end stays hidden and the camera can pan up to the north edge (world_characters.gd _clamp_follow)
-		"exit_woods": {"north": [5, 13]},
+		# the north road out climbs on up the canyon past the edge (elevation.gd north_climb) and off the top of the
+		# screen, so its end never shows and the camera can pan up to the north edge
+		"north_climb": [0.4, 6.0],
 		# keeps the saved interiors of the first town (Center, two houses, apothecary, fortune teller) where they were
 		# (then the well and the church)
 		"building_order": [[25, 2], [2, 2], [8, 2], [38, 2], [43, 2], [14, 2], [32, 2], [6, 11], [37, 14], [49, 14], [58, 16], [69, 15],
