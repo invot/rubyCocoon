@@ -940,7 +940,10 @@ const BASE_ROOMS := {
 	"jail": {
 		"wall": "#3e2414", "floor_colour": "#b08a68", "rug": "#7a3a2a", "stage": true, "zone": "wood", "jail": true, "npcs": {"1": "deputy"},
 		"fixtures": [
-			[1, 1, "cot"], [5, 1, "cot"], [3, 1, "cell_bucket"], [7, 1, "cell_bucket"],
+			[1, 1, "cell_cot"], [1, 2, "cell_cot_foot"], [5, 1, "cell_cot"], [5, 2, "cell_cot_foot"],
+			[3, 1, "cell_bucket"], [7, 1, "cell_bucket"],
+			# (nothing stands here: it keeps the open cell shut to walkers, and moves a save made inside it back out)
+			[6, 1, "cell_floor"], [6, 2, "cell_floor"], [7, 2, "cell_floor"],
 			[4, 1, "cell_bars"], [4, 2, "cell_bars"], [8, 1, "cell_bars"], [8, 2, "cell_bars"],
 			[1, 3, "cell_bars"], [2, 3, "cell_door"], [3, 3, "cell_bars"], [4, 3, "cell_bars"], [5, 3, "cell_bars"],
 			[6, 3, "cell_door_open"], [7, 3, "cell_bars"], [8, 3, "cell_bars"],
