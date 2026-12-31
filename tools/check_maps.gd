@@ -295,8 +295,8 @@ func _hidden(m: Dictionary) -> Array:
 	return out
 
 
-## A room's wall with a door through to another room in it (one that opens or a locked one; not the front door, out
-## to the street) has no windows; and every stage room (a house's or a shop's) has windows in at least one wall.
+## Outside windows belong on walls without doors into other rooms. Rosa's internal glazing doesn't
+## count as a source of daylight or exempt any other window on the same wall.
 func _windows(m: Dictionary) -> Array:
 	var out := []
 	var w: int = m["w"]
@@ -308,6 +308,15 @@ func _windows(m: Dictionary) -> Array:
 	for y in h - 1:
 		walls["left"].append(Vector2i(0, y))
 		walls["right"].append(Vector2i(w - 1, y))
+	var internal := []
+	if m["room"].has("office_window"):
+		var first: Vector2i = m["room"]["office_window"]
+		internal = [first, first + Vector2i.RIGHT]
+		if first.y != 0 or m["exits"].get(first + Vector2i.LEFT, {}).get("room") != "saloon_office":
+			out.append("office window must be beside Rosa's door in the back wall")
+		for p in internal:
+			if MapGen.get_t(m, p.x, p.y) != MapGen.IWINDOW:
+				out.append("office window needs two consecutive window tiles")
 	var lit := 0
 	for k in walls:
 		var doors := 0
@@ -316,7 +325,7 @@ func _windows(m: Dictionary) -> Array:
 			var c := MapGen.get_t(m, p.x, p.y)
 			if c == MapGen.LOCKED or c == MapGen.IDOOR and not m.get("front_doors", []).has(p):
 				doors += 1
-			elif c == MapGen.IWINDOW:
+			elif c == MapGen.IWINDOW and p not in internal:
 				windows += 1
 		if doors > 0 and windows > 0:
 			out.append("%s has windows in its %s wall, beside a door to another room" % [m.get("room_key", m["id"]), k])
@@ -733,6 +742,11 @@ func _window_box_check(m: Dictionary) -> Array:
 	var tall: bool = room.get("full_height_windows", false) and not scaraba
 	var size: Dictionary = RoomBuilder.BOX_SIZES["tall" if tall else "window"]
 	var wins := RoomBuilder.window_boxes_of(m)
+	if room.has("office_window"):
+		var first: Vector2i = room["office_window"]
+		var office = wins.get(first, {}).get("box")
+		if office == null or office["deep"] < 2 or office != wins.get(first + Vector2i.RIGHT, {}).get("box"):
+			out.append("Rosa's desk needs one shared window box two tiles deep")
 	for t: Vector2i in wins:
 		var win: Dictionary = wins[t]
 		var box = win["box"]

@@ -1189,8 +1189,8 @@ func talk(world, n: Dictionary) -> void:
 func _talk_villager(world, n: Dictionary) -> void:
 	var room := String(world.map.get("room_key", ""))
 	if room in ["saloon", "saloon_stage"]:
-		# (the band's instruments are on the stage, but the band isn't: the room is hearing Rosa's record, and every
-		# set they do play is the same few songs over again)
+		# (the band's instruments are on the stage, but the band isn't; every set they do
+		# play is the same few songs over again)
 		var pool: Array = ChatterDB.SALOON_FREE if GameState.flag("band_freed") else ChatterDB.SALOON_CONTRACT
 		# each regular at their own table has their own opinion of it: the concert hall's two come after the bar's two,
 		# so no neighbour in either room repeats the other

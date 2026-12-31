@@ -4464,7 +4464,7 @@ func _settle(id: String) -> void:
 ## through the handrail beside them, only at their open end (up from the foot, down from beside the top step); and a
 ## door stops you in front of it and swings open as the room fades, and the one you come in by swings shut behind you.
 ## --shot=x.png saves x_mom.png, x_open.png (--at seconds into the front door opening) and x_shut.png (coming into your
-## bedroom).
+## bedroom). Also walk both ways through the Oasis Saloon's theater and office doors.
 func _doorway_test() -> void:
 	var Townfolk = load("res://scripts/gfx/townfolk.gd")
 	var bad := 0
@@ -4510,6 +4510,17 @@ func _doorway_test() -> void:
 	print("%s down the stairs: at %s facing %s, off their foot" % ["ok  " if foot_ok else "FAIL", world.player_pos, world.facing])
 	bad += int(not foot_ok)
 	bad += await _door_test(world.map["front_doors"][0], shot.replace(".png", "_open.png") if shot != "" else "")
+	await _go("dustwell#5", Vector2i(1, 4))
+	await _settle("dustwell#5")
+	for t in [Vector2i(0, 4), Vector2i(14, 5)]:
+		var paired: bool = world.room_walls.door_leaves.get(t, {}).has("other")
+		for side in [Vector2i.UP, Vector2i.DOWN]:
+			paired = paired and not world._walkable(t + side) and not world.map["exits"].has(t + side)
+		print("%s theater: paired leaves on one exit at %s" % ["ok  " if paired else "FAIL", t])
+		bad += int(not paired)
+		bad += await _door_test(t, shot.replace(".png", "_theater_%d.png" % t.x), true)
+	bad += await _door_test(Vector2i(3, 0), "", true)
+	bad += await _door_test(Vector2i(0, 3), shot.replace(".png", "_office.png"), true)
 	print("DOORWAY TEST DONE: %d problem(s)" % bad)
 
 
@@ -4585,6 +4596,9 @@ func _door_test(t: Vector2i, snap := "", shut := false) -> int:
 	await _wait(float(_test.get("at", "0.25")))
 	var leaf: Node3D = w.room_walls.door_leaves[t]["node"]
 	var ok: bool = w.player_pos == from and not w.moving and absf(leaf.rotation.y) > 0.3
+	var mate: Node3D = w.room_walls.door_leaves[t].get("other")
+	if mate != null:
+		ok = ok and is_equal_approx(mate.rotation.y, -leaf.rotation.y)
 	print("%s %s: stopped at %s, the door at %s %.0f degrees open" % ["ok  " if ok else "FAIL", w.map.get("room_key", w.map_id), w.player_pos, t, rad_to_deg(absf(leaf.rotation.y))])
 	if snap != "" and not shut:
 		_save_shot(snap)
@@ -4596,11 +4610,16 @@ func _door_test(t: Vector2i, snap := "", shut := false) -> int:
 		var behind: Vector2i = world.player_pos - world.facing
 		var swing: Node3D = world.room_walls.door_leaves[behind]["node"] if world.room_walls.door_leaves.has(behind) else null
 		var open_at_first: bool = swing != null and absf(swing.rotation.y) > 0.3
+		var other: Node3D = world.room_walls.door_leaves.get(behind, {}).get("other")
+		if other != null:
+			open_at_first = open_at_first and is_equal_approx(other.rotation.y, -swing.rotation.y)
 		await _wait(0.3)
 		if snap != "":
 			_save_shot(snap)
 		await _wait(0.8)
 		var shut_now: bool = swing != null and is_zero_approx(swing.rotation.y)
+		if other != null:
+			shut_now = shut_now and is_zero_approx(other.rotation.y)
 		print("%s %s: came in at %s, the door behind you open %s, then shut %s" % ["ok  " if open_at_first and shut_now else "FAIL", world.map.get("room_key", ""), world.player_pos, open_at_first, shut_now])
 		ok = ok and open_at_first and shut_now
 	await _settle(to)

@@ -169,8 +169,12 @@ func _merge_boxes(boxes: Array) -> Array:
 
 ## Builds the planned window boxes.
 func _window_boxes() -> void:
+	var office: Vector2i = map["room"].get("office_window", Vector2i(-1, -1))
 	for box in _plan_boxes():
-		_window_box(box["start"], box["n"], box["out"], box["base"], box["deep"], box["sill"])
+		var indoor: bool = _box_of.get(office) == box
+		_window_box(box["start"], box["n"], box["out"], box["base"], box["deep"], box["sill"], indoor)
+		if indoor:
+			ConcertHall.office_box(self, office)
 	if _box_props.is_empty():
 		return
 	var batch := Node3D.new()
@@ -224,9 +228,8 @@ func _box_line_ok(p: Vector2i, out: Vector2i, claimed: Dictionary, deep := BOX_D
 ## One window box `box_deep` tiles deep behind wall tiles `start` .. `start + along * (n - 1)`, its floor at height
 ## `base`. Below `sill` (where a balcony doorway's garden lies lower than the room) its front is the building's
 ## plastered wall all along, so nothing under the room shows.
-func _window_box(start: Vector2i, n: int, out: Vector2i, base: float, box_deep := BOX_DEEP, sill := NAN) -> void:
+func _window_box(start: Vector2i, n: int, out: Vector2i, base: float, box_deep := BOX_DEEP, sill := NAN, indoor := false) -> void:
 	var biome: Dictionary = map.get("biome", {})
-	var bid := String(biome.get("id", "coast"))
 	var along := Vector3(absi(out.y), 0, absi(out.x))
 	var o3 := Vector3(out.x, 0, out.y)
 	var up := Vector3.UP
@@ -275,6 +278,29 @@ func _window_box(start: Vector2i, n: int, out: Vector2i, base: float, box_deep :
 		if not _boxed.has(start + Vector2i(int(along.x), int(along.z)) * i):
 			_st_quad(black, [at.call(float(i), 0.0, low), at.call(float(i + 1), 0.0, low), at.call(float(i + 1), 0.0, tall),
 				at.call(float(i), 0.0, tall)], flat, -o3, white)
+	var finishes := [floor_mat("office"), wall_mat("office")] if indoor else _garden_finishes(biome)
+	var bm := surface("wall_plaster", BOX_BLACK).duplicate() as StandardMaterial3D
+	bm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	if scaraba_textiles:
+		bm.albedo_texture = null
+	var mesh := ArrayMesh.new()
+	var parts := [[grass, finishes[0]], [view, finishes[1]], [black, bm]]
+	if low > 0.0:
+		parts.append([facade, wall_mat(default_zone)])
+	for pair in parts:
+		(pair[0] as SurfaceTool).commit(mesh)
+		mesh.surface_set_material(mesh.get_surface_count() - 1, pair[1])
+	var mi := MeshInstance3D.new()
+	mi.name = "WindowBox"
+	mi.mesh = mesh
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(mi)
+	if not indoor:
+		_box_nature(start, n, out, at, biome, box_deep)
+
+
+func _garden_finishes(biome: Dictionary) -> Array:
+	var bid := String(biome.get("id", "coast"))
 	var gm := StandardMaterial3D.new()
 	gm.albedo_texture = preload("res://assets/textures/surfaces/ground_sand.png") if scaraba_textiles else load("res://assets/textures/surfaces/ground_grass.png")
 	# the region's own grass (the texture is grey), a little parched in dry regions
@@ -292,23 +318,7 @@ func _window_box(start: Vector2i, n: int, out: Vector2i, base: float, box_deep :
 	vm.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	vm.texture_repeat = true
 	vm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	var bm := surface("wall_plaster", BOX_BLACK).duplicate() as StandardMaterial3D
-	bm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	if scaraba_textiles:
-		bm.albedo_texture = null
-	var mesh := ArrayMesh.new()
-	var parts := [[grass, gm], [view, vm], [black, bm]]
-	if low > 0.0:
-		parts.append([facade, wall_mat(default_zone)])
-	for pair in parts:
-		(pair[0] as SurfaceTool).commit(mesh)
-		mesh.surface_set_material(mesh.get_surface_count() - 1, pair[1])
-	var mi := MeshInstance3D.new()
-	mi.name = "WindowBox"
-	mi.mesh = mesh
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	parent.add_child(mi)
-	_box_nature(start, n, out, at, biome, box_deep)
+	return [gm, vm]
 
 
 ## The region's nature in a window box, the same every visit: small trees at the back, its shrubs, tufts and the odd
@@ -449,6 +459,15 @@ func _full_glass(p: Vector2i) -> bool:
 ## deep sill runs out under it into the room, a painted casing frames it, and curtains (living rooms and bedrooms)
 ## hang from a rod above it, either side of it, never across the glass or the reveal.
 func _recessed_window(x: int, y: int, inside: Vector2i) -> void:
+	var office: Vector2i = map["room"].get("office_window", Vector2i(-1, -1))
+	if Vector2i(x, y) == office or Vector2i(x - 1, y) == office:
+		# Both tiles share one reveal and pane. The office has a lamp of its own, no daylight.
+		if x == office.x:
+			_recess(x, y, inside, SILL, WIN_TOP, 0.88, WIN_DEPTH, false, surface("frame", trim), 2)
+			var centre := Vector3(x + 1.0, (SILL + WIN_TOP) / 2.0, y + 0.5 + T / 2.0 - WIN_DEPTH + 0.018)
+			_clear_pane(x, y, centre, inside, 1.76, WIN_TOP - SILL)
+			ConcertHall.office_trim(self, office)
+		return
 	if map.get("room", {}).get("full_height_windows", false) and not scaraba_textiles:
 		_nature_window(x, y, inside)
 		return

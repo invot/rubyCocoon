@@ -188,27 +188,27 @@ const GRAVENMOOR_PEACE := [
 ]
 
 ## The Oasis Saloon's regulars, by whether the Rubywave Five are still held to Rosa's contract (band_freed). The stage
-## keeps their instruments, not the band: what the room hears is Rosa's record, and every set they play is the same
-## few songs over again. Story._talk_villager gives each regular at their table a different one.
+## keeps their instruments, not the band; every set they play is the same few songs over
+## again. Story._talk_villager gives each regular at their table a different one.
 const SALOON_CONTRACT := [
-	["That's Rosa's record, not the band. They're backstage between sets. Again.",
+	["The band's backstage between sets. Again.",
 		"Every set it's the same handful of songs. I can hum the whole show before they've started it."],
 	["I've been coming here since spring. The Rubywave Five play four songs, then they play them again.",
 		"Rosa calls it the setlist. I call it Tuesday."],
 	["You can set your watch by the saloon band. Same songs, same order, every night.",
 		"I asked for something different once. Rosa charged me for the request and played the same song."],
-	["Don't let the empty stage fool you. Rosa's record is on, and it's the same few songs the band does.",
+	["Don't let the empty stage fool you. They'll be back out to play the same few songs.",
 		"I know them better than the band does, and I'm not even in it."],
 	["They're a good band. They've played the same few songs so long they could do it in their sleep.",
 		"Some nights I think they do. You can see them watching the door."],
 ]
 const SALOON_FREE := [
-	["The band packed up and went. Rosa put their record on instead.",
-		"Same few songs, but at least the record doesn't keep looking at the door."],
+	["The band packed up and went. Took their four songs with them.",
+		"I keep humming them anyway."],
 	["You can still see the marks their fiddling wore into the floor.",
 		"Four songs, over and over. I could draw that setlist from memory."],
-	["Rosa's record is still on. It's the same few songs the band played, so nobody's noticed they've gone.",
-		"I noticed. I asked for an encore and the record just started over."],
+	["It took some folks here a week to notice the band had gone.",
+		"I noticed. I asked for an encore, and Rosa said I'd have to go to Cogsworth."],
 	["They left their instruments up on the stage. Rosa says it's atmosphere.",
 		"Same songs every time they played. I'm going to miss complaining about it."],
 ]

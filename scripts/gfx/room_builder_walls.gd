@@ -1,6 +1,7 @@
 extends "res://scripts/gfx/room_builder_base.gd"
 ## Part of room_builder.gd: the walls and the finishes some rooms have of their own.
 
+const LEAF_WIDTH := 0.82
 
 
 # ---------------------------------------------------------------- walls
@@ -17,6 +18,7 @@ func _row(y: int) -> Mesher:
 func _walls() -> void:
 	_blackw.clear()
 	_falsew.clear()
+	var theater: Vector2i = map["room"].get("theater_door", Vector2i(-1, -1))
 	for e in map.get("room", {}).get("black_walls", []):
 		_blackw[Vector2i(int(e[0]), int(e[1]))] = true
 	for e in map.get("room", {}).get("false_walls", []):
@@ -68,6 +70,10 @@ func _walls() -> void:
 						_dungeon_wall(x, y, _foot(x, y), top, n, e, s, wv)
 					elif _cubbies.has(Vector2i(x, y)):
 						_cubby_wall(x, y)
+					elif x == theater.x and absi(y - theater.y) == 1:
+						# Stop the side wall at the outer jamb below the lintel. Both flanks stay solid map tiles.
+						_bars(x, y, _foot(x, y), DOOR_H, false, true, false, false, y < theater.y, y > theater.y)
+						_bars(x, y, DOOR_H, top, horiz, vert, e, wv, n, s)
 					else:
 						_bars(x, y, _foot(x, y), top, horiz, vert, e, wv, n, s)
 				MapGen.IWINDOW:
@@ -696,10 +702,14 @@ func _doorway(x: int, y: int, horiz: bool, locked: bool) -> void:
 	var along := Vector3.RIGHT if horiz else Vector3.BACK
 	var across := Vector3.BACK if horiz else Vector3.RIGHT
 	var c := Vector3(cx, Elev.surface(map, Vector2i(x, y)), cz)
+	var theater: bool = room.get("theater_door") == Vector2i(x, y)
+	var half := LEAF_WIDTH if theater else LEAF_WIDTH / 2.0
 	for side in [-1.0, 1.0]:
 		# the jambs (as deep as the wall, a little proud of it) and the head
-		m.box("frame", fr, c + along * side * 0.46 + Vector3(0, top / 2.0, 0), _axes(along, 0.09, top + 0.0, T + 0.06, horiz))
-	m.box("frame", fr, c + Vector3(0, top + 0.05, 0), _axes(along, 1.0, 0.1, T + 0.06, horiz))
+		m.box("frame", fr, c + along * side * (half + 0.05) + Vector3.UP * top / 2.0, _axes(along, 0.09, top, T + 0.06, horiz))
+	m.box("frame", fr, c + Vector3.UP * (top + 0.05), _axes(along, 2.0 * half + 0.18, 0.1, T + 0.06, horiz))
+	if theater:
+		ConcertHall.theater_trim(self, Vector2i(x, y), c, _into_room_side(x, y, horiz))
 	if map.get("open_doors", {}).has(Vector2i(x, y)):
 		# A short, closed recess gives the open hallway depth without exposing the void beyond the set.
 		var inside := _into_room_side(x, y, horiz)
@@ -712,7 +722,7 @@ func _doorway(x: int, y: int, horiz: bool, locked: bool) -> void:
 		if locked:
 			_door_leaf(m, c, horiz, DOOR_LOCKED, front)
 		else:
-			_hinged_leaf(x, y, horiz, front)
+			_hinged_leaf(x, y, horiz, front, theater)
 		if front:
 			_exit_banner(m, c + Vector3(0, top + 0.30, 0), horiz)
 	# a staff door: a small brass plate on its leaf, STAFF ONLY, on a plain door's leaf as much as a locked one's
@@ -741,7 +751,7 @@ func _doorway(x: int, y: int, horiz: bool, locked: bool) -> void:
 
 ## A door, closed in its doorway: a painted leaf with two raised panels and a brass knob on each face. A front door
 ## has a pane of glass in its upper half instead of a panel.
-func _door_leaf(m: Mesher, c: Vector3, horiz: bool, col: Color, glazed: bool) -> void:
+func _door_leaf(m: Mesher, c: Vector3, horiz: bool, col: Color, glazed: bool, paired := false) -> void:
 	var along := Vector3.RIGHT if horiz else Vector3.BACK
 	var across := Vector3.BACK if horiz else Vector3.RIGHT
 	var leaf := surface("door_paint", col)
@@ -749,7 +759,7 @@ func _door_leaf(m: Mesher, c: Vector3, horiz: bool, col: Color, glazed: bool) ->
 	var brass := surface("brass", Color("#d8b050"))
 	var key := "door_" + col.to_html(false)
 	var hgt := DOOR_H - 0.03
-	m.box(key, leaf, c + Vector3(0, hgt / 2.0, 0), _axes(along, 0.82, hgt, 0.07, horiz))
+	m.box(key, leaf, c + Vector3(0, hgt / 2.0, 0), _axes(along, LEAF_WIDTH, hgt, 0.07, horiz))
 	for side in [-1.0, 1.0]:
 		var face: Vector3 = across * side * 0.042
 		m.box(key + "_panel", panel, c + face + Vector3(0, 0.52, 0), _axes(along, 0.56, 0.64, 0.02, horiz))
@@ -758,49 +768,74 @@ func _door_leaf(m: Mesher, c: Vector3, horiz: bool, col: Color, glazed: bool) ->
 			m.box("frame", surface("frame", trim), c + across * side * 0.06 + Vector3(0, 1.36, 0), _axes(along, 0.035, 0.62, 0.018, horiz))
 		else:
 			m.box(key + "_panel", panel, c + face + Vector3(0, 1.36, 0), _axes(along, 0.56, 0.68, 0.02, horiz))
-		m.box("brass", brass, c + across * side * 0.06 + along * 0.29 + Vector3(0, 0.98, 0), Vector3(0.08, 0.08, 0.08))
+		var knob: Vector3 = c + across * side * 0.06 + along * 0.29 + Vector3.UP * 0.98
+		if paired:
+			m.box("seam", surface("door_paint", col.darkened(0.40)), c + face + along * 0.398 + Vector3.UP * hgt / 2.0,
+				_axes(along, 0.024, hgt, 0.016, horiz))
+			m.box("brass", brass, knob - across * side * 0.014, _axes(along, 0.095, 0.30, 0.026, horiz))
+		m.box("brass", brass, knob, Vector3(0.08, 0.08, 0.08))
 
 
 ## A door you can go through, in the doorway at (x, y): its leaf on a hinge of its own, on the jamb away from its knob,
 ## so it can swing open out of the room as you go through (open_door) and shut behind you as you come in (shut_door).
 ## Behind it, seen once it's open: a dim room, unless it's a front door, whose doorway is left empty.
-func _hinged_leaf(x: int, y: int, horiz: bool, front: bool) -> void:
+func _hinged_leaf(x: int, y: int, horiz: bool, front: bool, paired := false) -> void:
 	var c := Vector3(x + 0.5, Elev.surface(map, Vector2i(x, y)), y + 0.5)
 	var along := Vector3.RIGHT if horiz else Vector3.BACK
 	# which side is the room? (the door swings away from it)
-	var inside := Vector2i(0, 1) if horiz else Vector2i(1, 0)
-	if zone(x + inside.x, y + inside.y) == "":
-		inside = -inside
+	var inside := _into_room_side(x, y, horiz)
 	var out := -Vector3(inside.x, 0, inside.y)
 	var hinge := Node3D.new()
-	hinge.position = c - along * 0.41 + out * 0.035
+	var half := LEAF_WIDTH if paired else LEAF_WIDTH / 2.0
+	hinge.position = c - along * half + out * 0.035
 	# a door that waits on the story ("locked_by": the loader gives it only while its flag is unset) is red until then
 	var shut_by := String(map.get("exits", {}).get(Vector2i(x, y), {}).get("locked_by", ""))
 	var lm := Mesher.new()
-	_door_leaf(lm, c - hinge.position, horiz, DOOR_OPENS if shut_by == "" else DOOR_LOCKED, front)
+	_door_leaf(lm, Vector3.ZERO, horiz, DOOR_OPENS if shut_by == "" else DOOR_LOCKED, front, paired)
 	var leaf := MeshInstance3D.new()
 	leaf.mesh = lm.mesh()
+	leaf.position = along * (LEAF_WIDTH / 2.0) - out * 0.035
 	hinge.add_child(leaf)
 	if shut_by != "":
 		var blue := Mesher.new()
-		_door_leaf(blue, c - hinge.position, horiz, DOOR_OPENS, front)
+		_door_leaf(blue, Vector3.ZERO, horiz, DOOR_OPENS, front)
 		shut_leaves[Vector2i(x, y)] = {"leaf": leaf, "flag": shut_by, "open_mesh": blue.mesh()}
 	_attach(x, y, hinge)
 	# the way it turns: its free edge round towards the outside, not quite flat against the wall beyond
 	var turn := 1.0 if (Basis(Vector3.UP, PI / 2.0) * along).dot(out) > 0.0 else -1.0
 	var door := {"node": hinge, "yaw": turn * deg_to_rad(85.0)}
+	if paired:
+		# One exit, two outward swings. Turn the same panel around to put both knobs at the seam.
+		var other := Node3D.new()
+		other.position = c + along * half + out * 0.035
+		var mate := MeshInstance3D.new()
+		mate.mesh = leaf.mesh
+		mate.position = -along * (LEAF_WIDTH / 2.0) - out * 0.035
+		mate.rotation.y = PI
+		other.add_child(mate)
+		_attach(x, y, other)
+		door["other"] = other
 	door_leaves[Vector2i(x, y)] = door
 	if front:
 		return
 	var past := MeshInstance3D.new()
-	var q := QuadMesh.new()
-	q.size = Vector2(1.2, DOOR_H + 0.2)
-	past.mesh = q
+	var setback := T / 2.0 + 0.02
+	if paired:
+		# Leave the whole swing visible through the wide opening, with darkness behind and on both sides.
+		var recess := BoxMesh.new()
+		recess.size = Vector3(2.0 * half + 0.16, DOOR_H + 0.02, LEAF_WIDTH)
+		recess.flip_faces = true
+		past.mesh = recess
+		setback += LEAF_WIDTH / 2.0
+	else:
+		var q := QuadMesh.new()
+		q.size = Vector2(1.2, DOOR_H + 0.2)
+		past.mesh = q
 	var pm := StandardMaterial3D.new()
 	pm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	pm.albedo_color = Color("#3a2e24")
 	past.material_override = pm
-	past.position = c + out * (T / 2.0 + 0.02) + Vector3(0, DOOR_H / 2.0, 0)
+	past.position = c + out * setback + Vector3(0, DOOR_H / 2.0, 0)
 	past.rotation.y = atan2(float(inside.x), float(inside.y))
 	past.visible = false
 	_attach(x, y, past)
@@ -827,7 +862,10 @@ func open_door(t: Vector2i, secs := 0.35) -> void:
 	if d.has("lift"):
 		hinge.create_tween().tween_property(hinge, "position:y", float(d["base"]) + float(d["lift"]), maxf(secs, 0.9)).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 		return
-	hinge.create_tween().tween_property(hinge, "rotation:y", float(d["yaw"]), secs).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	var tw := hinge.create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	tw.tween_property(hinge, "rotation:y", float(d["yaw"]), secs)
+	if d.has("other"):
+		tw.parallel().tween_property(d["other"], "rotation:y", -float(d["yaw"]), secs)
 
 
 ## The door at tile `t` (the one you've just come in by) standing open, swinging shut after `wait` over `secs`.
@@ -847,7 +885,11 @@ func shut_door(t: Vector2i, wait := 0.15, secs := 0.4) -> void:
 	else:
 		hinge.rotation.y = float(d["yaw"])
 		tw.tween_interval(wait)
-		tw.tween_property(hinge, "rotation:y", 0.0, secs).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
+		tw.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
+		tw.tween_property(hinge, "rotation:y", 0.0, secs)
+		if d.has("other"):
+			(d["other"] as Node3D).rotation.y = -hinge.rotation.y
+			tw.parallel().tween_property(d["other"], "rotation:y", 0.0, secs)
 	if past != null:
 		tw.tween_callback(func() -> void: past.visible = false)
 

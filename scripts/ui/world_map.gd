@@ -25,7 +25,8 @@ var _offset := Vector2.ZERO
 var _frame := Rect2()
 ## area id -> its sticker: the highlighted one, plus any still settling back onto the sheet
 var _stickers := {}
-var _fog := TextureRect.new()
+var _chart := TextureRect.new()
+var _fog: Texture2D
 var _dragging := false
 var _pressed := false
 var _start := Vector2.ZERO
@@ -47,12 +48,16 @@ func setup(map_id: String, room := "") -> Control:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	clip_contents = true
 	custom_minimum_size = Vector2(240, 160)
-	_fog.texture = _fog_sheet()
-	_fog.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	_fog.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_fog.material = ShaderMaterial.new()
-	_fog.material.shader = FOG
-	add_child(_fog)
+	_fog = _fog_sheet()
+	_chart.texture = Chart.CHART
+	_chart.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_chart.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_chart.material = ShaderMaterial.new()
+	_chart.material.shader = FOG
+	_chart.material.set_shader_parameter("walkway", Chart.WALKWAY)
+	_chart.material.set_shader_parameter("trails", Chart.TRAILS)
+	_chart.material.set_shader_parameter("fog", _fog)
+	add_child(_chart)
 	_highlight(_selected)
 	mouse_exited.connect(_restore_selection)
 	return self
@@ -68,8 +73,8 @@ func is_explored(id: String) -> bool:
 	return id == here or GameState.has_explored(id)
 
 
-## One sheet holding the art of every unexplored area. Explored places are cut back out of it, so a greyed road
-## never covers part of a town you know. Landmarks lie underneath, then roads, then towns and temples.
+## A single alpha mask keeps overlapping areas from fading twice. Cut explored places back out
+## so an unexplored road never fades a known town. Landmarks, then roads, then towns and temples.
 func _fog_sheet() -> Texture2D:
 	var base := Vector2i(Chart.CHART.get_size())
 	var sheet := Image.create_empty(base.x, base.y, false, Image.FORMAT_RGBA8)
@@ -135,8 +140,8 @@ func _layout() -> void:
 	var slack := (base * _scale - _frame.size).max(Vector2.ZERO) * 0.5
 	_pan = _pan.clamp(-slack, slack)
 	_offset = _frame.get_center() - base * _scale * 0.5 + _pan
-	_fog.position = _offset
-	_fog.size = base * _scale
+	_chart.position = _offset
+	_chart.size = base * _scale
 	for id in _stickers:
 		_position_sticker(id)
 	queue_redraw()
@@ -148,11 +153,9 @@ func _to_screen(p: Vector2) -> Vector2:
 
 func _draw() -> void:
 	var rect := Rect2(_offset, Chart.CHART.get_size() * _scale)
-	draw_rect(rect.grow(3), Color("bd9e5d"))
-	draw_rect(rect.grow(2), Color("402b1d"))
-	draw_texture_rect(Chart.CHART, rect, false)
-	draw_texture_rect(Chart.WALKWAY, rect, false)
-	draw_texture_rect(Chart.TRAILS, rect, false)
+	# Leave the middle clear so the journal paper shows through the faded print.
+	draw_rect(rect.grow(2.5), Color("bd9e5d"), false, 1.0)
+	draw_rect(rect.grow(1.0), Color("402b1d"), false, 2.0)
 
 
 func _position_sticker(id: String) -> void:
@@ -185,9 +188,10 @@ func _make_sticker(id: String) -> void:
 	node.material.shader = STICKER
 	var temple: Dictionary = WorldDB.TEMPLES.get(Chart.TEMPLES.get(id, ""), {})
 	node.material.set_shader_parameter("ink", Color(temple.get("glow", "#ffba29")))
-	node.material.set_shader_parameter("fog", _fog.texture)
-	node.material.set_shader_parameter("fog_origin", cut.origin / Chart.CHART.get_size())
-	node.material.set_shader_parameter("fog_span", cut.image.get_size() / Chart.CHART.get_size())
+	if not is_explored(id):
+		node.material.set_shader_parameter("fog", _fog)
+		node.material.set_shader_parameter("fog_origin", cut.origin / Chart.CHART.get_size())
+		node.material.set_shader_parameter("fog_span", cut.image.get_size() / Chart.CHART.get_size())
 	add_child(node)
 	_stickers[id] = node
 	_set_lift(0.0, id)
@@ -217,7 +221,9 @@ func _raise(id: String, to: float) -> void:
 
 
 func _highlight(id: String) -> void:
-	if id == _lit or id.is_empty():
+	if id.is_empty():
+		id = _selected
+	if id == _lit:
 		return
 	if _stickers.has(_lit):
 		_raise(_lit, 0.0)

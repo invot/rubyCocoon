@@ -1,4 +1,4 @@
-// The world map's grey overlay for unexplored places, shared so a lifted sticker matches the sheet under it.
+// Only the lifted sticker gets the grey wash. The flat map keeps its original ink colours.
 const vec3 FOG_GREY = vec3(0.52);
 const float FOG_OPACITY = 0.84;
 

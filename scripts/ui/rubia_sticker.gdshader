@@ -42,8 +42,9 @@ void fragment() {
 	vec4 paper = texture(TEXTURE, UV);
 	paper.a = coverage(UV, paper.a);
 	vec4 rim = mix(vec4(ink.rgb, clamp(glow * 0.115, 0.0, 0.94)), vec4(1.0, 0.97, 0.83, 1.0), edge);
-	rim.a *= clamp(lift, 0.0, 1.0);
 	float fogged = texture(fog, fog_origin + clamp(UV, 0.0, 1.0) * fog_span).a * FOG_OPACITY;
 	vec3 art = mix(paper.rgb * (1.0 + 0.05 * lift), fog_wash(paper.rgb), fogged);
 	COLOR = mix(rim, vec4(art, 1.0), paper.a);
+	// Fade the illustration and its glow together as the sticker settles onto the print.
+	COLOR.a *= clamp(lift, 0.0, 1.0);
 }

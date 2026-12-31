@@ -9,9 +9,108 @@ extends RefCounted
 ##    "color" material (voxel_buildings.gd Kit), so they're chubby like the rest of the furniture.
 
 const VB = preload("res://scripts/gfx/voxel_buildings.gd")
+const Decor = preload("res://scripts/gfx/home_decor.gd")
+const BRASS := Color("#efb655")
+const BURGUNDY := Color("#701f36")
+const WALNUT := Color("#582d25")
 const PIECES := ["drink_glass", "lockers", "cot", "can_stack", "box_stack"]
 
 static var _meshes := {}
+
+
+## A small version of the porch marquee on each face of the passage. Everything is local to the
+## centre of the doorway, facing into the room. The drapes and trim stay on the wall as the leaves open.
+static func theater_trim(rb, tile: Vector2i, c: Vector3, inside: Vector2i) -> void:
+	var frontier = load("res://scripts/gfx/frontier_builder.gd")
+	var k := VB.Kit.new()
+	k.soft = true
+	k.box("color", Vector3(0, 2.32, 0.17), Vector3(2.68, 0.60, 0.18), WALNUT, true)
+	k.box("color", Vector3(0, 2.32, 0.26), Vector3(2.56, 0.54, 0.06), BRASS, true)
+	k.box("color", Vector3(0, 2.32, 0.29), Vector3(2.47, 0.46, 0.04), BURGUNDY, true)
+	k.box("color", Vector3(0, 2.65, 0.21), Vector3(2.79, 0.09, 0.28), BRASS, true)
+	var bulb: StandardMaterial3D = rb.surface("brass", BRASS).duplicate()
+	bulb.emission_enabled = true
+	bulb.emission = Color("#ffcd79")
+	bulb.emission_energy_multiplier = 1.25
+	k.material_overrides["bulb"] = bulb
+	for side: float in [-1.0, 1.0]:
+		for i in 4:
+			frontier._marquee_bulb(k, "bulb", Vector3(side * (0.67 + i * 0.16), 2.32, 0.32))
+		frontier._star(k, Vector3(side * 0.44, 2.32, 0.32), 0.115, BRASS)
+		# The gold tape at either curtain's waist and hem.
+		for height in [0.17, 0.90]:
+			k.box("color", Vector3(side * 1.10, height, 0.204), Vector3(0.35, 0.064, 0.075), BRASS, true)
+		k.box("color", Vector3(side * 0.87, 0.975, 0.14), Vector3(0.035, 1.95, 0.026), BRASS)
+	# Beamed eighth notes on the fascia.
+	for p in [Vector3(-0.16, 2.20, 0.33), Vector3(0.10, 2.25, 0.33)]:
+		k.blob("color", p, Vector3(0.092, 0.066, 0.028), BRASS)
+		k.box("color", p + Vector3(0.067, 0.12, 0), Vector3(0.046, 0.25, 0.03), BRASS)
+	VB._beam(k, "color", Vector3(-0.116, 2.426, 0.33), Vector3(0.19, 2.484, 0.33), 0.067, BRASS)
+	var trim := MeshInstance3D.new()
+	trim.name = "TheaterMarquee"
+	trim.mesh = k.mesh()
+	trim.position = c
+	trim.rotation.y = atan2(float(inside.x), float(inside.y))
+	var curtains := MeshInstance3D.new()
+	curtains.mesh = rb._curtain_mesh(1.0, 2.04, 0.08)
+	curtains.material_override = Decor.atlas_material(rb.scheme, {"fabric": "#b42743"})
+	curtains.position.z = 0.17
+	trim.add_child(curtains)
+	rb._attach(tile.x, tile.y, trim)
+	for offset in [Vector2i.UP, Vector2i.DOWN]:
+		rb._wall_used[tile + offset] = true
+
+
+## The office window looks across Rosa's cash desk. The box is only two tiles deep, so bring the
+## bookshelf and lamp up behind the desk and keep the sightline to the books and paperwork open.
+static func office_box(rb, tile: Vector2i) -> void:
+	var c := Vector3(tile.x + 1.0, 0, tile.y + 0.5 - rb.T / 2.0)
+	var desk: MeshInstance3D = rb._stand("kk_table_long", c + Vector3(0, 0, -0.84), 0.0)
+	var top := desk.position + Vector3.UP * desk.mesh.get_aabb().end.y
+	rb._stand("coin_stacks", top + Vector3(-0.41, 0, -0.10), 0.0)
+	rb._stand("desk_papers", top + Vector3(0.32, 0, -0.08), -0.14)
+	var books: MeshInstance3D = rb._stand("bookcases/01-tall", c + Vector3(-0.45, 0, -1.74), 0.0)
+	rb._bookcase_materials(books)
+	var lamp: MeshInstance3D = rb._stand("home/floor_lamp_tripod", c + Vector3(0.47, 0, -1.66), 0.0)
+	rb._fixtures.append({"at": lamp.position + Vector3(0, 1.13, 0.14), "in": Vector3.BACK})
+
+
+## A single wooden surround links the office door and the glazed opening on its right.
+static func office_trim(rb, tile: Vector2i) -> void:
+	var k := VB.Kit.new()
+	k.soft = true
+	var mid: float = (rb.SILL + rb.WIN_TOP) / 2.0
+	var tall: float = rb.WIN_TOP - rb.SILL
+	for side: float in [-1.0, 1.0]:
+		k.box("color", Vector3(side * 0.935, rb.WIN_TOP / 2.0, 0.13), Vector3(0.11, rb.WIN_TOP, 0.09), WALNUT)
+		k.box("color", Vector3(side * 0.935, mid, 0.18), Vector3(0.03, tall, 0.018), BRASS)
+		k.box("color", Vector3(-1.50 + side * 0.46, 1.02, 0.137), Vector3(0.035, 2.04, 0.025), BRASS)
+		k.box("color", Vector3(side * 0.44, 0.39, 0.135), Vector3(0.79, 0.48, 0.04), WALNUT.lightened(0.14), true)
+	k.box("color", Vector3(0, 0.39, 0.105), Vector3(1.78, 0.78, 0.05), WALNUT, true)
+	k.box("color", Vector3(0, rb.SILL - 0.045, 0), Vector3(2, 0.095, 0.49), WALNUT, true)
+	k.box("color", Vector3(0, rb.SILL - 0.12, 0.14), Vector3(1.89, 0.06, 0.10), BRASS, true)
+	k.box("color", Vector3(0, rb.WIN_TOP - 0.26, -0.14), Vector3(1.76, 0.045, 0.05), WALNUT)
+	for x in [-0.45, 0.0, 0.45]:
+		k.box("color", Vector3(x, rb.WIN_TOP - 0.12, -0.14), Vector3(0.04, 0.24, 0.05), WALNUT)
+	k.box("color", Vector3(-0.50, 2.105, 0.14), Vector3(3.12, 0.12, 0.16), WALNUT, true)
+	k.box("color", Vector3(-0.50, 2.177, 0.15), Vector3(3.20, 0.045, 0.20), BRASS, true)
+	# A gilt nameboard with a pen and inkwell on its left.
+	k.box("color", Vector3(-1.50, 2.405, 0.13), Vector3(1.68, 0.48, 0.12), WALNUT, true)
+	k.box("color", Vector3(-1.50, 2.405, 0.20), Vector3(1.58, 0.40, 0.05), BRASS, true)
+	k.box("color", Vector3(-1.50, 2.405, 0.23), Vector3(1.50, 0.33, 0.03), BURGUNDY, true)
+	var ink := Vector3(-2.06, 2.32, 0.26)
+	k.box("color", ink, Vector3(0.15, 0.085, 0.04), BRASS, true)
+	VB._beam(k, "color", ink, ink + Vector3(0.16, 0.21, 0), 0.022, BRASS)
+	k.poly("color", [ink + Vector3(0.048, 0.06, 0), ink + Vector3(0.062, 0.17, 0),
+		ink + Vector3(0.19, 0.235, 0), ink + Vector3(0.145, 0.11, 0)], Vector3.BACK, Color("#ffefb5"))
+	var trim := MeshInstance3D.new()
+	trim.name = "OfficeWindow"
+	trim.mesh = k.mesh()
+	trim.position = Vector3(tile.x + 1.0, 0, tile.y + 0.5)
+	load("res://scripts/gfx/frontier_builder.gd")._words(trim, "ROSA'S OFFICE", Vector3(-1.36, 2.405, 0.26), Color("#ffefb5"), 0.0019)
+	rb._attach(tile.x, tile.y, trim)
+	rb._lantern(tile.x - 2, tile.y, Vector2i.DOWN)
+	rb._add_fixture(tile.x - 2, tile.y, Vector2i.DOWN, 1.75, 0.0)
 
 
 static func piece(name: String) -> ArrayMesh:

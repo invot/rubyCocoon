@@ -5,7 +5,7 @@ extends RefCounted
 ## others ("doors": symbol -> the room it leads to), and each room is loaded on its own; going through, you come out
 ## at the door of the room you left. Stairs (> and <) lead to the next room up the set and back down; in a house the
 ## stairs always come up into a landing (half a room deep), with that floor's rooms through doors off it. A wall with a
-## door to another room (one that opens or a locked one) has no windows, and every room has windows in at least one
+## door to another room has no outdoor windows. Rosa's office pane looks indoors. Every room has daylight on at least one
 ## wall (the front door's may have them too); tools/check_maps.gd checks both. The big dungeons (the temples, the
 ## hideout, the towers, the cathedral and its crypt) keep their bigger layouts.
 ## Legend:
@@ -802,15 +802,16 @@ const BASE_ROOMS := {
 	},
 	## Dustwell's Oasis Saloon (a cafe: the barkeep sells the same snacks, Places.shop). Barkeep Dusty (1) is boxed in
 	## behind the bar, and the locked card room (Z) is behind him. Off the bar: Rosa's office (?) through the back wall,
-	## and the concert hall (A) through the left wall, with the band's storeroom beyond it (the user's 2026-11-22 and
-	## 2026-11-24 layouts). The stairs at the right go up to the hotel landing. Tables fill the floor.
+	## with a view of her desk (ww), and the concert hall (A) through the left wall. Both faces of the double door
+	## have a single exit at the seam. The stairs at the right go up to the hotel landing. Tables fill the floor.
 	"saloon": {
 		"wall": "#c47a4e", "rug": "#8a2a2a", "stage": true, "zone": "wood", "npcs": {"1": "keeper", "2": "patron", "3": "patron"},
 		"doors": {"?": "saloon_office", "A": "saloon_stage"},
+		"theater_door": Vector2i(0, 4), "office_window": Vector2i(4, 0),
 		"locked": ["The back room. Somebody in there is shuffling cards, very slowly, and humming."],
 		"counter_phone": [11, 2],
 		"rows": [
-			"###?####Z##########",
+			"###?ww##Z##########",
 			"#.....C..1.BBC.>>>#",
 			"#.....CCCCCCCC....w",
 			"#.................w",
@@ -829,6 +830,7 @@ const BASE_ROOMS := {
 	"saloon_stage": {
 		"wall": "#c47a4e", "rug": "#8a2a2a", "stage": true, "zone": "wood", "npcs": {"1": "patron", "2": "patron"},
 		"doors": {"A": "saloon", "!": "saloon_back"},
+		"theater_door": Vector2i(14, 5),
 		"dais": [{"rect": [1, 1, 13, 2], "steps": [[12, 2]], "rails": false}],
 		"furniture_kinds": {"t": "concert_table"},
 		"seats_face": [0, -1],

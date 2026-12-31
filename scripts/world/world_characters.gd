@@ -403,6 +403,8 @@ func _rim_at(rims: PackedFloat32Array, i: int) -> float:
 ## the camera stops at that limit and the ring's cliffs and trees behind the band close the corners. Never into the 7
 ## tile margin of a map too small to hold it.
 func _clamp_follow(raw: Vector3, w: float, h: float) -> Vector2:
+	if OS.has_environment("CAM_DEBUG_FREE"):
+		return Vector2(clampf(raw.x, 0.5, w - 0.5), clampf(raw.z, 0.5, h - 0.5))
 	var pitch := atan2(CAM_OFFSET.y - CAM_LOOK_Y, CAM_OFFSET.z)
 	var sp := sin(pitch)
 	var cp := cos(pitch)

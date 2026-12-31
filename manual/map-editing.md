@@ -155,7 +155,7 @@ Natural caverns use `"cavern": true` and share Dustwell Well's rock walls and di
 Most rooms are `stage` rooms with a fixed camera, an open front, and the blue entry door (`D`) in a side wall. The door usually has a glazed upper panel. Scaraba uses solid painted panels.
 
 - A building of several rooms (`SHOP_ROOMS`, `HOUSES`) joins them with doors in their walls (`doors`: a symbol for each, and the room it leads to), each room loaded on its own; locked doors (`L`, red) can say what's behind them (`locked`).
-- A door that opens is its own leaf on a hinge (`room_builder.gd` `_hinged_leaf`; `world.gd` `_through_door` swings it open, `spawn_at` shuts the one you came in by).
+- `_through_door` swings the hinged door open and `spawn_at` shuts it behind you. In the Oasis Saloon, `theater_door` marks the single side-wall exit tile at the centre of a pair of doors. Keep a plain wall tile on either side for the wider frame and curtains.
 - Stairs (`>`) lead to the next room in the set, which is always a landing (`home_hall`, `house_up_hall`: two tiles deep, the stairwell `<<<` at one end and the doors to that floor's rooms off it).
 - Sky Tower lobbies have a visible side-wall entrance like home; lobbies and open-air decks use the same three-tile stair flights and recessed stairwells as home (`stair_flights` in their room templates). Kelpwick has a stairless cargo workroom. Its exterior spiral pairs the outdoor foot with the lookout exit, uses the model’s own tread centres for both clips, and borrows the outdoor scenery for the roof view.
 - `RoomBuilder.stair_ways_in` says where each flight can be stepped onto from (its open end only), and coming back down you step off the foot of the flight.
@@ -167,9 +167,9 @@ Most rooms are `stage` rooms with a fixed camera, an open front, and the blue en
 - A building whose floors go **down** (`"descends": true` in each of its rooms: the Dustwell church's undercroft, the cistern under Grubb's house in Scaraba, Gravenmoor's cathedral and crypt) reads its stairs the other way: a room's stairwell (`<<<`) leads on to the next room in the set, below, and arrives at the foot of that room's flight (`from_above`); the flight (`>>>`) climbs back up and arrives beside the stairwell it came down (`from_below`). Each stair needs a wall at one end, which is where it climbs to.
 - Temple and vault rooms (`"ancient": true`, with `"blocks": true` for the template's own stone as dressed blocks) give their flights a solid stone parapet and their stairwells a low stone kerb instead of wooden rails; `"stone_stairs": true` does the same in any room (the whitewashed church nave). `"temple": true` lights a room as a temple's, dark and lit by its torches, without a `temple_` key (Valkoog's halls).
 - `world.gd` `_take_stairs` walks you on up or down the treads (`_on_flight`) while the screen goes dark (`goto_map`'s `fade`, `STAIR_FADE`), and `_arrive_by_stairs` walks the last of them on the other floor.
-- `tools/check_maps.gd` also checks the windows: none in a wall with a door to another room, and at least one wall with them in every stage room; and every flight's open end can be reached.
+- `tools/check_maps.gd` checks that every stage room has an outside window and that walls with doors to other rooms have none. The Saloon's `office_window` marks the first of two adjacent `w` tiles immediately right of Rosa's door. They share one indoor view of her desk, two tiles deep, and supply no daylight. The checker also verifies access to the open end of every stair flight.
 - Every dungeon of several floors (temples, the crypt, the undercroft, Gearheart Tower) uses the same three-tile flights and stairwells (`stair_flights`), never single stair tiles; the old one-tile stubs are only drawn for a room without it.
-- `--scene=doorway` walks round the house at home: through its doors, at its stairs from every side, and past Mom. `--scene=dungeon-stairs` walks every dungeon's stairs both ways.
+- `--scene=doorway` checks the doors, stairs and Mom at home, then walks both ways through the Saloon's theater and office doors. `--scene=dungeon-stairs` walks every dungeon's stairs both ways.
 
 ## Towns
 
