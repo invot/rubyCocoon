@@ -112,6 +112,7 @@ const ITEMS := {
 	"coded_ledger": {"name": "Coded Ledger", "kind": "key", "price": 0, "tier": 99, "desc": "Hoss's ledger from the church strongbox, in a freight cipher. Gearheart payments, dates, and a list of names with the prices paid for them."},
 	"freight_manifest": {"name": "Freight Manifest", "kind": "key", "price": 0, "tier": 99, "desc": "A Gearheart manifest folded in with the ledger: Copperpick ore going north, and a depot at Cogsworth taking delivery of 'stock'. The trainers are entered as freight."},
 	"windward_charm": {"name": "Windward Charm", "kind": "key", "price": 0, "tier": 99, "desc": "A knot of hide and copper wire that Inspector Grubb took off a Jackal. It is said to turn an air wizard's wind aside."},
+	"town_well_key": {"name": "Town Well Key", "kind": "key", "price": 0, "tier": 99, "desc": "Deputy Rusk's key to the padlock on Dustwell's town well. The only one, on account of he lost the other one."},
 	"well_key": {"name": "Well Key", "kind": "key", "price": 0, "tier": 99, "desc": "An old iron key, a little nibbled. It opens a locked door in the well's great chamber."},
 	"well_rope": {"name": "Beaver Rope", "kind": "key", "price": 0, "tier": 99, "desc": "A long coil of knotted rope. Enough for the two rope bridges still down in the well."},
 	"well_ladder": {"name": "Beaver Ladder", "kind": "key", "price": 0, "tier": 99, "desc": "A sturdy wooden ladder. The well's great chamber has a fallen one that needs replacing."},

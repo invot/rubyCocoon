@@ -61,12 +61,12 @@ const BEAVERS := ["Pebble", "Nub", "Dibble", "Crumb", "Velvet"]
 const GROUPS := ["trainers", "wizards", "sheriff", "leader"]
 const SABLE := "Windcaller Sable"
 ## The Jackals waiting in the Dustwell jail, the leader first.
-const JAIL_AT := [Vector2i(7, 4), Vector2i(5, 3), Vector2i(6, 5)]
+const JAIL_AT := [Vector2i(8, 5), Vector2i(6, 4), Vector2i(6, 6)]
 ## Where the grown-ups stand on the square for the live reunion, and where the sheriff and the twins settle in his jail.
 const OUT_SABLE := Vector2i(35, 20)
 const OUT_SHERIFF := Vector2i(34, 19)
 const OUT_WIZARDS := [Vector2i(43, 19), Vector2i(43, 20)]
-const HOME_AT := {"sheriff": Vector2i(2, 3), "tam": Vector2i(6, 4), "saffi": Vector2i(7, 4)}
+const HOME_AT := {"sheriff": Vector2i(9, 5), "tam": Vector2i(4, 5), "saffi": Vector2i(5, 5)}
 ## The wizards in Scaraba's little temple (the Beast Center).
 const TEMPLE_AT := [Vector2i(4, 4), Vector2i(8, 4), Vector2i(9, 5), Vector2i(3, 6), Vector2i(6, 6)]
 

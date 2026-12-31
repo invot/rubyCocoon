@@ -520,6 +520,7 @@ const HINTS := {
 	"desert_band": ["Find the Rubywave Five at the stone pentagon. Follow the tablet to assign the four musicians, then step on the last plate."],
 	"desert_trail": ["Follow the pale track north from the stone plates to reach Scaraba."],
 	"visit_rosa": ["Rosa sells water at the Oasis Saloon. Ask her where the well water went."],
+	"well_lock": ["The town well's padlocked. Deputy Rusk has the key. You'll find him at the jail."],
 	"well_planks": ["Pebble's planks should mend the broken rope bridge east of the well's great chamber."],
 	"well_nub": ["A beaver called Nub lives past the mended bridge, up on a ledge. Climb the ladder."],
 	"well_door": ["Nub's key opens the boarded door off the well's great chamber, on its second floor."],
@@ -650,6 +651,8 @@ const MOM_TIPS := {
 		["The track forks just before Scaraba's gate. The town is straight on."]],
 	"visit_rosa": [["Rosa sells water at the Oasis Saloon. Ask her where the well water went."],
 		["I heard a fiddle the whole time I was on the phone to Dustwell. Rosa had better let those musicians stop for supper."]],
+	"well_lock": [["A padlock on a well? Ask that deputy at the jail for the key, sweetie. Say please."],
+		["Grandma says deputies keep keys. She won't say how she knows."]],
 	"well_planks": [["A beaver gave you planks? Grandma says a beaver's planks are the best planks. Go and mend that bridge."],
 		["I saw a programme about beavers on TV. They build bridges, dams, everything. Except ladders. Or do they?"]],
 	"well_nub": [["There's another beaver up a ledge past that bridge, sweetie. Climb up and say hello."],
@@ -779,7 +782,7 @@ const MOM_TIPS := {
 ## beasts where you are (phone.gd level_advice): a road (WorldDB.ROUTES), an arena master (WorldDB.ARENAS, by town) or
 ## a room with wild beasts (InteriorMaps.ROOMS). Nothing before the flute: the Coastal Path has only its teachers.
 const MOM_AHEAD := {
-	"demo_freeplay": "route3", "well": "well_main", "well_planks": "well_main", "well_nub": "well_main", "well_door": "well_main",
+	"demo_freeplay": "route3", "well_lock": "well_main", "well": "well_main", "well_planks": "well_main", "well_nub": "well_main", "well_door": "well_main",
 	"well_rope": "well_main", "well_crumb": "well_main", "well_ladder": "well_main", "well_velvet": "well_main",
 	"well_wizard": "well_main", "water_stone": "well_main", "dale": "well_main",
 	"rafe": "route1", "arena": "tidewater", "marina": "tidewater", "ferry": "route2", "chiefs": "route2", "warden": "kelpwick",

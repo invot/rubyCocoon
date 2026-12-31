@@ -120,7 +120,7 @@ static func _at_dustwell() -> void:
 
 ## The well, Dale's Water and Torrent, and the river back.
 static func _past_dustwell() -> void:
-	_flags(["missing_trainers", "met_rosa", "well_beaver_0", "well_bridge_1", "well_beaver_1", "well_beaver_2",
+	_flags(["missing_trainers", "met_rosa", "well_unlocked", "well_beaver_0", "well_bridge_1", "well_beaver_1", "well_beaver_2",
 		"well_door_open", "well_bridge_3", "well_beaver_3", "well_ladder_set", "well_beaver_4", "dale_met",
 		"dale_heard", "dale_freed", "well_dam_dale", "well_dam_source", "well_restored", "water_mages_found",
 		"torrent_demoed", "river_restored"])
