@@ -806,16 +806,9 @@ func _check_trainer_sight(lessons_only := false) -> bool:
 		return false
 	for p in npcs.keys():
 		var n: Dictionary = npcs[p]
-		# someone with something to tell you, who notices you all round ("notice_radius") until "notice_flag" is set
-		if not lessons_only and n.has("notice_radius") and not GameState.flag(String(n["notice_flag"])):
-			var way := _notice_path(p, int(n["notice_radius"]))
-			if not way.is_empty():
-				_clear_path()
-				busy = true
-				await _notice_approach(n, way)
-				busy = false
-				return true
-		if n.get("kind", "") != "trainer" or GameState.flag(n.get("flag", "")):
+		# (someone with something to tell you watches for you the same way, until "notice_flag" is set: Slim)
+		var waiting := not lessons_only and n.has("notice_flag") and not GameState.flag(String(n["notice_flag"]))
+		if not waiting and (n.get("kind", "") != "trainer" or GameState.flag(n.get("flag", ""))):
 			continue
 		if n.get("manual_only", false):
 			continue
@@ -856,16 +849,6 @@ func _sight_reach(p: Vector2i, d: Vector2i, reach: int) -> int:
 		if not MapGen.walkable(MapGen.get_t(map, q.x, q.y)) or npcs.has(q):
 			return 0
 	return 0
-
-
-## The tiles someone at p walks to reach your side, from p itself, if you're within `radius` of them in any direction on
-## their own level. Empty if you aren't, or there's no short way over.
-func _notice_path(p: Vector2i, radius: int) -> Array:
-	if (player_pos - p).length_squared() > radius * radius:
-		return []
-	if Elev.has(map) and not is_equal_approx(Elev.surface(map, p), Elev.surface(map, player_pos)):
-		return []
-	return _npc_path(p, func(c: Vector2i): return (player_pos - c).length_squared() == 1 and Elev.joined(map, c, player_pos), radius * 2)
 
 
 ## The shortest walk from p to a tile that passes `done`, up to `limit` steps, never through you; empty if there's none.
@@ -912,26 +895,6 @@ func _walk_npc(n: Dictionary, way: Array) -> void:
 	npcs.erase(way.front())
 	npcs[way.back()] = n
 	n["pos"] = way.back()
-
-
-## Someone who noticed you comes over and talks.
-func _notice_approach(n: Dictionary, way: Array) -> void:
-	var mark: Label3D = n.get("mark", null)
-	if mark:
-		mark.visible = true
-	Sfx.play("encounter")
-	await get_tree().create_timer(0.6).timeout
-	if mark:
-		mark.visible = false
-	await _walk_npc(n, way)
-	var f: Vector2i = player_pos - n["pos"]
-	n["facing"] = f
-	var node: Node3D = n["node"]
-	if node.has_node("Body"):
-		VPer.face(node, f)
-	facing = -f
-	VPer.face(player, facing)
-	await Story.talk(self, n)
 
 
 ## Walks an NPC out of the way to `to` once they've had their say.

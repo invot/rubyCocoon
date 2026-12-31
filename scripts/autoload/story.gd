@@ -2583,15 +2583,13 @@ func _searcher(n: Dictionary) -> void:
 ## Deputy Rusk locked up Slim, a drifter, for the missing trainers (a trainer's flute turned up in his saddlebag), and
 ## Slim walked out of an open cell and down the town well. The deputy asks you to catch him (convict_asked) and hands you
 ## the key to the well's padlock (the key item town_well_key; using it sets well_unlocked, so this is also the main line's
-## way down to Dale). Slim, standing guard over the first ladder down, notices you within SLIM_NOTICE tiles, comes over,
+## way down to Dale). Slim, standing guard over the first ladder down, sees you as a beaver does, comes over,
 ## swears he was framed and was at the saloon's card table all that night (convict_found), and warns you about the
 ## beavers; Barkeep Dusty's card ledger proves it (the key item card_ledger); shown to the deputy, it clears Slim (slim_cleared), who comes back up to the wagon by the old
 ## church, and the deputy asks you to help find the missing trainers and whoever really took them (deputy_partner):
 ## Captain Dalton first.
 const SLIM_LOOK := {"skin": "#c89070", "hair": "#3a2a20", "shirt": "#8a9a5a", "pants": "#5a4a3a", "hat": "#7a5a3a", "outfit": "coat"}
 const DEPUTY := "Deputy Rusk"
-## How near (in tiles, any direction) Slim notices you down the well.
-const SLIM_NOTICE := 3
 
 
 ## Whether the deputy has something new to say (or to ask).
@@ -3017,7 +3015,7 @@ func _well_people(map: Dictionary) -> Array:
 		var blocking := not GameState.flag("convict_found") and not GameState.flag("well_beaver_0")
 		out.append({"kind": "story", "id": "convict", "name": "Slim", "pos": map["anchors"]["convict" if blocking else "convict_aside"],
 			"look": SLIM_LOOK, "facing": Vector2i.RIGHT if blocking else Vector2i.DOWN, "still": true, "story": true,
-			"spots": true, "notice_radius": SLIM_NOTICE, "notice_flag": "convict_found"})
+			"spots": true, "sight": BEAVER_SIGHT, "side_sight": BEAVER_SIDE_SIGHT, "notice_flag": "convict_found"})
 	for i in WELL_BEAVERS.size():
 		if not _has_anchor(map, "beaver_%d" % i):
 			continue

@@ -4,7 +4,8 @@ extends RefCounted
 ## windows and slop bucket, the wood stove, and on the walls the rifle rack, the wanted posters and the key ring.
 
 const MapGen = preload("res://scripts/world/map_gen.gd")
-const UIKit = preload("res://scripts/ui/ui_kit.gd")
+# (the font itself, not ui_kit.gd: that needs the autoloads, which the --script checks lack)
+const FONT := preload("res://ui/QuattrocentoSans-Regular.ttf")
 const BAR_H := 1.95
 const IRON := Color("#33343c")
 const BRASS := Color("#b08a3e")
@@ -173,7 +174,7 @@ static func _poster(rb, at: Vector2i, inside: Vector2i) -> void:
 	for line in [["WANTED", 0.27, 64], ["REWARD", -0.3, 40]]:
 		var label := Label3D.new()
 		label.text = line[0]
-		label.font = UIKit.font_body()
+		label.font = FONT
 		label.font_size = line[2]
 		label.pixel_size = 0.0022
 		label.outline_size = 0
